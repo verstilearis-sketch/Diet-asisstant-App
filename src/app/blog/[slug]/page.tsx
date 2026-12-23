@@ -162,7 +162,13 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
             Zaiq
           </Link>
           <nav style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap' }} aria-label="Footer">
+            <Link href="/how-it-works" className="nav-link" style={{ fontSize: '0.85rem' }}>How it works</Link>
+            <Link href="/numbers" className="nav-link" style={{ fontSize: '0.85rem' }}>The numbers</Link>
+            <Link href="/faq" className="nav-link" style={{ fontSize: '0.85rem' }}>FAQ</Link>
+            <Link href="/blog" className="nav-link" style={{ fontSize: '0.85rem' }}>Blog</Link>
+            <Link href="/about" className="nav-link" style={{ fontSize: '0.85rem' }}>About</Link>
             <Link href="/privacy" className="nav-link" style={{ fontSize: '0.85rem' }}>Privacy Policy</Link>
+            <Link href="/terms" className="nav-link" style={{ fontSize: '0.85rem' }}>Terms</Link>
           </nav>
           <p style={{ color: 'var(--color-muted)', fontSize: '0.8rem', maxWidth: 480 }}>
             For informational purposes only — not medical advice. © 2026 Zaiq.

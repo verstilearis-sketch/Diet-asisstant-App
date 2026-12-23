@@ -75,7 +75,8 @@ export function SiteNav({ links = DEFAULT_LINKS }: { links?: NavLink[] }) {
                   title={l.label}
                   className={`nav-icon-tab ${active ? 'nav-icon-tab-active' : ''}`}
                 >
-                  {Icon ? <Icon size={19} /> : null}
+                  {Icon ? <Icon size={18} /> : null}
+                  <span className="nav-icon-label">{l.label === 'Privacy Policy' ? 'Privacy' : l.label}</span>
                 </Link>
               );
             })}

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ZaiqIcon, ArrowRightIcon } from '@/components/icons';
 import { SiteNav } from '@/components/SiteNav';
+import { SiteFooter } from '@/components/SiteFooter';
 
 const TABS = [
   { href: '/numbers', label: 'How we hit your numbers' },
@@ -64,6 +65,7 @@ export function InfoPageShell({ children }: { children: React.ReactNode }) {
         <InfoPageTabs />
         {children}
       </main>
+      <SiteFooter />
     </div>
   );
 }

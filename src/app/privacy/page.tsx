@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { ZaiqIcon } from '@/components/icons';
+import { SiteNav } from '@/components/SiteNav';
+import { SiteFooter } from '@/components/SiteFooter';
 
 export const metadata = {
   title: 'Privacy Policy — Zaiq',
@@ -53,6 +55,8 @@ const SECTIONS: { title: string; body: string[] }[] = [
 
 export default function PrivacyPage() {
   return (
+    <div className="page-shell">
+      <SiteNav />
     <div className="auth-wrap" style={{ alignItems: 'flex-start', paddingTop: '4rem', paddingBottom: '4rem' }}>
       <div className="bg-orb bg-orb-1" />
       <div className="bg-orb bg-orb-2" />
@@ -81,6 +85,8 @@ export default function PrivacyPage() {
           Also see our <Link href="/terms" style={{ color: 'var(--color-text)', textDecoration: 'underline' }}>Terms of Service</Link>.
         </p>
       </div>
+    </div>
+      <SiteFooter />
     </div>
   );
 }

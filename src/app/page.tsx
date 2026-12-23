@@ -7,7 +7,6 @@ import { getSession } from '@/lib/storage';
 import Link from 'next/link';
 import {
   ZaiqIcon, ArrowRightIcon, CheckIcon,
-  WheatIcon,
 } from '@/components/icons';
 import { SiteNav } from '@/components/SiteNav';
 import { FloatingFoodHero } from '@/components/ui/hero-section-7';
@@ -16,6 +15,7 @@ import { ZaiqAppPreview } from '@/components/ui/zaiq-app-preview';
 import { useIsMobile } from '@/hooks/use-is-mobile';
 import { StickyMobileCTA } from '@/components/StickyMobileCTA';
 import { FAQS } from '@/data/info-pages';
+import { SiteFooter } from '@/components/SiteFooter';
 
 const FADED: React.CSSProperties = { filter: 'saturate(0.5)' }; // muted, not dull
 
@@ -88,7 +88,7 @@ const HERO_IMAGES_MOBILE = [
   {
     src: '/images/hero/blueberries.png',
     alt: 'Fresh blueberries',
-    className: 'w-12 bottom-16 left-1/2 -ml-6 opacity-60',
+    className: 'w-10 bottom-3 left-2 opacity-50',
     style: FADED,
   },
 ];
@@ -157,7 +157,7 @@ export default function LandingPage() {
         description="Zaiq computes your daily calories with the Mifflin-St Jeor equation and builds a 7-day meal plan around the food you actually eat — macros, portions and all."
         badge="AI nutrition planner"
         images={isMobile ? HERO_IMAGES_MOBILE : HERO_IMAGES}
-        className={isMobile ? "min-h-[68svh] pt-24" : undefined}
+        className={isMobile ? "min-h-[58svh] pt-14" : undefined}
       >
         <Link href="/auth?mode=signup" prefetch={true} onPointerDown={warmAuth} className="btn-primary" style={{ fontSize: '1rem', padding: '0.95rem 2.1rem' }}>
           Get started <ArrowRightIcon size={17} />
@@ -241,10 +241,8 @@ export default function LandingPage() {
           Designed &amp; Engineered by <strong style={{ color: 'var(--color-text)' }}>Salik Lone</strong>
           <br />Real math, Real food, and an unreasonable attention to detail.
         </p>
-        <p style={{ color: 'var(--color-faint)', fontSize: '0.75rem', marginTop: '1.5rem' }}>
-          For informational purposes only — not medical advice. © 2026 Zaiq.
-        </p>
       </section>
+      <SiteFooter />
       <StickyMobileCTA />
     </div>
   );

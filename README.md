@@ -47,14 +47,15 @@ cp .env.example .env.local   # fill in your own values
 npm run dev
 ```
 
-Open http://localhost:3000 in your browser.
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ## Project Structure
 
 ```
 src/
-  app/          Pages and API routes
-  components/   UI components
+  app/          Pages (landing, onboarding, dashboard, blog, FAQ, privacy, terms)
+                and API routes (AI coach, meal parsing, food lookup, auth)
+  components/   UI components (dashboard shell, chat, calendars, inventory, ...)
   lib/          Nutrition calculations, meal engine, regions, food lookup
   data/         Bundled food and cuisine databases
 scripts/        Database build scripts

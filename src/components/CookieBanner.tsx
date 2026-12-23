@@ -11,7 +11,7 @@ export function CookieBanner() {
   useEffect(() => {
     if (!localStorage.getItem('zaiq-cookie-consent')) {
       // Small delay so it doesn't flash on first paint
-      const t = setTimeout(() => setVisible(true), 800);
+      const t = setTimeout(() => setVisible(true), 2500);
       return () => clearTimeout(t);
     }
   }, []);
@@ -39,7 +39,7 @@ export function CookieBanner() {
         border: '1px solid var(--color-border)',
         borderRadius: 'var(--radius-xl)',
         boxShadow: 'var(--shadow-card)',
-        padding: '1rem 1.25rem',
+        padding: '0.75rem 1rem',
       }}
     >
       <p style={{ fontSize: '0.85rem', color: 'var(--color-muted)', margin: '0 0 0.75rem', lineHeight: 1.5 }}>

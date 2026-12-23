@@ -122,11 +122,13 @@ export default function OnboardingPage() {
     }
   };
 
+  const [authChecked, setAuthChecked] = useState(false);
   useEffect(() => {
     let cancelled = false;
     getSession().then((session) => {
       if (cancelled) return;
       if (!session) { router.replace('/auth'); return; }
+      setAuthChecked(true);
       setUserId(session.userId);
       setProfile((p) => ({ ...p, name: session.name }));
     });
@@ -221,6 +223,14 @@ export default function OnboardingPage() {
   };
 
   const MOODS = ['Calm', 'Okay', 'Stressed', 'High', 'Burned out'];
+
+  if (!authChecked) {
+    return (
+      <div className="page-shell" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60svh' }}>
+        <p style={{ color: 'var(--color-muted)', fontSize: '0.95rem' }}>Checking your sign-in…</p>
+      </div>
+    );
+  }
 
   return (
     <div className="page-shell">
