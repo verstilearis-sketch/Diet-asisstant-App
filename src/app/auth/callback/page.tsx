@@ -57,10 +57,21 @@ function CallbackHandler() {
         // Clear it immediately — it must not linger.
         document.cookie = 'zaiq_id_token=; path=/; max-age=0';
         try {
-          const { error } = await sb.auth.signInWithIdToken({
+          const token = decodeURIComponent(idToken);
+          let { error } = await sb.auth.signInWithIdToken({
             provider: 'google',
-            token: decodeURIComponent(idToken),
+            token,
           });
+          // One retry on a network-level failure ("Load failed" /
+          // "Failed to fetch") — a waking database or a dropped
+          // mobile connection shouldn't kill the whole sign-in.
+          if (error && /load failed|failed to fetch|network/i.test(error.message)) {
+            await new Promise((r) => setTimeout(r, 1500));
+            ({ error } = await sb.auth.signInWithIdToken({
+              provider: 'google',
+              token,
+            }));
+          }
           if (error) throw error;
         } catch (e) {
           if (!cancelled) {
