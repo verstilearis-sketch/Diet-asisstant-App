@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
-import { getSession, getLatestPlan, signOut, getDailyLog, saveDailyLog, getDailyLogsRange, DailyLog, resetAllData, updatePlan } from '@/lib/storage';
+import { getSession, getLatestPlan, signOut, getDailyLog, saveDailyLog, getDailyLogsRange, DailyLog, resetAllData, updatePlan, updatePlanProfile } from '@/lib/storage';
 import { authedFetch } from '@/lib/api-client';
 import { computeAll, calculateMacros } from '@/lib/calculations';
 import type { UserProfile } from '@/lib/calculations';
@@ -25,7 +25,18 @@ import { DashboardShell } from '@/components/DashboardShell';
 import { HealthStatsCard } from '@/components/HealthStatsCard';
 import { CalorieGauge, CountUp } from '@/components/CalorieGauge';
 import { DashboardShowcase } from '@/components/DashboardShowcase';
+import { withMoodPart, type MoodPart, type MoodScore } from '@/lib/mood';
+import {
+  RELIGIONS, upcomingOccasions, occasionToConfirm, confirmPrompt,
+  occasionGuidance, type Occasion, type OccasionResponse,
+} from '@/lib/occasions';
+import { requestCoarseLocation, solarTimes, deviceTimezone } from '@/lib/local-time';
+import { ensureMicPermission, MIC_DENIED_GUIDANCE } from '@/lib/mic-permission';
+import { appendSession, buildDataExport, exportRangeStart, type SessionRecord } from '@/lib/account-data';
 import { MicButton } from '@/components/VoiceInput';
+import { MealHero } from '@/components/MealHero';
+import { FoodCapture } from '@/components/FoodCapture';
+import { slotNow, barcodePortion, rotateToSlot, type MealSlot } from '@/lib/meal-hero';
 import { BodyEnergyFlow } from '@/components/BodyEnergyFlow';
 import { InventoryTab } from '@/components/InventoryTab';
 import { FestivalMode, type FestivalModeValue } from '@/components/FestivalMode';
@@ -49,7 +60,7 @@ import {
   BulbIcon, DumbbellIcon, CoffeeIcon, AppleIcon,
   SunIcon, MoonIcon, CookieIcon, ChevronDownIcon, CheckIcon,
   LogoutIcon, RefreshIcon, LaughIcon, SmileIcon, MehIcon, FrownIcon,
-  FlameIcon, TrashIcon, PlusIcon, BarcodeIcon, SparklesIcon, ActivityIcon, TargetIcon, PartyIcon,
+  FlameIcon, TrashIcon, PlusIcon, BarcodeIcon, CameraIcon, SparklesIcon, ActivityIcon, TargetIcon, PartyIcon,
 } from '@/components/icons';
 
 // ── Estimate caches: avoid repeat AI calls for the same text ──────
@@ -87,12 +98,16 @@ const MEAL_META = [
   { key: 'dinner', label: 'Dinner', time: '7:00 – 8:30 PM', icon: MoonIcon },
 ] as const;
 
+// Wispr Flow model: Home first (login always lands here), then
+// grouped Plans and Insights in the left sidebar / mobile dock.
 const TABS = [
-  { id: 'home', label: 'Home', icon: DashboardIcon },
-  { id: 'meals', label: 'Meal plan', icon: UtensilsIcon },
-  { id: 'tracker', label: 'Daily tracker', icon: ClipboardIcon },
-  { id: 'inventory', label: 'Inventory', icon: CartIcon },
-  { id: 'festival', label: 'Festival mode', icon: PartyIcon },
+  { id: 'home', label: 'Home', icon: DashboardIcon, group: undefined },
+  { id: 'meals', label: 'Your Meal', icon: UtensilsIcon, group: 'Plans' },
+  { id: 'tracker', label: 'Daily Tracker', icon: ClipboardIcon, group: 'Plans' },
+  { id: 'inventory', label: 'Inventory', icon: CartIcon, group: 'Plans' },
+  { id: 'insights', label: 'Insights', icon: ActivityIcon, group: 'Insights' },
+  { id: 'festival', label: 'Festival mode', icon: PartyIcon, group: 'More' },
+  { id: 'accounts', label: 'Accounts', icon: TargetIcon, group: 'Account' },
 ] as const;
 
 const MOODS = [
@@ -111,12 +126,13 @@ export default function DashboardPage() {
   const router = useRouter();
   const [savedPlan, setSavedPlan] = useState<SavedPlan | null>(null);
   const [activeDay, setActiveDay] = useState((new Date().getDay() + 6) % 7);
-  const [activeTab, setActiveTab] = useState<'home' | 'meals' | 'tracker' | 'inventory' | 'festival'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'meals' | 'tracker' | 'inventory' | 'insights' | 'festival' | 'accounts'>('home');
   const [userName, setUserName] = useState('');
   const [loading, setLoading] = useState(true);
   const [dailyLog, setDailyLog] = useState<DailyLog | null>(null);
   const [draftLog, setDraftLog] = useState<DailyLog | null>(null);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [settingsNote, setSettingsNote] = useState('');
   const [extraText, setExtraText] = useState('');
   const [extraBusy, setExtraBusy] = useState(false);
   const [photoStatus, setPhotoStatus] = useState<string | null>(null);
@@ -126,6 +142,7 @@ export default function DashboardPage() {
   const [exerciseError, setExerciseError] = useState<string | null>(null);
   // Barcode scan: point the camera at a pack, get real label nutrition.
   const [scanOpen, setScanOpen] = useState(false);
+  const [captureOpen, setCaptureOpen] = useState(false);
   const [scanned, setScanned] = useState<{ name: string; per100g: { kcal: number; proteinG: number; carbsG: number; fatG: number }; servingG: number | null; sourceUrl?: string } | null>(null);
   const [scanGrams, setScanGrams] = useState('');
   const [scanBusy, setScanBusy] = useState(false);
@@ -175,6 +192,31 @@ export default function DashboardPage() {
       setDailyLog(log);
       setDraftLog(log);
       clearSignInHandoff();
+      // Security log: one login record per browser session.
+      try {
+        if (!sessionStorage.getItem('zaiq_session_logged')) {
+          sessionStorage.setItem('zaiq_session_logged', '1');
+          const res = await authedFetch('/api/session-log', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              event: 'login',
+              coarsePlace: plan.profile.coarseLocation
+                ? `${plan.profile.coarseLocation.lat}, ${plan.profile.coarseLocation.lng}`
+                : undefined,
+            }),
+          });
+          if (res.ok) {
+            const { record } = (await res.json()) as { record: SessionRecord };
+            const updatedProfile = {
+              ...plan.profile,
+              sessionLog: appendSession(plan.profile.sessionLog, record),
+            };
+            setSavedPlan({ ...plan, profile: updatedProfile });
+            await updatePlanProfile(plan.id, updatedProfile);
+          }
+        }
+      } catch { /* security log is best-effort, never blocks the dashboard */ }
       if (!cancelled) setLoading(false);
     })();
     return () => { cancelled = true; };
@@ -221,6 +263,21 @@ export default function DashboardPage() {
       setTimeout(() => setActiveTab('home'), 900);
     } catch (e) {
       console.error('Failed to save daily log:', e);
+      setSaveState('error');
+    }
+  };
+
+  // Mood check-in: one tap, saved immediately (no Save button hunt).
+  const handleMoodCheckIn = async (part: MoodPart, score: MoodScore) => {
+    if (!draftLog || !savedPlan) return;
+    const updated = withMoodPart(draftLog, part, score);
+    setDraftLog(updated);
+    setDailyLog((d) => (d ? withMoodPart(d, part, score) : d));
+    try {
+      await saveDailyLog(savedPlan.userId, updated);
+      setDailyLog(updated);
+    } catch (e) {
+      console.error('Failed to save mood check-in:', e);
       setSaveState('error');
     }
   };
@@ -489,7 +546,7 @@ export default function DashboardPage() {
         | { name: string; per100g: { kcal: number; proteinG: number; carbsG: number; fatG: number }; serving?: { grams: number }; sourceUrl?: string }
         | undefined;
       if (!entry) {
-        setScanError('No nutrition data found for that barcode. Try another pack.');
+        setScanError('No nutrition data found for that barcode. Try another pack, or log it manually with the text box below — no guessing from Zaiq.');
         return;
       }
       const servingG = entry.serving?.grams ?? null;
@@ -504,18 +561,15 @@ export default function DashboardPage() {
 
   const logScannedFood = () => {
     if (!scanned) return;
-    const grams = Math.max(1, Math.min(2000, parseFloat(scanGrams) || 0));
-    if (!grams) return;
-    const f = grams / 100;
-    const r1 = (n: number) => Math.round(n * 10) / 10;
+    const portion = barcodePortion(scanned.per100g, parseFloat(scanGrams) || 0);
     const entry: ExtraMeal = {
       id: newEntryId('em'),
       name: scanned.name,
-      text: `Barcode · ${grams}g`,
-      calories: Math.round(scanned.per100g.kcal * f),
-      proteinG: r1(scanned.per100g.proteinG * f),
-      carbsG: r1(scanned.per100g.carbsG * f),
-      fatG: r1(scanned.per100g.fatG * f),
+      text: `Barcode · ${portion.grams}g`,
+      calories: portion.calories,
+      proteinG: portion.proteinG,
+      carbsG: portion.carbsG,
+      fatG: portion.fatG,
       source: 'barcode',
       verified: true,
     };
@@ -639,7 +693,45 @@ export default function DashboardPage() {
     }
   };
 
-  const handleSignOut = async () => { await signOut(); router.replace('/'); };
+  const handleSignOut = async () => {
+    try {
+      const res = await authedFetch('/api/session-log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ event: 'logout' }),
+      });
+      if (res.ok && savedPlan) {
+        const { record } = (await res.json()) as { record: SessionRecord };
+        await updatePlanProfile(savedPlan.id, {
+          ...savedPlan.profile,
+          sessionLog: appendSession(savedPlan.profile.sessionLog, record),
+        });
+      }
+    } catch { /* never trap the user in a session */ }
+    try { sessionStorage.removeItem('zaiq_session_logged'); } catch { /* ignore */ }
+    await signOut();
+    router.replace('/');
+  };
+
+  const handleExportData = async () => {
+    if (!savedPlan) return;
+    const from = exportRangeStart(todayStr);
+    const logs = await getDailyLogsRange(savedPlan.userId, from, todayStr).catch(() => monthLogs);
+    const bundle = buildDataExport({
+      name: userName || profile.name,
+      profile,
+      plan,
+      dailyLogs: logs,
+    });
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `zaiq-my-data-${todayStr}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setSettingsNote('Your data export downloaded as JSON. Zaiq has no email-sending service configured, so download is the honest route today — the file contains everything listed here.');
+  };
 
   // Swap a meal for an alternative (from the "can't make this" picker).
   const handleSwapMeal = async (
@@ -766,6 +858,32 @@ export default function DashboardPage() {
     return { dislikes, likes: [], proteinBoostSlots: [], learnings: [], updatedAt: '' };
   })();
   const selectedDayPlan = plan.weeklyPlan[activeDay];
+  const userTimezone = profile.coarseLocation?.timezone || deviceTimezone();
+  const heroSlot: MealSlot = slotNow(userTimezone);
+  const heroPlanned = heroSlot === 'snack'
+    ? selectedDayPlan.afternoonSnack
+    : selectedDayPlan[heroSlot];
+  const heroSlotIndex = MEAL_META.findIndex((m) =>
+    heroSlot === 'snack' ? m.key === 'afternoonSnack' : m.key === heroSlot);
+  const heroLogged = heroSlotIndex >= 0 && !!dailyLog.mealsCompleted[heroSlotIndex];
+  const logHeroMeal = (name: string, calories: number, proteinG: number, text: string) => {
+    const entry: ExtraMeal = {
+      id: newEntryId('em'), name, text, calories, proteinG,
+      carbsG: 0, fatG: 0, source: 'text',
+    };
+    setDraftLog((d) => (d ? { ...d, extraMeals: [...(d.extraMeals || []), entry] } : d));
+    setSaveState('idle');
+  };
+  const captureButtons = (
+    <div className="capture-row" aria-label="Quick food logging">
+      <button type="button" className="capture-btn" onClick={() => setCaptureOpen(true)}>
+        <CameraIcon /> Camera — photo of food
+      </button>
+      <button type="button" className="capture-btn" onClick={() => setScanOpen(true)}>
+        <BarcodeIcon /> Barcode — scan a pack
+      </button>
+    </div>
+  );
 
   const mealsList = MEAL_META.map((m) => selectedDayPlan[m.key]).filter(Boolean);
   const extraCals = (log: DailyLog) => (log.extraMeals || []).reduce((a, m) => a + m.calories, 0);
@@ -805,6 +923,61 @@ export default function DashboardPage() {
   const caloriePct = Math.min(100, Math.round((calsConsumed / calcs.dailyCalorieGoal) * 100));
 
   const tabLabel = TABS.find((t) => t.id === activeTab)?.label ?? 'Home';
+
+  // Occasions: confirm-first. Nothing adapts until the user says yes;
+  // declining is remembered for that occasion instance.
+  const pendingOccasion = occasionToConfirm(profile.religion, todayStr, profile.occasionResponses);
+  const upcoming = upcomingOccasions(profile.religion, todayStr, 90).slice(0, 6);
+  const respondOccasion = async (occasion: Occasion, response: OccasionResponse) => {
+    const updatedProfile = {
+      ...profile,
+      occasionResponses: { ...(profile.occasionResponses ?? {}), [occasion.instanceId]: response },
+    };
+    setSavedPlan({ ...savedPlan, profile: updatedProfile });
+    try {
+      await updatePlanProfile(savedPlan.id, updatedProfile);
+    } catch (e) {
+      console.error('Failed to save occasion response:', e);
+    }
+    if (response === 'yes') {
+      await activateFestival({
+        festivalId: occasion.festivalId,
+        name: occasion.name,
+        date: occasion.date,
+        type: occasion.type,
+      });
+    }
+  };
+  const setCoarseLocation = async (loc: typeof profile.coarseLocation) => {
+    const updatedProfile = { ...profile, coarseLocation: loc };
+    setSavedPlan({ ...savedPlan, profile: updatedProfile });
+    try {
+      await updatePlanProfile(savedPlan.id, updatedProfile);
+    } catch (e) {
+      console.error('Failed to save location:', e);
+    }
+  };
+  const testMicrophone = async () => {
+    const streamPromise = navigator.mediaDevices?.getUserMedia
+      ? navigator.mediaDevices.getUserMedia({ audio: true })
+      : undefined;
+    const outcome = await ensureMicPermission({ streamPromise });
+    setSettingsNote(
+      outcome === 'granted'
+        ? 'Microphone works — dictation is ready on every mic button.'
+        : outcome === 'denied' ? MIC_DENIED_GUIDANCE
+        : 'No microphone could be opened on this device.',
+    );
+  };
+  const setReligion = async (religion: string | undefined) => {
+    const updatedProfile = { ...profile, religion };
+    setSavedPlan({ ...savedPlan, profile: updatedProfile });
+    try {
+      await updatePlanProfile(savedPlan.id, updatedProfile);
+    } catch (e) {
+      console.error('Failed to save religion:', e);
+    }
+  };
   const mealsLeft = Math.max(0, 5 - mealsDoneCount);
 
   return (
@@ -815,6 +988,7 @@ export default function DashboardPage() {
       nav={TABS.map((t) => ({
         id: t.id,
         label: t.label,
+        group: t.group,
         icon: t.icon,
         ...(t.id === 'meals' && mealsLeft > 0 ? { badge: mealsLeft } : {}),
       }))}
@@ -823,10 +997,7 @@ export default function DashboardPage() {
       planActions={[
         { label: 'New plan', icon: RefreshIcon, onClick: () => setShowNewPlanConfirm(true) },
       ]}
-      bottomActions={[
-        { label: 'Reset data', icon: TrashIcon, onClick: () => setShowResetConfirm(true) },
-        { label: 'Sign out', icon: LogoutIcon, onClick: () => setShowSignOutConfirm(true), danger: true },
-      ]}
+      bottomActions={[]}
       breadcrumb={tabLabel}
     >
       {/* ── Header ────────────────────────────────────── */}
@@ -853,6 +1024,36 @@ export default function DashboardPage() {
               </h2>
               <p style={{ color: 'var(--color-muted)', fontSize: '0.9rem' }}>{todayLabel} · {GOAL_LABELS[profile.goal] || 'Your nutrition'} plan</p>
             </div>
+            {captureButtons}
+
+            {pendingOccasion && (
+              <section className="glass-card fade-in-up" style={{ padding: '1.25rem 1.4rem' }} aria-label="Occasion check">
+                <div className="eyebrow">A quick check</div>
+                <h3 style={{ fontSize: '1.05rem', margin: '0.35rem 0 0.5rem' }}>{confirmPrompt(pendingOccasion)}</h3>
+                <p style={{ fontSize: '0.88rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.9rem' }}>
+                  {pendingOccasion.blurb} Zaiq only adapts your plan if you say yes.
+                </p>
+                <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
+                  <button type="button" className="btn-primary" style={{ padding: '0.6rem 1.2rem' }}
+                    onClick={() => void respondOccasion(pendingOccasion, 'yes')}>
+                    Yes, plan around it
+                  </button>
+                  <button type="button" className="btn-secondary" style={{ padding: '0.6rem 1.2rem' }}
+                    onClick={() => void respondOccasion(pendingOccasion, 'no')}>
+                    Not this time
+                  </button>
+                  <button type="button" className="btn-ghost" style={{ padding: '0.6rem 1rem' }}
+                    onClick={() => void respondOccasion(pendingOccasion, 'never')}>
+                    Don&apos;t ask again for this
+                  </button>
+                </div>
+                {plan.festivalMode?.festivalId === pendingOccasion.festivalId && (
+                  <ul style={{ margin: '0.9rem 0 0', paddingLeft: '1.1rem', fontSize: '0.86rem', color: 'var(--color-muted)', lineHeight: 1.65 }}>
+                    {occasionGuidance(pendingOccasion).map((tip) => <li key={tip}>{tip}</li>)}
+                  </ul>
+                )}
+              </section>
+            )}
 
             <DashboardShowcase
               logs={monthLogs.length ? monthLogs : recentLogs}
@@ -865,14 +1066,16 @@ export default function DashboardPage() {
                 + (dailyLog.extraMeals || []).reduce((a, m) => a + m.proteinG, 0)
               }
               waterTargetL={calcs.waterLiters}
-              meals={MEAL_META.map((m, i) => ({
+              meals={rotateToSlot(MEAL_META.map((m, i) => ({
                 label: m.label,
                 name: selectedDayPlan[m.key]?.name ?? m.label,
                 calories: selectedDayPlan[m.key]?.calories ?? 0,
                 done: !!dailyLog.mealsCompleted[i],
-              }))}
+              })), heroSlotIndex)}
               onOpenTracker={() => setActiveTab('tracker')}
               onOpenMeals={() => setActiveTab('meals')}
+              onMoodCheckIn={(part, score) => void handleMoodCheckIn(part, score)}
+              variant="home"
             />
 
             {plan.adaptiveTarget && (
@@ -1172,6 +1375,19 @@ export default function DashboardPage() {
         {/* ── MEALS ─────────────────────────────────────── */}
         {activeTab === 'meals' && (
           <div className="fade-in-up">
+            <MealHero
+              slot={heroSlot}
+              timezone={userTimezone}
+              profile={profile}
+              planned={heroPlanned ?? null}
+              logged={heroLogged}
+              inventory={plan.shoppingList ?? []}
+              region={profile.location}
+              occasionNote={plan.festivalMode ? `occasion: ${plan.festivalMode.name} (${plan.festivalMode.type})` : undefined}
+              onLog={logHeroMeal}
+              onCamera={() => setCaptureOpen(true)}
+              onBarcode={() => setScanOpen(true)}
+            />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
               <span style={{ fontSize: '0.82rem', color: 'var(--color-muted)' }}>
                 Cooking from: <strong style={{ color: 'var(--color-text)' }}>{({ kashmir: 'Kashmir', 'north-india': 'North India', 'south-india': 'South India', 'east-india': 'East India', 'west-india': 'West India', global: 'Global' } as Record<string, string>)[detectRegion(profile.location)] ?? 'Global'}</strong>
@@ -1240,6 +1456,7 @@ export default function DashboardPage() {
         {/* ── TRACKER ───────────────────────────────────── */}
         {activeTab === 'tracker' && (
           <div className="fade-in-up" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem', alignItems: 'start' }}>
+            <div style={{ gridColumn: '1 / -1' }}>{captureButtons}</div>
             <div className="glass-card" style={{ padding: '1.4rem' }}>
               <h3 style={{ marginBottom: '0.25rem', fontSize: '0.98rem' }}>Today's calories</h3>
               <p style={{ fontSize: '0.8rem', color: 'var(--color-muted)', marginBottom: '1rem' }}>Based on meals you've logged</p>
@@ -1448,7 +1665,6 @@ export default function DashboardPage() {
                 {scanned && !scanBusy && (() => {
                   const grams = Math.max(0, parseFloat(scanGrams) || 0);
                   const f = grams / 100;
-                  const r1 = (n: number) => Math.round(n * 10) / 10;
                   return (
                     <div style={{ marginTop: '0.8rem', background: 'var(--color-surface2)', borderRadius: '0.7rem', padding: '0.8rem 0.9rem' }}>
                       <div style={{ fontWeight: 700, fontSize: '0.88rem', marginBottom: '0.15rem' }}>{scanned.name}</div>
@@ -1574,7 +1790,7 @@ export default function DashboardPage() {
                 <span className="input-label">How do you feel today?</span>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
                   {MOODS.map((m) => (
-                    <button key={m.v} type="button" onClick={() => updateDraft({ mood: m.v as DailyLog['mood'] })}
+                    <button key={m.v} type="button" onClick={() => setDraftLog((d) => (d ? withMoodPart(d, 'day', ({ great: 5, good: 4, okay: 3, bad: 2 } as const)[m.v]) : d))}
                       className={`option-card ${draftLog.mood === m.v ? 'selected' : ''}`}
                       style={{ flex: 1, padding: '0.65rem 0', justifyContent: 'center', alignItems: 'center', flexDirection: 'column', gap: '0.25rem' }}
                       title={m.label}>
@@ -1609,14 +1825,257 @@ export default function DashboardPage() {
         )}
 
         {/* ── SHOPPING ──────────────────────────────────── */}
+        {activeTab === 'insights' && (
+          <div className="fade-in-up" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div>
+              <h2 style={{ fontSize: 'clamp(1.3rem, 2.6vw, 1.7rem)', marginBottom: '0.2rem' }}>Insights</h2>
+              <p style={{ color: 'var(--color-muted)', fontSize: '0.9rem' }}>
+                Your consistency, mood map, milestones and monthly Wrapped — from real logs only.
+              </p>
+            </div>
+            <DashboardShowcase
+              logs={monthLogs.length ? monthLogs : recentLogs}
+              today={todayStr}
+              todayLog={dailyLog}
+              calorieGoal={calcs.dailyCalorieGoal}
+              proteinTargetG={calcs.proteinG}
+              proteinTodayG={
+                mealsList.reduce((acc, meal, i) => acc + (dailyLog.mealsCompleted[i] && meal ? meal.protein : 0), 0)
+                + (dailyLog.extraMeals || []).reduce((a, m) => a + m.proteinG, 0)
+              }
+              waterTargetL={calcs.waterLiters}
+              meals={rotateToSlot(MEAL_META.map((m, i) => ({
+                label: m.label,
+                name: selectedDayPlan[m.key]?.name ?? m.label,
+                calories: selectedDayPlan[m.key]?.calories ?? 0,
+                done: !!dailyLog.mealsCompleted[i],
+              })), heroSlotIndex)}
+              onOpenTracker={() => setActiveTab('tracker')}
+              onOpenMeals={() => setActiveTab('meals')}
+              onMoodCheckIn={(part, score) => void handleMoodCheckIn(part, score)}
+              variant="insights"
+            />
+          </div>
+        )}
+
         {activeTab === 'festival' && (
-          <div className="fade-in-up">
+          <div className="fade-in-up" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Religion and upcoming occasions">
+              <h3 style={{ fontSize: '1rem', marginBottom: '0.4rem' }}>Your occasions</h3>
+              <p style={{ fontSize: '0.86rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.8rem' }}>
+                Religion is optional and only used to offer relevant occasions,
+                confirm-first. Change or remove it any time.
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', marginBottom: '1rem' }} role="group" aria-label="Religion">
+                {RELIGIONS.map((r) => (
+                  <button key={r} type="button" aria-pressed={profile.religion === r}
+                    className={`chip ${profile.religion === r ? 'chip-selected' : ''}`}
+                    onClick={() => void setReligion(profile.religion === r ? undefined : r)}>
+                    {r}
+                  </button>
+                ))}
+              </div>
+              {upcoming.length ? (
+                <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                  {upcoming.map((o) => (
+                    <li key={o.instanceId} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', fontSize: '0.9rem' }}>
+                      <span><strong>{o.name}</strong>{o.expected ? ' (expected)' : ''}</span>
+                      <span style={{ color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                        {o.date} · {o.daysUntil <= 0 ? 'today' : o.daysUntil === 1 ? 'tomorrow' : `in ${o.daysUntil} days`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p style={{ fontSize: '0.88rem', color: 'var(--color-muted)', lineHeight: 1.65 }}>
+                  No upcoming occasions to show. Pick a religion above if you
+                  would like Zaiq to watch the calendar for you — or use
+                  festival mode below any time, whatever you celebrate.
+                </p>
+              )}
+              <p style={{ fontSize: '0.78rem', color: 'var(--color-faint)', lineHeight: 1.6, marginTop: '0.8rem' }}>
+                Dates marked expected can shift by a day with moon sighting or
+                local calendar. Zaiq always asks before adapting your plan.
+              </p>
+              <div style={{ marginTop: '1.1rem', borderTop: '1px solid var(--color-border)', paddingTop: '1rem' }}>
+                <h4 style={{ fontSize: '0.92rem', marginBottom: '0.4rem' }}>Local time &amp; permissions</h4>
+                <p style={{ fontSize: '0.86rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.7rem' }}>
+                  {profile.coarseLocation
+                    ? `Synced to your local time (${profile.coarseLocation.timezone}, coarse area ${profile.coarseLocation.lat}, ${profile.coarseLocation.lng}).`
+                    : `Using your province and device timezone (${deviceTimezone()}) — timings are approximate. Share a coarse location for timings that match your area.`}
+                </p>
+                {profile.coarseLocation && (() => {
+                  const solar = solarTimes(todayStr, profile.coarseLocation);
+                  return solar ? (
+                    <p style={{ fontSize: '0.86rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.7rem' }}>
+                      Today, approximately: sunrise {solar.sunrise}, sunset {solar.sunset}.
+                      Fasting guide — sehri ends around {solar.sehriEndsApprox}, iftar around {solar.iftarApprox}.
+                      These are estimates; your local timings are the authority, and you can adjust your day manually.
+                    </p>
+                  ) : null;
+                })()}
+                <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
+                  <button type="button" className="btn-secondary" style={{ padding: '0.6rem 1.1rem' }}
+                    onClick={async () => {
+                      const outcome = await requestCoarseLocation();
+                      if (outcome.status === 'granted') {
+                        await setCoarseLocation(outcome.location);
+                        setSettingsNote('Location synced — coarse area and timezone only.');
+                      } else {
+                        setSettingsNote(outcome.status === 'denied'
+                          ? 'Location is blocked in this browser. Allow it from the tune / lock icon → Site settings → Location → Allow, then try again.'
+                          : 'Location could not be read here — province timings stay approximate.');
+                      }
+                    }}>
+                    {profile.coarseLocation ? 'Update my location' : 'Use my location'}
+                  </button>
+                  {profile.coarseLocation && (
+                    <button type="button" className="btn-ghost" style={{ padding: '0.6rem 1rem' }}
+                      onClick={() => void setCoarseLocation(undefined)}>
+                      Remove location
+                    </button>
+                  )}
+                  <button type="button" className="btn-secondary" style={{ padding: '0.6rem 1.1rem' }}
+                    onClick={() => void testMicrophone()}>
+                    Test microphone
+                  </button>
+                </div>
+                {settingsNote && (
+                  <p role="status" style={{ fontSize: '0.85rem', color: 'var(--color-muted)', lineHeight: 1.65, marginTop: '0.7rem' }}>
+                    {settingsNote}
+                  </p>
+                )}
+              </div>
+            </section>
             <FestivalMode
               festivalMode={plan.festivalMode}
               onActivate={activateFestival}
               onClear={clearFestival}
               onLogFood={logFestivalFood}
             />
+          </div>
+        )}
+
+        {activeTab === 'accounts' && (
+          <div className="fade-in-up" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div>
+              <h2 style={{ fontSize: 'clamp(1.3rem, 2.6vw, 1.7rem)', marginBottom: '0.2rem' }}>Accounts</h2>
+              <p style={{ color: 'var(--color-muted)', fontSize: '0.9rem' }}>
+                Your profile, consents, data and security — in one place.
+              </p>
+            </div>
+
+            <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Subscription">
+              <h3 style={{ fontSize: '1rem', marginBottom: '0.4rem' }}>Subscription</h3>
+              <p style={{ fontSize: '0.9rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.9rem' }}>
+                Coming soon. The same published tiers for everyone — never
+                priced by your device, location or anything else about you.
+              </p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.6rem' }}>
+                {[
+                  { name: 'Monthly', detail: 'Flexible, month to month.' },
+                  { name: 'Long-term', detail: 'Best value — less per month than monthly.' },
+                  { name: 'Student', detail: 'A lower price for students.' },
+                ].map((tier) => (
+                  <div key={tier.name} className="glass-card" style={{ padding: '0.95rem 1.05rem' }}>
+                    <div style={{ fontWeight: 800, fontSize: '0.95rem' }}>{tier.name}</div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--color-muted)', lineHeight: 1.55, marginTop: '0.2rem' }}>
+                      {tier.detail}
+                    </div>
+                    <div style={{ fontSize: '0.82rem', fontWeight: 700, marginTop: '0.5rem', color: 'var(--color-accent)' }}>
+                      Price to be announced
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p style={{ fontSize: '0.78rem', color: 'var(--color-faint)', lineHeight: 1.6, marginTop: '0.8rem' }}>
+                Prices are decided by the owners and published the same for
+                everyone. How student status is verified is a later decision.
+              </p>
+            </section>
+
+            <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Your data">
+              <h3 style={{ fontSize: '1rem', marginBottom: '0.4rem' }}>Your data</h3>
+              <p style={{ fontSize: '0.9rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.9rem' }}>
+                Request everything Zaiq stores about you — profile, plan,
+                daily logs including mood and water, consents, and your
+                session log — as one JSON file.
+              </p>
+              <button type="button" className="btn-primary" style={{ padding: '0.65rem 1.3rem' }}
+                onClick={() => void handleExportData()}>
+                Request my data (download JSON)
+              </button>
+              {settingsNote && (
+                <p role="status" style={{ fontSize: '0.85rem', color: 'var(--color-muted)', lineHeight: 1.65, marginTop: '0.8rem' }}>
+                  {settingsNote}
+                </p>
+              )}
+            </section>
+
+            <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Recent sessions">
+              <h3 style={{ fontSize: '1rem', marginBottom: '0.4rem' }}>Recent sessions</h3>
+              <p style={{ fontSize: '0.86rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.8rem' }}>
+                Login and logout records for your security, so an unfamiliar
+                sign-in stands out. Kept to the last 50, deleted with Delete
+                Data, and included in your export. Device and location data
+                is used for security and aggregate product insights only —
+                never to estimate earnings or set your price.
+              </p>
+              {(profile.sessionLog ?? []).length ? (
+                <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                  {[...(profile.sessionLog ?? [])].reverse().slice(0, 10).map((rec, i) => (
+                    <li key={`${rec.at}-${i}`} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', fontSize: '0.88rem' }}>
+                      <span>
+                        <strong style={{ textTransform: 'capitalize' }}>{rec.event}</strong>
+                        {' · '}{rec.browser} on {rec.os}
+                        {rec.deviceModel !== 'unknown' ? ` · ${rec.deviceModel}` : ''}
+                        {rec.place ? ` · ${rec.place}` : ''}
+                      </span>
+                      <span style={{ color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                        {new Date(rec.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                        {rec.ipMasked ? ` · ${rec.ipMasked}` : ''}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p style={{ fontSize: '0.88rem', color: 'var(--color-muted)' }}>
+                  No sessions recorded yet — your next sign-in will appear here.
+                </p>
+              )}
+            </section>
+
+            <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Consents and permissions">
+              <h3 style={{ fontSize: '1rem', marginBottom: '0.4rem' }}>Consents &amp; permissions</h3>
+              <p style={{ fontSize: '0.9rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.8rem' }}>
+                Religion: <strong>{profile.religion ?? 'not shared'}</strong> ·
+                Location: <strong>{profile.coarseLocation ? `coarse area, ${profile.coarseLocation.timezone}` : 'province + device timezone (approximate)'}</strong> ·
+                Water reminders: <strong>{profile.waterReminder?.enabled ? 'on' : 'off'}</strong>.
+                Change religion, location or test your microphone in the Festival tab.
+              </p>
+              <button type="button" className="btn-secondary" style={{ padding: '0.6rem 1.1rem' }}
+                onClick={() => setActiveTab('festival')}>
+                Manage in Festival &amp; occasions
+              </button>
+            </section>
+
+            <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Danger zone">
+              <h3 style={{ fontSize: '1rem', marginBottom: '0.4rem' }}>Sign out &amp; delete</h3>
+              <p style={{ fontSize: '0.9rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.9rem' }}>
+                Signing out keeps everything saved. Delete Data permanently
+                removes your profile, plans, logs and session records.
+              </p>
+              <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
+                <button type="button" className="btn-secondary" style={{ padding: '0.65rem 1.3rem' }}
+                  onClick={() => setShowSignOutConfirm(true)}>
+                  Sign out
+                </button>
+                <button type="button" className="btn-secondary" style={{ padding: '0.65rem 1.3rem', color: 'var(--color-danger)' }}
+                  onClick={() => setShowResetConfirm(true)}>
+                  Delete my data
+                </button>
+              </div>
+            </section>
           </div>
         )}
 
@@ -1727,6 +2186,23 @@ export default function DashboardPage() {
       )}
       {scanOpen && (
         <BarcodeScanner onScan={handleBarcode} onClose={() => setScanOpen(false)} />
+      )}
+      {captureOpen && (
+        <FoodCapture
+          slot={heroSlot}
+          goal={profile.goal}
+          remainingKcal={Math.max(0, dailyGoal - draftCalsConsumed)}
+          restrictions={profile.dietaryRestrictions}
+          onLog={(name, calories, proteinG, carbsG, fatG) => {
+            const entry: ExtraMeal = {
+              id: newEntryId('em'), name, text: 'Photo estimate', calories,
+              proteinG, carbsG, fatG, source: 'photo',
+            };
+            setDraftLog((d) => (d ? { ...d, extraMeals: [...(d.extraMeals || []), entry] } : d));
+            setSaveState('idle');
+          }}
+          onClose={() => setCaptureOpen(false)}
+        />
       )}
     </>
   );

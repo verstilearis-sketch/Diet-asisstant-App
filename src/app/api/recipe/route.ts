@@ -51,11 +51,15 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
   }
 
-  const { name, description, calories, protein, prepTime, servings, restrictions, region } =
+  const { name, description, calories, protein, prepTime, servings, restrictions, region, slot, availableIngredients } =
     (body ?? {}) as {
       name?: string; description?: string; calories?: number; protein?: number;
       prepTime?: string; servings?: number; restrictions?: string[]; region?: string;
+      slot?: string; availableIngredients?: string[];
     };
+  const available = Array.isArray(availableIngredients)
+    ? availableIngredients.map((x) => String(x).slice(0, 60)).filter(Boolean).slice(0, 30)
+    : [];
 
   if (!name || typeof name !== 'string') {
     return NextResponse.json({ error: 'name is required' }, { status: 400 });
@@ -76,7 +80,8 @@ Rules: 6–12 ingredients with real quantities; 4–8 clear steps a home cook ca
 Target per serving: ~${Math.round(Number(calories) || 400)} kcal, ~${Math.round(Number(protein) || 15)}g protein.
 ${prepTime ? `Aim for about ${prepTime} total. ` : ''}Servings: ${Number(servings) > 0 ? servings : 2}.
 ${restrictions?.length ? `Must respect: ${restrictions.join(', ')} (no exceptions).` : ''}
-${region ? `Home-kitchen style for ${region}; use locally available ingredients where possible.` : ''}`;
+${region ? `Home-kitchen style for ${region}; use locally available ingredients where possible.` : ''}
+${available.length ? `This is a ${slot || 'meal'} designed from what is available around the user: ${available.join(', ')}. Build the recipe mainly from these. Anything NOT in that list (beyond salt, water, basic spices and a little oil) must be marked in the ingredient line as "(optional — substitute or skip)". Never silently assume an ingredient they did not list.` : ''}`;
 
   const result = await runAiChain(systemPrompt, userPrompt, {
     // 1200 tokens: a full recipe (12 ingredients + 8 steps) fits in ~700–900;

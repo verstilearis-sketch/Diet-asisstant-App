@@ -22,6 +22,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { authedFetch } from '@/lib/api-client';
 import { shouldPolish, type PolishContext } from '@/lib/dictation-polish';
+import { ensureMicPermission, MIC_DENIED_GUIDANCE } from '@/lib/mic-permission';
 
 interface SpeechRecognitionLike {
   lang: string;
@@ -47,7 +48,7 @@ function recognitionCtor(): (new () => SpeechRecognitionLike) | null {
 }
 
 const ERROR_TEXT: Record<string, string> = {
-  'not-allowed': 'Microphone permission was denied — allow it in your browser to dictate.',
+  'not-allowed': MIC_DENIED_GUIDANCE,
   'service-not-allowed': 'Speech recognition is blocked in this browser.',
   'no-speech': 'Nothing heard — tap the mic and try again.',
   network: 'Speech service unreachable — check your connection and try again.',
@@ -85,6 +86,7 @@ export function MicButton({
     () => null,
   );
   const [listening, setListening] = useState(false);
+  const [requesting, setRequesting] = useState(false);
   const [polishing, setPolishing] = useState(false);
   const [polishState, setPolishState] = useState<PolishState | null>(null);
   const [polishOn, setPolishOn] = useState(true);
@@ -180,13 +182,37 @@ export function MicButton({
 
   const stop = () => recRef.current?.stop();
 
-  const start = () => {
+  const start = async () => {
     const Ctor = recognitionCtor();
-    if (!Ctor) return;
+    if (!Ctor || requesting) return;
     setError('');
     setNote('');
     setPolishState(null);
     setPolishOn(polishPrefOn());
+    // Ask for the microphone explicitly: recognition alone does not
+    // reliably trigger the browser permission pop-up. getUserMedia
+    // forces it; tracks are stopped immediately — nothing is recorded.
+    setRequesting(true);
+    // Start getUserMedia synchronously, inside the tap, so Chrome
+    // shows its permission pop-up ("diet-asisstant-app.vercel.app
+    // wants to use your microphone") with the gesture intact.
+    const streamPromise = navigator.mediaDevices?.getUserMedia
+      ? navigator.mediaDevices.getUserMedia({ audio: true })
+      : undefined;
+    const permission = await ensureMicPermission({ streamPromise });
+    setRequesting(false);
+    if (permission === 'denied') {
+      setError(MIC_DENIED_GUIDANCE);
+      return;
+    }
+    if (permission === 'unsupported') {
+      setError('No microphone found on this device.');
+      return;
+    }
+    if (permission === 'error') {
+      setError('Microphone could not be opened — check it is not busy in another app, then try again.');
+      return;
+    }
     if (!localStorage.getItem('zaiq_voice_hint_seen')) {
       setNote(
         polish
@@ -247,11 +273,11 @@ export function MicButton({
       <button
         type="button"
         className={`mic-btn ${listening ? 'is-listening' : ''} ${polishing ? 'is-polishing' : ''}`}
-        aria-label={listening ? 'Stop dictating' : polishing ? 'Polishing your dictation' : label}
+        aria-label={listening ? 'Stop dictating' : requesting ? 'Asking for microphone permission' : polishing ? 'Polishing your dictation' : label}
         aria-pressed={listening}
-        title={listening ? 'Listening… tap to stop' : polishing ? 'Polishing…' : label}
-        onClick={listening ? stop : start}
-        disabled={polishing}
+        title={listening ? 'Listening… tap to stop' : requesting ? 'Allow the microphone in the browser pop-up…' : polishing ? 'Polishing…' : label}
+        onClick={listening ? stop : () => void start()}
+        disabled={polishing || requesting}
       >
         <MicIcon />
         {listening && <span className="mic-pulse" aria-hidden="true" />}

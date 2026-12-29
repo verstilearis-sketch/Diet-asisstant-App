@@ -3,7 +3,12 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { getSession, savePlan } from '@/lib/storage';
-import { computeAll, calculateBMI, getBMICategory } from '@/lib/calculations';
+import { computeAll, calculateBMI, getBMICategory, calculateWater } from '@/lib/calculations';
+import { groupedHealthyAdditions, defaultHealthyAdditionIds } from '@/lib/healthy-additions';
+import {
+  waterGap, googleCalendarWaterLink, buildWaterIcs,
+  DEFAULT_WATER_REMINDER, type WaterReminderPref,
+} from '@/lib/water';
 import type { UserProfile, Gender, ActivityLevel, Goal, BudgetTier, CuisineMix } from '@/lib/calculations';
 import {
   UserIcon, TargetIcon, ActivityIcon, GlobeIcon, SparklesIcon,
@@ -17,9 +22,12 @@ import { BodyTypePicker } from '@/components/BodyTypePicker';
 import { ChipSelectWithOther } from '@/components/ChipSelectWithOther';
 import {
   USUAL_SLOTS, mergeUsualMealSuggestions, usualMealsToLegacy,
+  inferUsualMealStructure,
 } from '@/lib/usual-meals';
 import type { UsualMealCard, UsualMealSlot } from '@/lib/calculations';
 import { MicButton } from '@/components/VoiceInput';
+import { RELIGIONS } from '@/lib/occasions';
+import { requestCoarseLocation, deviceTimezone, type CoarseLocation } from '@/lib/local-time';
 
 const CUISINE_CHIPS = ['Kashmiri', 'North Indian', 'South Indian', 'Punjabi', 'Mughlai', 'Chinese', 'Continental', 'Middle Eastern'];
 
@@ -70,8 +78,11 @@ function ChipTagInput({
 }
 
 /**
- * Usual-meal cards for the chosen region: keep what sounds like your
- * life, discard the rest, edit any card, add your own. Kept cards
+ * Usual-meal cards for the chosen region: generalized patterns
+ * ("Rice + veg side"), not specific dishes — the main dish is what
+ * counts, the exact sabzi usually does not. Keep what sounds like
+ * your life, discard the rest, edit any card, add your own, and
+ * only if you want, name the exact dish on a card. Kept cards
  * anchor the plan; nothing here is forced.
  */
 function UsualMealCards({
@@ -87,7 +98,7 @@ function UsualMealCards({
   const addOwn = (slot: UsualMealSlot) => {
     const text = (drafts[slot] || '').trim();
     if (!text) return;
-    onChange([...cards, { slot, text, source: 'custom', kept: true }]);
+    onChange([...cards, { slot, text, source: 'custom', kept: true, ...inferUsualMealStructure(text) }]);
     setDrafts((d) => ({ ...d, [slot]: '' }));
   };
   if (!location) {
@@ -122,19 +133,37 @@ function UsualMealCards({
             {open && (
               <div className="fade-in-up" style={{ marginTop: '0.8rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
                 {slotCards.map(({ c, i }) => (
-                  <div key={i} className={`usual-card ${c.kept ? 'is-kept' : 'is-discarded'}`}>
-                    <input
-                      className="usual-card-input" value={c.text} maxLength={80}
-                      aria-label={`${label} card`}
-                      onChange={(e) => patch(i, { text: e.target.value, edited: true, kept: true })}
-                    />
-                    <button type="button"
-                      className={`usual-card-toggle ${c.kept ? 'is-kept' : ''}`}
-                      aria-pressed={c.kept}
-                      aria-label={c.kept ? `Discard ${c.text}` : `Keep ${c.text}`}
-                      onClick={() => patch(i, { kept: !c.kept })}>
-                      {c.kept ? 'Kept' : 'Discarded'}
-                    </button>
+                  <div key={i}>
+                    <div className={`usual-card ${c.kept ? 'is-kept' : 'is-discarded'}`}>
+                      <input
+                        className="usual-card-input" value={c.text} maxLength={80}
+                        aria-label={`${label} card`}
+                        onChange={(e) => patch(i, {
+                          text: e.target.value, edited: true, kept: true,
+                          base: undefined, side: undefined,
+                        })}
+                      />
+                      <button type="button"
+                        className={`usual-card-toggle ${c.kept ? 'is-kept' : ''}`}
+                        aria-pressed={c.kept}
+                        aria-label={c.kept ? `Discard ${c.text}` : `Keep ${c.text}`}
+                        onClick={() => patch(i, { kept: !c.kept })}>
+                        {c.kept ? 'Kept' : 'Discarded'}
+                      </button>
+                    </div>
+                    {c.kept && (
+                      <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.35rem', paddingLeft: '0.2rem' }}>
+                        <input className="input-field" style={{ marginBottom: 0, flex: 1, fontSize: '0.82rem', padding: '0.45rem 0.7rem' }}
+                          placeholder="Make it specific (optional) — e.g. haak, rajma, chicken"
+                          maxLength={60}
+                          aria-label={`Exact dish for ${c.text} (optional)`}
+                          value={c.specific || ''}
+                          onChange={(e) => patch(i, { specific: e.target.value, edited: true })} />
+                        <MicButton value={c.specific || ''}
+                          onValue={(t) => patch(i, { specific: t, edited: true })}
+                          label={`Dictate exact dish for ${c.text}`} polish polishContext="meal-card" />
+                      </div>
+                    )}
                   </div>
                 ))}
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -158,11 +187,403 @@ function UsualMealCards({
         );
       })}
       <p style={{ fontSize: '0.78rem', color: 'var(--color-faint)', lineHeight: 1.6 }}>
-        Suggestions come from Zaiq&apos;s regional food database — what an average
-        home plate looks like near you. Your plan is built around the cards you
+        These are general patterns, not exact dishes — rice with a veg side,
+        roti with dal. The main dish is what counts for your plan; the exact
+        sabzi usually does not matter, so there is nothing to type unless you
+        want to name a dish yourself. Your plan is built around the cards you
         keep, portion-adjusted to your targets. Foods you avoid and allergies
         always win over a card.
       </p>
+    </div>
+  );
+}
+
+/**
+ * Location, consent first: precise local timings (sehri/iftar,
+ * fasting windows, reminders) vary across a big province and IP
+ * location is often wrong. Only coarse coordinates + timezone are
+ * stored. Skipping falls back to province + device timezone.
+ */
+function LocationConsent({
+  value, onChange,
+}: {
+  value?: CoarseLocation;
+  onChange: (loc: CoarseLocation | undefined) => void;
+}) {
+  const [stage, setStage] = useState<'ask' | 'done' | 'skipped' | 'denied'>(
+    value ? 'done' : 'ask',
+  );
+  const ask = async () => {
+    const outcome = await requestCoarseLocation();
+    if (outcome.status === 'granted') {
+      onChange(outcome.location);
+      setStage('done');
+    } else if (outcome.status === 'denied') {
+      setStage('denied');
+    } else {
+      setStage('skipped');
+    }
+  };
+  return (
+    <div style={{ marginTop: '0.8rem' }}>
+      {stage === 'ask' && (
+        <>
+          <p style={{ fontSize: '0.88rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.7rem' }}>
+            Are you comfortable sharing your location? Timings like sehri,
+            iftar and reminders shift across a big province, and IP location
+            is often wrong. Zaiq stores only a coarse area and your timezone
+            ({deviceTimezone()}) — never a precise pin, never background tracking.
+          </p>
+          <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
+            <button type="button" className="btn-primary" style={{ padding: '0.6rem 1.2rem' }}
+              onClick={() => void ask()}>
+              Comfortable — use my location
+            </button>
+            <button type="button" className="btn-secondary" style={{ padding: '0.6rem 1.2rem' }}
+              onClick={() => { onChange(undefined); setStage('skipped'); }}>
+              Skip
+            </button>
+          </div>
+        </>
+      )}
+      {stage === 'done' && value && (
+        <p style={{ fontSize: '0.85rem', color: 'var(--color-muted)', lineHeight: 1.65 }}>
+          Local time synced ({value.timezone}, coarse area {value.lat}, {value.lng}).
+          Timings will follow your local clock.{' '}
+          <button type="button" className="mic-note-btn"
+            onClick={() => { onChange(undefined); setStage('ask'); }}>
+            Remove
+          </button>
+        </p>
+      )}
+      {stage === 'skipped' && (
+        <p style={{ fontSize: '0.85rem', color: 'var(--color-muted)', lineHeight: 1.65 }}>
+          No problem — Zaiq will use your selected province and device
+          timezone, and label timings approximate. You can add location
+          later from the Festival tab.
+        </p>
+      )}
+      {stage === 'denied' && (
+        <p style={{ fontSize: '0.85rem', color: 'var(--color-muted)', lineHeight: 1.65 }}>
+          Location is blocked in this browser, so no pop-up can appear.
+          Zaiq will use your province and device timezone instead — or
+          allow location from the tune / lock icon in the address bar
+          (Site settings → Location → Allow) and try again.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Religion, consent first: ask whether they are comfortable sharing
+ * before showing any options. Skipping stores nothing — no religion
+ * value, no occasion prompts — and it is never re-asked here;
+ * settings (Festival tab) can add it later.
+ */
+function ReligionQuestion({
+  value, onChange,
+}: {
+  value?: string;
+  onChange: (religion: string | undefined) => void;
+}) {
+  const [stage, setStage] = useState<'ask' | 'options' | 'skipped'>(
+    value ? 'options' : 'ask',
+  );
+  return (
+    <div>
+      <span className="input-label" style={{ marginBottom: '0.35rem', display: 'block' }}>
+        Religion <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}>(optional)</span>
+      </span>
+      {stage === 'ask' && (
+        <>
+          <p style={{ fontSize: '0.88rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.7rem' }}>
+            Are you comfortable sharing your religion? It only helps Zaiq
+            plan around your fasting days and festivals — always asking
+            first before adapting anything. You can skip this, and change
+            or remove it anytime. It is never guessed from your name or food.
+          </p>
+          <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
+            <button type="button" className="btn-primary" style={{ padding: '0.6rem 1.2rem' }}
+              onClick={() => setStage('options')}>
+              Comfortable
+            </button>
+            <button type="button" className="btn-secondary" style={{ padding: '0.6rem 1.2rem' }}
+              onClick={() => { onChange(undefined); setStage('skipped'); }}>
+              Skip
+            </button>
+          </div>
+        </>
+      )}
+      {stage === 'skipped' && (
+        <p style={{ fontSize: '0.85rem', color: 'var(--color-muted)', lineHeight: 1.65 }}>
+          No problem — nothing stored, no occasion prompts, and your plan
+          works fully without it. You can add it later from the Festival
+          tab if you ever want to.
+        </p>
+      )}
+      {stage === 'options' && (
+        <>
+          <p style={{ fontSize: '0.85rem', color: 'var(--color-muted)', lineHeight: 1.6, marginBottom: '0.6rem' }}>
+            Thank you. Zaiq will only offer occasions for what you pick,
+            and always confirm before adapting your plan.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }} role="group" aria-label="Religion (optional)">
+            {RELIGIONS.map((r) => (
+              <button key={r} type="button" aria-pressed={value === r}
+                className={`chip ${value === r ? 'chip-selected' : ''}`}
+                onClick={() => onChange(value === r ? undefined : r)}>
+                {r}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Healthy additions: friendly yes/no cards shaped by goal + diet.
+ * Sensible defaults start on; toggling anything materialises the
+ * chosen list onto the profile.
+ */
+function HealthyAdditions({
+  profile, onChange,
+}: {
+  profile: Partial<UserProfile>;
+  onChange: (ids: string[]) => void;
+}) {
+  const [filter, setFilter] = useState('');
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  if (!profile.goal) return null;
+  const groups = groupedHealthyAdditions(profile as UserProfile);
+  const chosen = new Set(profile.healthyAdditions ?? defaultHealthyAdditionIds(profile as UserProfile));
+  const toggle = (id: string) => {
+    const next = new Set(chosen);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    onChange([...next]);
+  };
+  const q = filter.trim().toLowerCase();
+  return (
+    <div>
+      <span className="input-label" style={{ marginBottom: '0.35rem', display: 'block' }}>
+        Healthy additions
+      </span>
+      <p style={{ fontSize: '0.85rem', color: 'var(--color-muted)', lineHeight: 1.6, marginBottom: '0.7rem' }}>
+        A few good things we can weave into your plan — drinks included.
+        Keep the ones you like, switch off the rest. Groups that fit your
+        goal are open; everything else is one tap away.
+      </p>
+      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.7rem' }}>
+        <input className="input-field" style={{ marginBottom: 0, flex: 1 }}
+          placeholder="Search additions — e.g. tea, paneer, salad"
+          aria-label="Search healthy additions" maxLength={40}
+          value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <MicButton value={filter} onValue={setFilter} label="Dictate a search for healthy additions" />
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+        {groups.map(({ group, additions, relevant }) => {
+          const visible = q
+            ? additions.filter((a) => `${a.question} ${a.benefit} ${group}`.toLowerCase().includes(q))
+            : additions;
+          if (!visible.length) return null;
+          const open = q ? true : (openGroups[group] ?? relevant);
+          const keptInGroup = additions.filter((a) => chosen.has(a.id)).length;
+          return (
+            <div key={group} className="glass-card" style={{ padding: '0.85rem 1rem' }}>
+              <button type="button" aria-expanded={open}
+                onClick={() => setOpenGroups((o) => ({ ...o, [group]: !open }))}
+                style={{
+                  display: 'flex', width: '100%', alignItems: 'center', gap: '0.6rem',
+                  background: 'none', border: 'none', cursor: 'pointer', font: 'inherit',
+                  color: 'var(--color-text)', padding: '0.15rem 0', textAlign: 'left',
+                }}>
+                <span style={{ fontWeight: 750, fontSize: '0.92rem', flex: 1 }}>{group}</span>
+                <span style={{ fontSize: '0.76rem', color: 'var(--color-muted)' }}>
+                  {keptInGroup} kept
+                </span>
+                <span aria-hidden="true" style={{ color: 'var(--color-faint)' }}>{open ? '−' : '+'}</span>
+              </button>
+              {open && (
+                <div className="fade-in-up" style={{
+                  display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                  gap: '0.55rem', marginTop: '0.7rem',
+                }}>
+                  {visible.map((c) => {
+                    const on = chosen.has(c.id);
+                    return (
+                      <button key={c.id} type="button" aria-pressed={on}
+                        className={`option-card ${on ? 'selected' : ''}`}
+                        onClick={() => toggle(c.id)}
+                        style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.25rem' }}>
+                        <span style={{ display: 'flex', justifyContent: 'space-between', width: '100%', gap: '0.5rem' }}>
+                          <span style={{ fontWeight: 700, fontSize: '0.88rem' }}>{c.question}</span>
+                          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: on ? 'var(--color-accent)' : 'var(--color-faint)' }}>
+                            {on ? 'Yes' : 'No'}
+                          </span>
+                        </span>
+                        <span style={{ fontSize: '0.76rem', color: 'var(--color-muted)', lineHeight: 1.5 }}>{c.benefit}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Usual water intake + reminder opt-in. Calendar reminders are the
+ * dependable phone route today; browser notifications work while
+ * the app is alive (background push comes with the APK). One
+ * opt-in, easy off, never nagging.
+ */
+function WaterIntake({
+  profile, onChange,
+}: {
+  profile: Partial<UserProfile>;
+  onChange: (patch: Partial<UserProfile>) => void;
+}) {
+  const glasses = profile.waterGlassesPerDay ?? 6;
+  const pref: WaterReminderPref = profile.waterReminder ?? DEFAULT_WATER_REMINDER;
+  const [notifNote, setNotifNote] = useState('');
+  const target = profile.weightKg && profile.activityLevel
+    ? calculateWater(profile.weightKg, profile.activityLevel)
+    : null;
+  const gap = target ? waterGap(glasses, target) : null;
+
+  const setPref = (patch: Partial<WaterReminderPref>) =>
+    onChange({ waterReminder: { ...pref, ...patch } });
+
+  const downloadIcs = () => {
+    const blob = new Blob([buildWaterIcs(pref)], { type: 'text/calendar' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'zaiq-water-reminders.ics';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const enableNotifications = async () => {
+    if (!('Notification' in window)) {
+      setNotifNote('This browser does not support notifications — the calendar route above will still work on your phone.');
+      return;
+    }
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') {
+      setNotifNote('Notifications are blocked in this browser. You can allow them from the lock / site-settings icon, or use the calendar reminders instead.');
+      return;
+    }
+    try {
+      const reg = await navigator.serviceWorker.register('/sw.js');
+      await reg.showNotification('Water reminders on', {
+        body: 'A gentle nudge to drink a glass of water, while Zaiq is open.',
+      });
+      setNotifNote('Notifications on. On the web they arrive while Zaiq is open; for reminders that always reach your phone, add the calendar ones too.');
+    } catch {
+      setNotifNote('Notifications could not be set up here — the calendar reminders above are the reliable route.');
+    }
+  };
+
+  return (
+    <div>
+      <span className="input-label" style={{ marginBottom: '0.35rem', display: 'block' }}>
+        What is your usual water intake?
+      </span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <button type="button" className="btn-secondary" aria-label="One glass less"
+            style={{ padding: '0.45rem 0.8rem' }}
+            onClick={() => onChange({ waterGlassesPerDay: Math.max(0, glasses - 1) })}>−</button>
+          <span style={{ fontWeight: 750, minWidth: '7.5rem', textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
+            {glasses} glasses/day
+          </span>
+          <button type="button" className="btn-secondary" aria-label="One glass more"
+            style={{ padding: '0.45rem 0.8rem' }}
+            onClick={() => onChange({ waterGlassesPerDay: Math.min(20, glasses + 1) })}>+</button>
+        </div>
+        <span style={{ fontSize: '0.82rem', color: 'var(--color-muted)' }}>
+          about {(glasses * 0.25).toFixed(2).replace(/0$/, '')} litres (1 glass ≈ 250 ml)
+        </span>
+      </div>
+      {gap && (
+        <p style={{ fontSize: '0.85rem', color: 'var(--color-muted)', lineHeight: 1.65, marginTop: '0.6rem' }}>
+          {gap.message}
+        </p>
+      )}
+
+      <div style={{ marginTop: '1rem' }}>
+        <button type="button" aria-pressed={pref.enabled}
+          className={`option-card ${pref.enabled ? 'selected' : ''}`}
+          onClick={() => setPref({ enabled: !pref.enabled })}
+          style={{ width: '100%', justifyContent: 'space-between' }}>
+          <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>Remind me to drink water</span>
+          <span style={{ fontSize: '0.78rem', fontWeight: 700, color: pref.enabled ? 'var(--color-accent)' : 'var(--color-faint)' }}>
+            {pref.enabled ? 'On' : 'Off'}
+          </span>
+        </button>
+        {pref.enabled && (
+          <div className="fade-in-up" style={{ marginTop: '0.8rem', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
+            <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
+              <span style={{ fontSize: '0.85rem', color: 'var(--color-muted)' }}>Every</span>
+              <span className="segmented" role="group" aria-label="Reminder interval" style={{ padding: '0.2rem' }}>
+                {[1, 2, 3].map((h) => (
+                  <button key={h} type="button" aria-pressed={pref.intervalHours === h}
+                    className={`tab-btn ${pref.intervalHours === h ? 'tab-btn-active' : 'tab-btn-inactive'}`}
+                    style={{ padding: '0.35rem 0.9rem', fontSize: '0.8rem' }}
+                    onClick={() => setPref({ intervalHours: h })}>
+                    {h}h
+                  </button>
+                ))}
+              </span>
+              <span style={{ fontSize: '0.85rem', color: 'var(--color-muted)' }}>from</span>
+              <select aria-label="First reminder hour" value={pref.startHour}
+                onChange={(e) => setPref({ startHour: Number(e.target.value) })}
+                style={{ padding: '0.4rem 0.5rem', borderRadius: '0.6rem' }}>
+                {[6, 7, 8, 9, 10].map((h) => <option key={h} value={h}>{h}:00</option>)}
+              </select>
+              <span style={{ fontSize: '0.85rem', color: 'var(--color-muted)' }}>to</span>
+              <select aria-label="Last reminder hour" value={pref.endHour}
+                onChange={(e) => setPref({ endHour: Number(e.target.value) })}
+                style={{ padding: '0.4rem 0.5rem', borderRadius: '0.6rem' }}>
+                {[18, 19, 20, 21, 22].map((h) => <option key={h} value={h}>{h}:00</option>)}
+              </select>
+            </div>
+            <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+              <a className="btn-secondary" style={{ padding: '0.6rem 1.1rem', textDecoration: 'none' }}
+                href={googleCalendarWaterLink(pref)} target="_blank" rel="noreferrer"
+                onClick={() => setPref({ method: pref.method === 'notification' ? 'both' : 'calendar' })}>
+                Add to Google Calendar
+              </a>
+              <button type="button" className="btn-secondary" style={{ padding: '0.6rem 1.1rem' }}
+                onClick={downloadIcs}>
+                Download calendar file (.ics)
+              </button>
+              <button type="button" className="btn-secondary" style={{ padding: '0.6rem 1.1rem' }}
+                onClick={() => { setPref({ method: pref.method === 'calendar' ? 'both' : 'notification' }); void enableNotifications(); }}>
+                Enable browser notifications
+              </button>
+            </div>
+            <p style={{ fontSize: '0.78rem', color: 'var(--color-faint)', lineHeight: 1.6 }}>
+              Calendar reminders reach your phone reliably, even with Zaiq
+              closed. Browser notifications work while Zaiq is open — always-on
+              phone push arrives with the app version later. Switch this off
+              any time; we will not keep asking.
+            </p>
+            {notifNote && (
+              <p role="status" style={{ fontSize: '0.82rem', color: 'var(--color-muted)', lineHeight: 1.6 }}>
+                {notifNote}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -324,7 +745,21 @@ export default function OnboardingPage() {
     setGenerating(true);
     setSaveError('');
     try {
-      const fullProfile = profile as UserProfile;
+      const fullProfile = {
+        ...profile,
+        // Untouched healthy-addition cards keep their sensible defaults;
+        // anything the user toggled is already materialised on profile.
+        healthyAdditions: profile.healthyAdditions
+          ?? (profile.goal ? defaultHealthyAdditionIds(profile as UserProfile) : []),
+        waterGlassesPerDay: profile.waterGlassesPerDay ?? 6,
+      } as UserProfile;
+      // Reminder preference also lives locally so the dashboard can
+      // honour it; reset clears zaiq_ keys.
+      try {
+        if (fullProfile.waterReminder?.enabled) {
+          localStorage.setItem('zaiq_water_reminder', JSON.stringify(fullProfile.waterReminder));
+        }
+      } catch { /* private mode — profile copy still saved */ }
       const calculations = computeAll(fullProfile);
       // The meal engine (all regional food databases) is heavy — load it
       // only now, so steps 1–4 stay light and fast on mobile.
@@ -886,6 +1321,10 @@ export default function OnboardingPage() {
                     setProfile((p) => ({ ...p, location: v, usualMeals: cards, ...usualMealsToLegacy(cards) }));
                   }} />
                 </div>
+                <LocationConsent
+                  value={profile.coarseLocation}
+                  onChange={(loc) => update('coarseLocation', loc)}
+                />
               </div>
 
               <div>
@@ -978,6 +1417,21 @@ export default function OnboardingPage() {
                 values={profile.allergies || []}
                 onToggle={(v) => toggleArray('allergies', v)}
                 placeholder="e.g. sesame, mustard…"
+              />
+
+              <ReligionQuestion
+                value={profile.religion}
+                onChange={(r) => update('religion', r)}
+              />
+
+              <HealthyAdditions
+                profile={profile}
+                onChange={(ids) => update('healthyAdditions', ids)}
+              />
+
+              <WaterIntake
+                profile={profile}
+                onChange={(patch) => setProfile((p) => ({ ...p, ...patch }))}
               />
             </div>
           </div>
