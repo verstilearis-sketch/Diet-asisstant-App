@@ -1,4 +1,5 @@
 import { estimateMealOffline } from './offline-estimate';
+import { normalizeBarcode, offProductUrls, parseOffProduct } from './barcode';
 
 // ── Food database lookups ─────────────────────────────────────
 // Local Indian food composition data (ICMR-NIN IFCT 2017 + Anuvaad INDB,
@@ -456,65 +457,42 @@ export function estimateFromDb(text: string): { meal: { name: string; calories: 
 const OFF_UA = 'Zaiq/1.0 (https://diet-asisstant-app.vercel.app; nutrition lookup)';
 const offCache = new Map<string, { at: number; entry: FoodEntry | null }>();
 
-function nutrimentsToMacros(n: Record<string, number | undefined>): FoodMacros | null {
-  const kcal = n['energy-kcal_100g'];
-  if (!Number.isFinite(kcal)) return null;
-  return {
-    kcal: Math.round(kcal as number),
-    proteinG: Math.round(((n['proteins_100g'] as number) || 0) * 10) / 10,
-    carbsG: Math.round(((n['carbohydrates_100g'] as number) || 0) * 10) / 10,
-    fatG: Math.round(((n['fat_100g'] as number) || 0) * 10) / 10,
-  };
-}
-
-/** Barcode lookup via Open Food Facts. Cached in-memory for 24h. */
+/** Barcode lookup via Open Food Facts. Cached in-memory for 24h.
+ * Tries the v2 product endpoint (with a fields filter), then v3.
+ * Only a confirmed not-found is cached as null; network/5xx failures
+ * are not cached, so a retry can succeed. Never invents nutrition. */
 export async function lookupBarcode(barcode: string): Promise<FoodEntry | null> {
-  const code = barcode.replace(/\D/g, '');
+  const code = normalizeBarcode(barcode);
   if (!code) return null;
   const hit = offCache.get(code);
   if (hit && Date.now() - hit.at < 24 * 3600 * 1000) return hit.entry;
-  try {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 12000);
-    const res = await fetch(`https://world.openfoodfacts.org/api/v3/product/${code}.json`, {
-      headers: { 'User-Agent': OFF_UA },
-      signal: ctrl.signal,
-    });
-    clearTimeout(t);
-    if (!res.ok) {
-      offCache.set(code, { at: Date.now(), entry: null });
-      return null;
+  let confirmedMissing = false;
+  for (const url of offProductUrls(code)) {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 10000);
+      const res = await fetch(url, {
+        headers: { 'User-Agent': OFF_UA, Accept: 'application/json' },
+        signal: ctrl.signal,
+      });
+      clearTimeout(t);
+      if (res.status === 404) { confirmedMissing = true; continue; }
+      if (!res.ok) continue; // transient: try next variant, do not cache
+      const data: unknown = await res.json().catch(() => null);
+      const entry = parseOffProduct(data, code);
+      if (entry) {
+        offCache.set(code, { at: Date.now(), entry });
+        return entry;
+      }
+      // Product record exists but has no usable nutrition, or the
+      // response shape says not found: honest miss, try next variant.
+      confirmedMissing = true;
+    } catch {
+      // network/timeout: try next variant, do not cache the failure
     }
-    const data = (await res.json()) as {
-      product?: {
-        product_name?: string; brands?: string;
-        nutriments?: Record<string, number>; code?: string;
-        serving_size?: string; quantity?: string;
-      };
-    };
-    const p = data?.product;
-    const macros = p?.nutriments ? nutrimentsToMacros(p.nutriments) : null;
-    // Prefer the label's serving size ("70g", "30 g") so logging defaults
-    // to one pack/serving instead of a full 100g.
-    let servingG: number | null = null;
-    const servingStr = p?.serving_size || '';
-    const m = servingStr.match(/([\d.]+)\s*g/i);
-    if (m) servingG = parseFloat(m[1]);
-    const entry: FoodEntry | null =
-      p && macros
-        ? {
-            name: [p.brands, p.product_name].filter(Boolean).join(' ').slice(0, 80) || `Product ${code}`,
-            per100g: macros,
-            serving: servingG ? { unit: 'serving', grams: servingG } : undefined,
-            source: 'Open Food Facts',
-            sourceUrl: `https://world.openfoodfacts.org/product/${code}`,
-          }
-        : null;
-    offCache.set(code, { at: Date.now(), entry });
-    return entry;
-  } catch {
-    return null;
   }
+  if (confirmedMissing) offCache.set(code, { at: Date.now(), entry: null });
+  return null;
 }
 
 /** Text search via Open Food Facts (packaged foods, worldwide). */

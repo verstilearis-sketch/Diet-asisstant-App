@@ -1928,3 +1928,26 @@ thead.sticky-header th {
   .meal-carousel { scroll-behavior: auto; }
   .carousel-dots .dot { transition: none; }
 }
+
+/* Barcode scanner: wide guide for 1D codes, manual digits fallback */
+.barcode-viewfinder { min-height: 260px; }
+.barcode-html5-mount { width: 100%; }
+.barcode-html5-mount video { width: 100%; max-height: 60dvh; object-fit: cover; display: block; }
+.barcode-guide { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.barcode-guide::before { content: ''; width: min(92%, 420px); height: 150px; border: 2px solid rgba(255,255,255,0.85); border-radius: 14px; box-shadow: 0 0 0 999px rgba(10,20,14,0.35); }
+.barcode-guide-line { position: absolute; width: min(88%, 400px); height: 2px; background: #e4572e; border-radius: 2px; animation: barcode-sweep 1.6s ease-in-out infinite alternate; }
+@keyframes barcode-sweep { from { transform: translateY(-62px); } to { transform: translateY(62px); } }
+@media (prefers-reduced-motion: reduce) { .barcode-guide-line { animation: none; } }
+.barcode-detected { position: absolute; inset: auto 1rem 1rem; background: rgba(16,42,28,0.92); color: #eafff1; padding: 0.8rem 1rem; border-radius: 12px; font-weight: 600; }
+.barcode-scanning-note { align-self: center; color: var(--color-muted); }
+.barcode-manual { margin-top: 1.1rem; border-top: 1px solid var(--color-border); padding-top: 1rem; }
+.barcode-manual label { display: block; font-size: 0.88rem; color: var(--color-muted); margin-bottom: 0.5rem; }
+.barcode-manual-row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.barcode-manual-row input { flex: 2 1 200px; min-height: 56px; padding: 0.7rem 0.9rem; border-radius: 12px; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); font-size: 1.05rem; letter-spacing: 0.04em; }
+
+.packaged-grams { display: flex; flex-direction: column; gap: 0.3rem; margin-top: 0.9rem; font-size: 0.85rem; color: var(--color-muted); max-width: 220px; }
+.packaged-grams input { min-height: 52px; padding: 0.6rem 0.8rem; border-radius: 12px; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); font-size: 1.05rem; }
+.packaged-verdict { margin-top: 0.7rem; padding: 0.8rem 1rem; border-radius: 12px; line-height: 1.55; }
+.verdict-yes { background: rgba(47,107,79,0.12); }
+.verdict-okay { background: rgba(217,164,65,0.16); }
+.verdict-skip { background: rgba(179,38,30,0.10); }
