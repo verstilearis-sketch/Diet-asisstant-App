@@ -227,6 +227,9 @@ const initProfile: Partial<UserProfile> = {
   dietaryRestrictions: [], allergies: [], location: '',
   budget: 'moderate', cuisineMix: 'local',
   sleepHours: 7, stressLevel: 3,
+  // Timeline defaults to a set 3 months, slider visible; switching to
+  // "No timeline" is the user's choice, not the starting state.
+  timelineMonths: 3,
   // No exerciseFrequency/Duration/Type here: the Activity level choice
   // already covers exercise (its labels say "1–3 days/week" etc.), so
   // asking again would be an input that changes nothing.
@@ -732,17 +735,17 @@ export default function OnboardingPage() {
                   Timeline <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}>(optional)</span>
                 </span>
                 <span className="segmented" role="group" aria-label="Timeline" style={{ padding: '0.2rem' }}>
-                  <button type="button" aria-pressed={profile.timelineMonths == null}
-                    className={`tab-btn ${profile.timelineMonths == null ? 'tab-btn-active' : 'tab-btn-inactive'}`}
-                    style={{ padding: '0.35rem 0.9rem', fontSize: '0.8rem' }}
-                    onClick={() => update('timelineMonths', undefined)}>
-                    No timeline
-                  </button>
                   <button type="button" aria-pressed={profile.timelineMonths != null}
                     className={`tab-btn ${profile.timelineMonths != null ? 'tab-btn-active' : 'tab-btn-inactive'}`}
                     style={{ padding: '0.35rem 0.9rem', fontSize: '0.8rem' }}
                     onClick={() => update('timelineMonths', profile.timelineMonths ?? 3)}>
                     Set months
+                  </button>
+                  <button type="button" aria-pressed={profile.timelineMonths == null}
+                    className={`tab-btn ${profile.timelineMonths == null ? 'tab-btn-active' : 'tab-btn-inactive'}`}
+                    style={{ padding: '0.35rem 0.9rem', fontSize: '0.8rem' }}
+                    onClick={() => update('timelineMonths', undefined)}>
+                    No timeline
                   </button>
                 </span>
               </div>
