@@ -25,13 +25,18 @@ test('configured providers probe reachable, output carries no secrets', async ()
     GOOGLE_CLIENT_SECRET: SECRET,
   };
   const out = await buildProviderDiagnostics(env, MODELS, fakeFetch(calls));
-  assert.deepEqual(out.gemini, { configured: true, reachable: true, model: 'gemini-test' });
-  assert.deepEqual(out.groq, { configured: true, reachable: true, model: 'groq-test' });
-  assert.deepEqual(out.openrouter, { configured: true, reachable: true, model: 'or-test' });
-  assert.deepEqual(out.usda, { configured: true, reachable: true, model: null });
-  assert.deepEqual(out.supabase, { configured: true, reachable: true, model: null });
+  assert.deepEqual(out.aiProvider1, { configured: true, reachable: true });
+  assert.deepEqual(out.aiProvider2, { configured: true, reachable: true });
+  assert.deepEqual(out.aiProvider3, { configured: true, reachable: true });
+  assert.deepEqual(out.nutritionData, { configured: true, reachable: true });
+  assert.deepEqual(out.database, { configured: true, reachable: true });
   // OAuth secret cannot be probed without a real sign-in.
-  assert.deepEqual(out.googleOAuth, { configured: true, reachable: null, model: null });
+  assert.deepEqual(out.auth, { configured: true, reachable: null });
+  // No provider or model names anywhere in the response shape.
+  const serialized = JSON.stringify(out).toLowerCase();
+  for (const name of ['gemini', 'groq', 'openrouter', 'usda', 'supabase', 'google', 'model']) {
+    assert.ok(!serialized.includes(name), `response leaks ${name}`);
+  }
   assert.equal(calls.length, 5);
   assert.ok(!JSON.stringify(out).includes(SECRET));
   assert.ok(!JSON.stringify(out).includes('client-id'));
@@ -45,7 +50,6 @@ test('missing keys report configured false without probing', async () => {
     assert.equal(p.configured, false);
     assert.equal(p.reachable, null);
   }
-  assert.equal(out.gemini.model, 'gemini-test');
 });
 
 test('a failing probe reports reachable false, never throws', async () => {
@@ -53,6 +57,6 @@ test('a failing probe reports reachable false, never throws', async () => {
   const out = await buildProviderDiagnostics(env, MODELS, async () => {
     throw new Error(`boom ${SECRET}`);
   });
-  assert.deepEqual(out.groq, { configured: true, reachable: false, model: 'groq-test' });
+  assert.deepEqual(out.aiProvider2, { configured: true, reachable: false });
   assert.ok(!JSON.stringify(out).includes(SECRET));
 });

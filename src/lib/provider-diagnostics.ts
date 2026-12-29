@@ -1,9 +1,10 @@
 // ── Provider diagnostics ──────────────────────────────────────────
 // Answers "do the backend keys work?" after a deploy without ever
-// exposing a secret: per provider only { configured, reachable,
-// model } — booleans and public model names. Key values, prefixes
-// and lengths never leave the server, and error details (which can
-// embed request URLs) are swallowed rather than returned or logged.
+// exposing a secret — or the stack: the response uses generic
+// capability slots only, { configured, reachable } booleans, with
+// no provider or model names. Key values, prefixes and lengths
+// never leave the server, and error details (which can embed
+// request URLs) are swallowed rather than returned or logged.
 //
 // Reachability uses each provider's cheapest metadata/auth endpoint
 // with the server-side key and a short timeout. A missing key is
@@ -14,11 +15,11 @@
 export interface ProviderStatus {
   configured: boolean;
   reachable: boolean | null;
-  model: string | null;
 }
 
+/** Generic capability slots — deliberately no vendor/model names. */
 export type ProviderDiagnostics = Record<
-  'gemini' | 'groq' | 'openrouter' | 'usda' | 'supabase' | 'googleOAuth',
+  'aiProvider1' | 'aiProvider2' | 'aiProvider3' | 'nutritionData' | 'database' | 'auth',
   ProviderStatus
 >;
 
@@ -43,11 +44,7 @@ async function probe(
   }
 }
 
-const missing = (model: string | null = null): ProviderStatus => ({
-  configured: false,
-  reachable: null,
-  model,
-});
+const missing = (): ProviderStatus => ({ configured: false, reachable: null });
 
 export async function buildProviderDiagnostics(
   env: Env,
@@ -66,39 +63,39 @@ export async function buildProviderDiagnostics(
     geminiKey
       ? probe(fetchFn, `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(models.gemini)}`, {
           headers: { 'x-goog-api-key': geminiKey },
-        }).then((reachable) => ({ configured: true, reachable, model: models.gemini }))
-      : Promise.resolve(missing(models.gemini)),
+        }).then((reachable) => ({ configured: true, reachable }))
+      : Promise.resolve(missing()),
     groqKey
       ? probe(fetchFn, 'https://api.groq.com/openai/v1/models', {
           headers: { Authorization: `Bearer ${groqKey}` },
-        }).then((reachable) => ({ configured: true, reachable, model: models.groq }))
-      : Promise.resolve(missing(models.groq)),
+        }).then((reachable) => ({ configured: true, reachable }))
+      : Promise.resolve(missing()),
     openRouterKey
       ? // /auth/key validates the key itself; /models is public and
         // would report reachable even with a dead key.
         probe(fetchFn, 'https://openrouter.ai/api/v1/auth/key', {
           headers: { Authorization: `Bearer ${openRouterKey}` },
-        }).then((reachable) => ({ configured: true, reachable, model: models.openrouter }))
-      : Promise.resolve(missing(models.openrouter)),
+        }).then((reachable) => ({ configured: true, reachable }))
+      : Promise.resolve(missing()),
     usdaKey
       ? probe(
           fetchFn,
           `https://api.nal.usda.gov/fdc/v1/foods/search?query=apple&pageSize=1&api_key=${encodeURIComponent(usdaKey)}`,
-        ).then((reachable) => ({ configured: true, reachable, model: null }))
+        ).then((reachable) => ({ configured: true, reachable }))
       : Promise.resolve(missing()),
     supabaseUrl && supabaseKey
       ? probe(fetchFn, `${supabaseUrl.replace(/\/$/, '')}/auth/v1/health`, {
           headers: { apikey: supabaseKey },
-        }).then((reachable) => ({ configured: true, reachable, model: null }))
+        }).then((reachable) => ({ configured: true, reachable }))
       : Promise.resolve(missing()),
   ]);
 
   return {
-    gemini,
-    groq,
-    openrouter,
-    usda,
-    supabase,
-    googleOAuth: { configured: googleConfigured, reachable: null, model: null },
+    aiProvider1: gemini,
+    aiProvider2: groq,
+    aiProvider3: openrouter,
+    nutritionData: usda,
+    database: supabase,
+    auth: { configured: googleConfigured, reachable: null },
   };
 }

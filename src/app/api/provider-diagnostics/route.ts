@@ -11,9 +11,10 @@ export const maxDuration = 15;
  * GET /api/provider-diagnostics — "do the backend keys work?"
  *
  * Signed-in users only, rate-limited, cached for a minute per
- * serverless instance. Returns per-provider { configured, reachable,
- * model } booleans and public model names only — never key values,
- * prefixes or lengths. See src/lib/provider-diagnostics.ts.
+ * serverless instance. Returns generic capability slots with
+ * { configured, reachable } booleans only — no provider or model
+ * names, never key values, prefixes or lengths.
+ * See src/lib/provider-diagnostics.ts.
  */
 
 const CACHE_MS = 60_000;

@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { getSession, savePlan } from '@/lib/storage';
-import { computeAll, calculateBMI, getBMICategory, calculateWater } from '@/lib/calculations';
+import { computeAll, calculateBMI, getBMICategory, calculateWater, isAdultAge, MINIMUM_AGE } from '@/lib/calculations';
 import { groupedHealthyAdditions, defaultHealthyAdditionIds } from '@/lib/healthy-additions';
 import {
   waterGap, googleCalendarWaterLink, buildWaterIcs,
@@ -764,6 +764,13 @@ export default function OnboardingPage() {
   };
 
   const handleGenerate = useCallback(async () => {
+    // Adults-only hard stop — no plan is generated or submitted under 18,
+    // even if step state was somehow advanced past step 1.
+    if (!isAdultAge(profile.age)) {
+      setSaveError('Zaiq is for adults aged 18 and over, so we can\'t create a plan.');
+      setStep(1);
+      return;
+    }
     setGenerating(true);
     setSaveError('');
     try {
@@ -813,7 +820,9 @@ export default function OnboardingPage() {
   const step1Errors: string[] = [
     ...(!profile.name?.trim() ? ['Add your name.'] : []),
     ...(!profile.gender ? ['Pick a gender — the calorie equations differ.'] : []),
-    ...(!inRange(profile.age, 13, 100) ? ['Age needs to be between 13 and 100.'] : []),
+    ...(profile.age != null && Number.isFinite(profile.age) && profile.age < MINIMUM_AGE
+      ? ['Zaiq is for adults aged 18 and over.']
+      : !inRange(profile.age, MINIMUM_AGE, 100) ? ['Age needs to be between 18 and 100.'] : []),
     ...(!inRange(profile.heightCm, 120, 230) ? [heightUnit === 'ft' ? 'Height needs to be between 3\u203211\u2033 and 7\u20327\u2033.' : 'Height needs to be between 120 and 230 cm.'] : []),
     ...(!inRange(profile.weightKg, 30, 300) ? [weightUnit === 'lb' ? 'Weight needs to be between 66 and 661 lb.' : 'Weight needs to be between 30 and 300 kg.'] : []),
     ...(profile.targetWeightKg != null && !inRange(profile.targetWeightKg, 30, 300)
@@ -952,7 +961,7 @@ export default function OnboardingPage() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.9rem' }}>
                 <div>
                   <label className="input-label" htmlFor="profile-age">Age <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}>(years)</span></label>
-                  <input id="profile-age" className="input-field" type="number" min={13} max={100} inputMode="numeric"
+                  <input id="profile-age" className="input-field" type="number" min={18} max={100} inputMode="numeric"
                     placeholder="e.g. 28" value={profile.age ?? ''}
                     onChange={(e) => update('age', e.target.value === '' ? undefined : +e.target.value)} />
                 </div>
@@ -1031,11 +1040,17 @@ export default function OnboardingPage() {
                 </div>
               </div>
 
-              {profile.age != null && profile.age < 18 && (
-                <p style={{ fontSize: '0.82rem', color: 'var(--color-muted)', lineHeight: 1.6 }}>
-                  Under 18? Calorie targets here are adult equations with a safety floor —
-                  please go through your plan with a parent, guardian or doctor.
-                </p>
+              {profile.age != null && Number.isFinite(profile.age) && profile.age < MINIMUM_AGE && (
+                <div role="alert" className="glass-card" style={{
+                  padding: '1rem 1.2rem', borderLeft: '4px solid #dc2626',
+                  fontSize: '0.87rem', lineHeight: 1.65,
+                }}>
+                  <strong>Zaiq is for adults aged 18 and over.</strong>{' '}
+                  Calorie targets here are adult equations, so we can&apos;t create a plan
+                  for anyone under 18 — and nothing you entered is submitted. If
+                  you&apos;re under 18, please talk to a doctor or dietitian about
+                  nutrition guidance that fits your age.
+                </div>
               )}
 
               {targetConsult && (

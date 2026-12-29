@@ -112,7 +112,7 @@ export function FoodCapture({
             | undefined;
           if (entry?.per100g) {
             setLabelPer100(entry.per100g);
-            setLabelSource(`Open Food Facts label data (${entry.name})`);
+            setLabelSource(`published label data (${entry.name})`);
           }
         } catch { /* estimate fallback below */ }
         return;
@@ -173,7 +173,7 @@ export function FoodCapture({
           <button type="button" className="btn-secondary" onClick={() => { stopStream(); onClose(); }}>Close</button>
         </div>
         <p className="capture-privacy">
-          The photo is sent to Zaiq&apos;s vision providers (Gemini, then OpenRouter) only to identify
+          The photo is sent to Zaiq&apos;s third-party vision providers only to identify
           the food and estimate portions. Zaiq does not store the photo. Numbers are estimates —
           you edit them before logging.
         </p>
