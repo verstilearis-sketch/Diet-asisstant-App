@@ -15,6 +15,157 @@ import { LocationPicker } from '@/components/LocationPicker';
 import { PhotoUpload } from '@/components/PhotoUpload';
 import { BodyTypePicker } from '@/components/BodyTypePicker';
 import { ChipSelectWithOther } from '@/components/ChipSelectWithOther';
+import {
+  USUAL_SLOTS, mergeUsualMealSuggestions, usualMealsToLegacy,
+} from '@/lib/usual-meals';
+import type { UsualMealCard, UsualMealSlot } from '@/lib/calculations';
+import { MicButton } from '@/components/VoiceInput';
+
+const CUISINE_CHIPS = ['Kashmiri', 'North Indian', 'South Indian', 'Punjabi', 'Mughlai', 'Chinese', 'Continental', 'Middle Eastern'];
+
+/** Type, tap Add (or Enter), tap a chip to remove it. Stored comma-joined. */
+function ChipTagInput({
+  label, hint, value, onChange, placeholder,
+}: {
+  label: string; hint?: string; value: string;
+  onChange: (v: string) => void; placeholder: string;
+}) {
+  const [draft, setDraft] = useState('');
+  const tags = value.split(',').map((t) => t.trim()).filter(Boolean);
+  const add = () => {
+    const t = draft.trim().replace(/,/g, '');
+    if (!t || tags.some((x) => x.toLowerCase() === t.toLowerCase())) { setDraft(''); return; }
+    onChange([...tags, t].join(', '));
+    setDraft('');
+  };
+  return (
+    <div>
+      <span className="input-label" style={{ marginBottom: '0.5rem', display: 'block' }}>
+        {label}
+        {hint && <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}> — {hint}</span>}
+      </span>
+      {tags.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', marginBottom: '0.6rem' }}>
+          {tags.map((t) => (
+            <button key={t} type="button" className="chip" aria-label={`Remove ${t}`}
+              onClick={() => onChange(tags.filter((x) => x !== t).join(', '))}>
+              {t} <span aria-hidden="true">×</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div style={{ display: 'flex', gap: '0.5rem' }}>
+        <input className="input-field" style={{ marginBottom: 0, flex: 1 }} value={draft}
+          placeholder={placeholder} maxLength={40} aria-label={label}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
+        <MicButton value={draft} onValue={setDraft} label={`Dictate: ${label}`} polish polishContext="food-preferences" />
+        <button type="button" className="btn-secondary" onClick={add} disabled={!draft.trim()}
+          style={{ padding: '0.6rem 1.1rem', flexShrink: 0 }}>
+          Add
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Usual-meal cards for the chosen region: keep what sounds like your
+ * life, discard the rest, edit any card, add your own. Kept cards
+ * anchor the plan; nothing here is forced.
+ */
+function UsualMealCards({
+  cards, location, onChange,
+}: {
+  cards: UsualMealCard[]; location: string;
+  onChange: (cards: UsualMealCard[]) => void;
+}) {
+  const [openSlot, setOpenSlot] = useState<UsualMealSlot>('breakfast');
+  const [drafts, setDrafts] = useState<Partial<Record<UsualMealSlot, string>>>({});
+  const patch = (index: number, changes: Partial<UsualMealCard>) =>
+    onChange(cards.map((c, i) => (i === index ? { ...c, ...changes } : c)));
+  const addOwn = (slot: UsualMealSlot) => {
+    const text = (drafts[slot] || '').trim();
+    if (!text) return;
+    onChange([...cards, { slot, text, source: 'custom', kept: true }]);
+    setDrafts((d) => ({ ...d, [slot]: '' }));
+  };
+  if (!location) {
+    return (
+      <p style={{ fontSize: '0.88rem', color: 'var(--color-muted)', lineHeight: 1.65 }}>
+        Pick your country and state above and we will suggest what people
+        there usually eat — keep the cards that sound like you, discard the rest.
+      </p>
+    );
+  }
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+      {USUAL_SLOTS.map(({ slot, label }) => {
+        const slotCards = cards.map((c, i) => ({ c, i })).filter(({ c }) => c.slot === slot);
+        const keptCount = slotCards.filter(({ c }) => c.kept).length;
+        const open = openSlot === slot;
+        return (
+          <div key={slot} className="glass-card" style={{ padding: '0.9rem 1rem' }}>
+            <button type="button" aria-expanded={open}
+              onClick={() => setOpenSlot(open ? 'breakfast' : slot)}
+              style={{
+                display: 'flex', width: '100%', alignItems: 'center', gap: '0.6rem',
+                background: 'none', border: 'none', cursor: 'pointer', font: 'inherit',
+                color: 'var(--color-text)', padding: '0.2rem 0', textAlign: 'left',
+              }}>
+              <span style={{ fontWeight: 750, fontSize: '0.94rem', flex: 1 }}>{label}</span>
+              <span style={{ fontSize: '0.78rem', color: 'var(--color-muted)' }}>
+                {keptCount} kept
+              </span>
+              <span aria-hidden="true" style={{ color: 'var(--color-faint)' }}>{open ? '−' : '+'}</span>
+            </button>
+            {open && (
+              <div className="fade-in-up" style={{ marginTop: '0.8rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                {slotCards.map(({ c, i }) => (
+                  <div key={i} className={`usual-card ${c.kept ? 'is-kept' : 'is-discarded'}`}>
+                    <input
+                      className="usual-card-input" value={c.text} maxLength={80}
+                      aria-label={`${label} card`}
+                      onChange={(e) => patch(i, { text: e.target.value, edited: true, kept: true })}
+                    />
+                    <button type="button"
+                      className={`usual-card-toggle ${c.kept ? 'is-kept' : ''}`}
+                      aria-pressed={c.kept}
+                      aria-label={c.kept ? `Discard ${c.text}` : `Keep ${c.text}`}
+                      onClick={() => patch(i, { kept: !c.kept })}>
+                      {c.kept ? 'Kept' : 'Discarded'}
+                    </button>
+                  </div>
+                ))}
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <input className="input-field" style={{ marginBottom: 0, flex: 1 }}
+                    placeholder="Add your own…" maxLength={80}
+                    aria-label={`Add your own ${label.toLowerCase()}`}
+                    value={drafts[slot] || ''}
+                    onChange={(e) => setDrafts((d) => ({ ...d, [slot]: e.target.value }))}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addOwn(slot); } }} />
+                  <MicButton value={drafts[slot] || ''} onValue={(t) => setDrafts((d) => ({ ...d, [slot]: t }))}
+                    label={`Dictate your own ${label.toLowerCase()}`} polish polishContext="meal-card" />
+                  <button type="button" className="btn-secondary" onClick={() => addOwn(slot)}
+                    disabled={!(drafts[slot] || '').trim()}
+                    style={{ padding: '0.6rem 1.1rem', flexShrink: 0 }}>
+                    Add card
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+      <p style={{ fontSize: '0.78rem', color: 'var(--color-faint)', lineHeight: 1.6 }}>
+        Suggestions come from Zaiq&apos;s regional food database — what an average
+        home plate looks like near you. Your plan is built around the cards you
+        keep, portion-adjusted to your targets. Foods you avoid and allergies
+        always win over a card.
+      </p>
+    </div>
+  );
+}
 
 // ── Step definitions ──────────────────────────────────────────
 
@@ -67,12 +218,15 @@ const CUISINE_OPTIONS: { value: CuisineMix; label: string; desc: string }[] = [
 
 // ── Initial state ─────────────────────────────────────────────
 
+// No pre-filled body numbers, gender, goal or activity level: a plan
+// built on defaults is a plan for somebody else's body. Budget/cuisine
+// keep visible defaults because they only shape food choice, and the
+// sleep/stress sliders always show their current value.
 const initProfile: Partial<UserProfile> = {
-  name: '', gender: 'male', age: 25, heightCm: 170, weightKg: 70,
-  goal: 'lose_weight', activityLevel: 'moderate',
+  name: '',
   dietaryRestrictions: [], allergies: [], location: '',
   budget: 'moderate', cuisineMix: 'local',
-  sleepHours: 7, stressLevel: 3, workType: 'desk',
+  sleepHours: 7, stressLevel: 3,
   // No exerciseFrequency/Duration/Type here: the Activity level choice
   // already covers exercise (its labels say "1–3 days/week" etc.), so
   // asking again would be an input that changes nothing.
@@ -88,6 +242,10 @@ export default function OnboardingPage() {
   const [userId, setUserId] = useState('');
   const [saveError, setSaveError] = useState('');
   const [estimatingBodyType, setEstimatingBodyType] = useState(false);
+  const [showErrors, setShowErrors] = useState(false);
+  const [heightUnit, setHeightUnit] = useState<'cm' | 'ft'>('cm');
+  const [weightUnit, setWeightUnit] = useState<'kg' | 'lb'>('kg');
+  const [googlePhoto, setGooglePhoto] = useState('');
   const [aiEstimatedBodyType, setAiEstimatedBodyType] = useState(false);
   const estimateSeq = useRef(0);
 
@@ -130,7 +288,15 @@ export default function OnboardingPage() {
       if (!session) { router.replace('/auth'); return; }
       setAuthChecked(true);
       setUserId(session.userId);
-      setProfile((p) => ({ ...p, name: session.name }));
+      // Prefill what Google actually gives: name and profile photo.
+      // Gender and age are not in the openid/email/profile scopes, so
+      // they are asked below — never guessed.
+      if (session.photoUrl) setGooglePhoto(session.photoUrl);
+      setProfile((p) => ({
+        ...p,
+        name: session.name,
+        photoUrl: p.photoUrl ?? session.photoUrl,
+      }));
     });
     return () => { cancelled = true; };
   }, [router]);
@@ -179,8 +345,22 @@ export default function OnboardingPage() {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [step]);
 
-  const bmi = profile.weightKg && profile.heightCm
-    ? calculateBMI(profile.weightKg, profile.heightCm) : null;
+  // Range checks run on the typed values, not just HTML min/max —
+  // typed input bypasses those. BMI only appears from real, in-range
+  // height and weight.
+  const inRange = (v: number | undefined, lo: number, hi: number) =>
+    v != null && Number.isFinite(v) && v >= lo && v <= hi;
+  const step1Errors: string[] = [
+    ...(!profile.name?.trim() ? ['Add your name.'] : []),
+    ...(!profile.gender ? ['Pick a gender — the calorie equations differ.'] : []),
+    ...(!inRange(profile.age, 13, 100) ? ['Age needs to be between 13 and 100.'] : []),
+    ...(!inRange(profile.heightCm, 120, 230) ? [heightUnit === 'ft' ? 'Height needs to be between 3\u203211\u2033 and 7\u20327\u2033.' : 'Height needs to be between 120 and 230 cm.'] : []),
+    ...(!inRange(profile.weightKg, 30, 300) ? [weightUnit === 'lb' ? 'Weight needs to be between 66 and 661 lb.' : 'Weight needs to be between 30 and 300 kg.'] : []),
+    ...(profile.targetWeightKg != null && !inRange(profile.targetWeightKg, 30, 300)
+      ? [weightUnit === 'lb' ? 'Target weight needs to be between 66 and 661 lb, or left blank.' : 'Target weight needs to be between 30 and 300 kg, or left blank.'] : []),
+  ];
+  const bmi = inRange(profile.weightKg, 30, 300) && inRange(profile.heightCm, 120, 230)
+    ? calculateBMI(profile.weightKg!, profile.heightCm!) : null;
 
   // ── Target-weight consultation ──
   // Warns (with explanation) when the target is outside a healthy range
@@ -215,11 +395,17 @@ export default function OnboardingPage() {
     return null;
   })();
 
-  const canProceed = (): boolean => {
-    if (step === 1) return !!(profile.name && profile.age && profile.heightCm && profile.weightKg);
-    if (step === 2) return !!profile.goal;
-    if (step === 3) return !!profile.activityLevel;
-    return true;
+  const stepErrors = (): string[] => {
+    if (step === 1) return step1Errors;
+    if (step === 2) return profile.goal ? [] : ['Pick the goal your plan should be built around.'];
+    if (step === 3) return profile.activityLevel ? [] : ['Pick the activity level closest to your week.'];
+    return [];
+  };
+  const canProceed = (): boolean => stepErrors().length === 0;
+  const goNext = () => {
+    if (!canProceed()) { setShowErrors(true); return; }
+    setShowErrors(false);
+    setStep((s) => s + 1);
   };
 
   const MOODS = ['Calm', 'Okay', 'Stressed', 'High', 'Burned out'];
@@ -282,15 +468,18 @@ export default function OnboardingPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
               <div>
                 <label className="input-label" htmlFor="profile-name">Full name</label>
-                <input id="profile-name" className="input-field" placeholder="Your name"
-                  value={profile.name || ''} onChange={(e) => update('name', e.target.value)} />
+                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                  <input id="profile-name" className="input-field" placeholder="Your name" style={{ marginBottom: 0, flex: 1 }}
+                    value={profile.name || ''} onChange={(e) => update('name', e.target.value)} />
+                  <MicButton value={profile.name || ''} onValue={(t) => update('name', t)} label="Dictate your name" />
+                </div>
               </div>
 
               <div>
                 <span className="input-label">Gender</span>
                 <div style={{ display: 'flex', gap: '0.6rem' }}>
                   {(['male', 'female', 'other'] as Gender[]).map((g) => (
-                    <button key={g} type="button"
+                    <button key={g} type="button" aria-pressed={profile.gender === g}
                       className={`option-card ${profile.gender === g ? 'selected' : ''}`}
                       onClick={() => update('gender', g)}
                       style={{ flex: 1, justifyContent: 'center', textTransform: 'capitalize', padding: '0.7rem', fontWeight: 600, fontSize: '0.9rem' }}>
@@ -303,25 +492,91 @@ export default function OnboardingPage() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.9rem' }}>
                 <div>
                   <label className="input-label" htmlFor="profile-age">Age <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}>(years)</span></label>
-                  <input id="profile-age" className="input-field" type="number" min={10} max={100}
-                    value={profile.age || ''} onChange={(e) => update('age', +e.target.value)} />
+                  <input id="profile-age" className="input-field" type="number" min={13} max={100} inputMode="numeric"
+                    placeholder="e.g. 28" value={profile.age ?? ''}
+                    onChange={(e) => update('age', e.target.value === '' ? undefined : +e.target.value)} />
                 </div>
                 <div>
-                  <label className="input-label" htmlFor="profile-height">Height <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}>(cm)</span></label>
-                  <input id="profile-height" className="input-field" type="number" min={100} max={250}
-                    placeholder="170" value={profile.heightCm || ''} onChange={(e) => update('heightCm', +e.target.value)} />
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.45rem' }}>
+                    <label className="input-label" htmlFor="profile-height" style={{ marginBottom: 0 }}>Height</label>
+                    <span className="segmented" role="group" aria-label="Height unit" style={{ padding: '0.15rem' }}>
+                      {(['cm', 'ft'] as const).map((u) => (
+                        <button key={u} type="button" aria-pressed={heightUnit === u}
+                          className={`tab-btn ${heightUnit === u ? 'tab-btn-active' : 'tab-btn-inactive'}`}
+                          style={{ padding: '0.25rem 0.7rem', fontSize: '0.75rem' }}
+                          onClick={() => setHeightUnit(u)}>
+                          {u === 'cm' ? 'cm' : 'ft / in'}
+                        </button>
+                      ))}
+                    </span>
+                  </div>
+                  {heightUnit === 'cm' ? (
+                    <input id="profile-height" className="input-field" type="number" min={120} max={230} inputMode="numeric"
+                      placeholder="e.g. 172" value={profile.heightCm ?? ''}
+                      onChange={(e) => update('heightCm', e.target.value === '' ? undefined : +e.target.value)} />
+                  ) : (
+                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <input id="profile-height" className="input-field" type="number" min={3} max={7} inputMode="numeric"
+                        aria-label="Height, feet" placeholder="ft"
+                        value={profile.heightCm ? Math.floor(profile.heightCm / 2.54 / 12) : ''}
+                        onChange={(e) => {
+                          const ft = +e.target.value;
+                          const inch = profile.heightCm ? Math.round(profile.heightCm / 2.54) % 12 : 0;
+                          update('heightCm', e.target.value === '' ? undefined : Math.round((ft * 12 + inch) * 2.54 * 10) / 10);
+                        }} />
+                      <input className="input-field" type="number" min={0} max={11} inputMode="numeric"
+                        aria-label="Height, inches" placeholder="in"
+                        value={profile.heightCm ? Math.round(profile.heightCm / 2.54) % 12 : ''}
+                        onChange={(e) => {
+                          const inch = +e.target.value;
+                          const ft = profile.heightCm ? Math.floor(profile.heightCm / 2.54 / 12) : 0;
+                          update('heightCm', e.target.value === '' && !ft ? undefined : Math.round((ft * 12 + inch) * 2.54 * 10) / 10);
+                        }} />
+                    </div>
+                  )}
                 </div>
                 <div>
-                  <label className="input-label" htmlFor="profile-weight">Weight <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}>(kg)</span></label>
-                  <input id="profile-weight" className="input-field" type="number" min={20} max={300}
-                    placeholder="72" value={profile.weightKg || ''} onChange={(e) => update('weightKg', +e.target.value)} />
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.45rem' }}>
+                    <label className="input-label" htmlFor="profile-weight" style={{ marginBottom: 0 }}>Weight</label>
+                    <span className="segmented" role="group" aria-label="Weight unit" style={{ padding: '0.15rem' }}>
+                      {(['kg', 'lb'] as const).map((u) => (
+                        <button key={u} type="button" aria-pressed={weightUnit === u}
+                          className={`tab-btn ${weightUnit === u ? 'tab-btn-active' : 'tab-btn-inactive'}`}
+                          style={{ padding: '0.25rem 0.7rem', fontSize: '0.75rem' }}
+                          onClick={() => setWeightUnit(u)}>
+                          {u}
+                        </button>
+                      ))}
+                    </span>
+                  </div>
+                  <input id="profile-weight" className="input-field" type="number" inputMode="decimal"
+                    min={weightUnit === 'kg' ? 30 : 66} max={weightUnit === 'kg' ? 300 : 661}
+                    placeholder={weightUnit === 'kg' ? 'e.g. 72' : 'e.g. 159'}
+                    value={profile.weightKg == null ? '' : weightUnit === 'kg' ? profile.weightKg : Math.round(profile.weightKg * 2.20462)}
+                    onChange={(e) => update('weightKg', e.target.value === '' ? undefined
+                      : weightUnit === 'kg' ? +e.target.value
+                      : Math.round((+e.target.value / 2.20462) * 10) / 10)} />
                 </div>
                 <div>
-                  <label className="input-label" htmlFor="profile-target-weight">Target weight <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}>(optional)</span></label>
-                  <input id="profile-target-weight" className="input-field" type="number" min={20} max={300}
-                    placeholder="65" value={profile.targetWeightKg || ''} onChange={(e) => update('targetWeightKg', +e.target.value || undefined)} />
+                  <label className="input-label" htmlFor="profile-target-weight">
+                    Target weight <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}>({weightUnit}, optional)</span>
+                  </label>
+                  <input id="profile-target-weight" className="input-field" type="number" inputMode="decimal"
+                    min={weightUnit === 'kg' ? 30 : 66} max={weightUnit === 'kg' ? 300 : 661}
+                    placeholder="Optional"
+                    value={profile.targetWeightKg == null ? '' : weightUnit === 'kg' ? profile.targetWeightKg : Math.round(profile.targetWeightKg * 2.20462)}
+                    onChange={(e) => update('targetWeightKg', e.target.value === '' ? undefined
+                      : weightUnit === 'kg' ? +e.target.value
+                      : Math.round((+e.target.value / 2.20462) * 10) / 10)} />
                 </div>
               </div>
+
+              {profile.age != null && profile.age < 18 && (
+                <p style={{ fontSize: '0.82rem', color: 'var(--color-muted)', lineHeight: 1.6 }}>
+                  Under 18? Calorie targets here are adult equations with a safety floor —
+                  please go through your plan with a parent, guardian or doctor.
+                </p>
+              )}
 
               {targetConsult && (
                 <div className="glass-card" style={{
@@ -381,6 +636,12 @@ export default function OnboardingPage() {
                   Your photo
                 </span>
                 <PhotoUpload value={profile.photoUrl} onChange={(v) => { update('photoUrl', v); estimateBodyType(v); }} />
+                {googlePhoto && profile.photoUrl === googlePhoto && (
+                  <p style={{ fontSize: '0.75rem', color: 'var(--color-muted)', marginTop: '0.5rem', lineHeight: 1.5 }}>
+                    This is your Google profile photo — replace or remove it anytime.
+                    We never analyse it; body-type estimation only runs on a photo you upload here yourself.
+                  </p>
+                )}
                 <p style={{ fontSize: '0.75rem', color: 'var(--color-muted)', marginTop: '0.5rem', lineHeight: 1.5 }}>
                   If you upload a photo, the AI will estimate your body type from it and pre-select
                   the closest figure below — you confirm or change it. It&apos;s an estimate, not a measurement.
@@ -466,15 +727,53 @@ export default function OnboardingPage() {
             </div>
 
             <div>
-              <label className="input-label" htmlFor="goal-timeline">Timeline <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}>(optional)</span></label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                <input id="goal-timeline" type="range" min={4} max={52} step={4}
-                  value={profile.timeline || 12}
-                  onChange={(e) => update('timeline', +e.target.value)} style={{ flex: 1 }} />
-                <span style={{ minWidth: '4.5rem', textAlign: 'right', fontWeight: 700, color: 'var(--color-accent)', fontVariantNumeric: 'tabular-nums' }}>
-                  {profile.timeline || 12} wks
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.6rem', flexWrap: 'wrap', gap: '0.6rem' }}>
+                <span className="input-label" style={{ marginBottom: 0 }}>
+                  Timeline <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}>(optional)</span>
+                </span>
+                <span className="segmented" role="group" aria-label="Timeline" style={{ padding: '0.2rem' }}>
+                  <button type="button" aria-pressed={profile.timelineMonths == null}
+                    className={`tab-btn ${profile.timelineMonths == null ? 'tab-btn-active' : 'tab-btn-inactive'}`}
+                    style={{ padding: '0.35rem 0.9rem', fontSize: '0.8rem' }}
+                    onClick={() => update('timelineMonths', undefined)}>
+                    No timeline
+                  </button>
+                  <button type="button" aria-pressed={profile.timelineMonths != null}
+                    className={`tab-btn ${profile.timelineMonths != null ? 'tab-btn-active' : 'tab-btn-inactive'}`}
+                    style={{ padding: '0.35rem 0.9rem', fontSize: '0.8rem' }}
+                    onClick={() => update('timelineMonths', profile.timelineMonths ?? 3)}>
+                    Set months
+                  </button>
                 </span>
               </div>
+              {profile.timelineMonths != null ? (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                    <input id="goal-timeline" type="range" min={1} max={12} step={1}
+                      aria-label="Timeline in months"
+                      value={profile.timelineMonths}
+                      onChange={(e) => update('timelineMonths', +e.target.value)} style={{ flex: 1 }} />
+                    <span style={{ minWidth: '5.5rem', textAlign: 'right', fontWeight: 700, color: 'var(--color-accent)', fontVariantNumeric: 'tabular-nums' }}>
+                      {profile.timelineMonths} {profile.timelineMonths === 1 ? 'month' : 'months'}
+                    </span>
+                  </div>
+                  {profile.weightKg != null && profile.targetWeightKg != null && profile.targetWeightKg !== profile.weightKg && (() => {
+                    const perMonth = Math.abs(profile.weightKg - profile.targetWeightKg) / profile.timelineMonths;
+                    return (
+                      <p style={{ fontSize: '0.82rem', color: 'var(--color-muted)', lineHeight: 1.6, marginTop: '0.55rem' }}>
+                        That is about <strong style={{ color: 'var(--color-text)' }}>{perMonth.toFixed(1)} kg a month</strong>.
+                        {perMonth > 2.2
+                          ? ' Faster than roughly 0.5 kg a week usually costs muscle, not just fat — your plan will pace itself safely either way.'
+                          : ' A steady, sustainable pace.'}
+                      </p>
+                    );
+                  })()}
+                </>
+              ) : (
+                <p style={{ fontSize: '0.82rem', color: 'var(--color-muted)', lineHeight: 1.6 }}>
+                  No deadline — your plan uses the standard safe pace for your goal.
+                </p>
+              )}
             </div>
           </div>
         )}
@@ -579,7 +878,10 @@ export default function OnboardingPage() {
               <div>
                 <span className="input-label" id="pref-location-label">Country / city / region</span>
                 <div role="group" aria-labelledby="pref-location-label" style={{ marginTop: '0.45rem' }}>
-                  <LocationPicker value={profile.location || ''} onChange={(v) => update('location', v)} />
+                  <LocationPicker value={profile.location || ''} onChange={(v) => {
+                    const cards = v ? mergeUsualMealSuggestions(profile.usualMeals, v) : (profile.usualMeals ?? []);
+                    setProfile((p) => ({ ...p, location: v, usualMeals: cards, ...usualMealsToLegacy(cards) }));
+                  }} />
                 </div>
               </div>
 
@@ -615,39 +917,39 @@ export default function OnboardingPage() {
 
               <div>
                 <span className="input-label" style={{ marginBottom: '0.6rem', display: 'block' }}>
-                  Your eating habits <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}>— we'll build your plan around food you actually like</span>
+                  What you usually eat <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}>— keep, discard, edit or add cards; your plan is built around the kept ones</span>
                 </span>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
-                  <div>
-                    <label className="input-label" htmlFor="habit-breakfast" style={{ fontSize: '0.8rem' }}>Usual breakfast</label>
-                    <input id="habit-breakfast" className="input-field" style={{ marginBottom: 0 }}
-                      value={profile.usualBreakfast || ''} onChange={(e) => update('usualBreakfast', e.target.value)}
-                      placeholder="e.g. parathas and chai, or oats" maxLength={120} />
-                  </div>
-                  <div>
-                    <label className="input-label" htmlFor="habit-lunch" style={{ fontSize: '0.8rem' }}>Usual lunch</label>
-                    <input id="habit-lunch" className="input-field" style={{ marginBottom: 0 }}
-                      value={profile.usualLunch || ''} onChange={(e) => update('usualLunch', e.target.value)}
-                      placeholder="e.g. rice, dal, sabzi" maxLength={120} />
-                  </div>
-                  <div>
-                    <label className="input-label" htmlFor="habit-dinner" style={{ fontSize: '0.8rem' }}>Usual dinner</label>
-                    <input id="habit-dinner" className="input-field" style={{ marginBottom: 0 }}
-                      value={profile.usualDinner || ''} onChange={(e) => update('usualDinner', e.target.value)}
-                      placeholder="e.g. roti sabzi, or khichdi" maxLength={120} />
-                  </div>
-                  <div>
-                    <label className="input-label" htmlFor="habit-fav" style={{ fontSize: '0.8rem' }}>Foods you love <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}>— comma separated</span></label>
-                    <input id="habit-fav" className="input-field" style={{ marginBottom: 0 }}
-                      value={profile.favoriteFoods || ''} onChange={(e) => update('favoriteFoods', e.target.value)}
-                      placeholder="e.g. paneer, biryani, momos" maxLength={200} />
-                  </div>
-                  <div>
-                    <label className="input-label" htmlFor="habit-cuisine" style={{ fontSize: '0.8rem' }}>Favourite cuisine</label>
-                    <input id="habit-cuisine" className="input-field" style={{ marginBottom: 0 }}
-                      value={profile.favoriteCuisine || ''} onChange={(e) => update('favoriteCuisine', e.target.value)}
-                      placeholder="e.g. Kashmiri, South Indian, Chinese" maxLength={60} />
-                  </div>
+                <UsualMealCards
+                  cards={profile.usualMeals ?? []}
+                  location={profile.location || ''}
+                  onChange={(cards) => setProfile((p) => ({ ...p, usualMeals: cards, ...usualMealsToLegacy(cards) }))}
+                />
+              </div>
+
+              <ChipTagInput
+                label="Foods you love"
+                hint="tap × to remove"
+                value={profile.favoriteFoods || ''}
+                onChange={(v) => update('favoriteFoods', v)}
+                placeholder="e.g. paneer"
+              />
+
+              <div>
+                <label className="input-label" htmlFor="habit-cuisine" style={{ marginBottom: '0.5rem', display: 'block' }}>Favourite cuisine</label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', marginBottom: '0.6rem' }}>
+                  {CUISINE_CHIPS.map((c) => (
+                    <button key={c} type="button" aria-pressed={profile.favoriteCuisine === c}
+                      className={`chip ${profile.favoriteCuisine === c ? 'chip-selected' : ''}`}
+                      onClick={() => update('favoriteCuisine', profile.favoriteCuisine === c ? '' : c)}>
+                      {c}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                  <input id="habit-cuisine" className="input-field" style={{ marginBottom: 0, flex: 1 }}
+                    value={profile.favoriteCuisine || ''} onChange={(e) => update('favoriteCuisine', e.target.value)}
+                    placeholder="Or type your own" maxLength={60} />
+                  <MicButton value={profile.favoriteCuisine || ''} onValue={(t) => update('favoriteCuisine', t)} label="Dictate your favourite cuisine" />
                 </div>
               </div>
 
@@ -659,14 +961,13 @@ export default function OnboardingPage() {
                 placeholder="e.g. Jain, pescatarian…"
               />
 
-              <div>
-                <span className="input-label" style={{ marginBottom: '0.6rem', display: 'block' }}>
-                  Foods you avoid <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}>— comma separated</span>
-                </span>
-                <input id="habit-avoid" className="input-field" style={{ marginBottom: 0 }}
-                  value={profile.foodsToAvoid || ''} onChange={(e) => update('foodsToAvoid', e.target.value)}
-                  placeholder="e.g. mushroom, bitter gourd, prawns" maxLength={200} />
-              </div>
+              <ChipTagInput
+                label="Foods you avoid"
+                hint="never in your plan, even if a card mentions them"
+                value={profile.foodsToAvoid || ''}
+                onChange={(v) => update('foodsToAvoid', v)}
+                placeholder="e.g. mushroom"
+              />
 
               <ChipSelectWithOther
                 label="Food allergies"
@@ -713,6 +1014,17 @@ export default function OnboardingPage() {
           </div>
         )}
 
+        {showErrors && stepErrors().length > 0 && (
+          <div className="error-box" role="alert" style={{ marginTop: '1.75rem', alignItems: 'flex-start' }}>
+            <div>
+              <strong>Almost there:</strong>
+              <ul style={{ margin: '0.35rem 0 0', paddingLeft: '1.1rem' }}>
+                {stepErrors().map((e) => <li key={e}>{e}</li>)}
+              </ul>
+            </div>
+          </div>
+        )}
+
         {/* ── Nav ──────────────────────────────────────────── */}
         {step < 5 && (
           <div style={{
@@ -721,12 +1033,12 @@ export default function OnboardingPage() {
             borderTop: '1px solid var(--color-border)',
           }}>
             <button type="button" className="btn-secondary" id="onboarding-back"
-              onClick={() => (step > 1 ? setStep((s) => s - 1) : router.push('/'))}
+              onClick={() => { setShowErrors(false); if (step > 1) setStep((s) => s - 1); else router.push('/'); }}
               style={{ padding: '0.7rem 1.4rem' }}>
               <ArrowLeftIcon size={16} /> {step === 1 ? 'Home' : 'Back'}
             </button>
             <button type="button" className="btn-primary" id="onboarding-next"
-              onClick={() => setStep((s) => s + 1)} disabled={!canProceed()}
+              onClick={goNext} aria-disabled={!canProceed()}
               style={{ padding: '0.7rem 1.6rem' }}>
               {step === 4 ? <><SparklesIcon size={16} /> Generate my plan</> : <>Continue <ArrowRightIcon size={16} /></>}
             </button>

@@ -34,6 +34,16 @@ const OPENROUTER_REFERER = process.env.VERCEL_URL
 
 export type ProviderName = 'groq' | 'gemini' | 'openrouter' | 'pollinations';
 
+/** Public model names the chain prefers first — safe to show in
+ *  diagnostics; contains no key material. */
+export function preferredModelNames(): Record<'gemini' | 'groq' | 'openrouter', string> {
+  return {
+    gemini: GEMINI_MODEL,
+    groq: GROQ_MODEL_PREFERENCE[0],
+    openrouter: OPENROUTER_MODEL_PREFERENCE[0],
+  };
+}
+
 export type Attempt = { ok: true; reply: string; truncated?: boolean } | { ok: false; reason: string };
 
 let cachedGroqModel: string | null = null;

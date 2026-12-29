@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { COUNTRY_GROUPS, findCountry, parseLocation } from '@/lib/places';
+import { MicButton } from '@/components/VoiceInput';
 
 interface LocationPickerProps {
   value: string;
@@ -88,11 +89,14 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
       {isCustom && (
         <div className="fade-in-up">
           <label className="input-label" htmlFor="loc-custom">Your place</label>
-          <input
-            id="loc-custom" className="input" value={custom}
-            onChange={(e) => onCustomType(e.target.value)}
-            placeholder="Type your city or town"
-          />
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+            <input
+              id="loc-custom" className="input" value={custom} style={{ flex: 1 }}
+              onChange={(e) => onCustomType(e.target.value)}
+              placeholder="Type your city or town"
+            />
+            <MicButton value={custom} onValue={onCustomType} label="Dictate your city or town" />
+          </div>
         </div>
       )}
 

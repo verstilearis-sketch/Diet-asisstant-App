@@ -173,6 +173,22 @@ export function DashboardShell({
         </header>
         <main className="dash-content">{children}</main>
       </div>
+
+      {/* Mobile dock — same destinations as the sidebar/top bar */}
+      <nav className="dash-dock" aria-label="Dashboard">
+        {nav.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className="dash-dock-btn"
+            aria-label={item.label}
+            aria-current={activeId === item.id ? 'page' : undefined}
+            onClick={() => go(item.id)}
+          >
+            <item.icon size={20} />
+          </button>
+        ))}
+      </nav>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import {
   CartIcon, CheckIcon, SearchIcon, TrophyIcon,
   SaladIcon, DropletsIcon, WheatIcon, FlameIcon,
 } from '@/components/icons';
+import { MicButton } from '@/components/VoiceInput';
 
 /* ── Category heuristics for Indian grocery items ─────────────────── */
 
@@ -146,6 +147,7 @@ export function InventoryTab({ items }: { items: string[] }) {
               style={{ paddingLeft: '2.4rem' }}
             />
           </div>
+          <MicButton value={query} onValue={setQuery} label="Dictate your inventory search" />
           {stocked > 0 && (
             <button type="button" className="btn-ghost" onClick={() => setChecked(new Set())} style={{ padding: '0.55rem 0.9rem', fontSize: '0.8rem', flexShrink: 0 }}>
               Clear

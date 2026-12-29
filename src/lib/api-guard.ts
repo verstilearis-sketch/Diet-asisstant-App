@@ -33,6 +33,12 @@ export function checkRateLimit(key: string, max: number, windowMs: number): bool
   return b.count <= max;
 }
 
+/** Rate-limit key for a verified user — fairer than IP on shared
+ *  networks (hostels, offices) and immune to IP rotation. */
+export function userKey(userId: string, route: string): string {
+  return `${route}:user:${userId}`;
+}
+
 /** Extract a client identifier from the request (IP-based). */
 export function clientKey(req: Request, route: string): string {
   const ip =

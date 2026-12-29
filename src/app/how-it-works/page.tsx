@@ -4,7 +4,7 @@ import { STEPS } from '@/data/info-pages';
 
 export const metadata: Metadata = {
   title: 'How it works — Zaiq',
-  description: 'Four steps from sign-up to supper: how Zaiq turns your body’s math into food you actually eat.',
+  description: 'Five steps from sign-up to supper: how Zaiq turns your body’s math into food you actually eat.',
 };
 
 export default function HowItWorksPage() {
@@ -13,7 +13,7 @@ export default function HowItWorksPage() {
       <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
         <div className="eyebrow">How it works</div>
         <h1 style={{ fontSize: 'clamp(1.8rem, 4vw, 2.6rem)', fontWeight: 800, letterSpacing: '-0.02em', marginBottom: '0.75rem' }}>
-          Four steps from sign-up to supper.
+          Five steps from sign-up to supper.
         </h1>
         <p style={{ color: 'var(--color-muted)', fontSize: '1rem', maxWidth: 620, margin: '0 auto', lineHeight: 1.7 }}>
           No guesswork, no generic meal templates — just your body’s math turned into food you actually eat.

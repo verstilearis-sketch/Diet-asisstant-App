@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireUser } from '@/lib/api-auth';
-import { checkRateLimit, clientKey } from '@/lib/api-guard';
+import { checkRateLimit, userKey } from '@/lib/api-guard';
 import { tryGeminiVision, tryOpenRouterVision, extractJsonObject } from '@/lib/ai-providers';
 
 // ── Photo meal logging ──────────────────────────────────────────
@@ -43,7 +43,7 @@ export async function POST(req: Request) {
   const auth = await requireUser(req);
   if (auth instanceof NextResponse) return auth;
 
-  if (!checkRateLimit(clientKey(req, 'parse-meal-photo'), 10, 60_000)) {
+  if (!checkRateLimit(userKey(auth, 'parse-meal-photo'), 10, 60_000)) {
     return NextResponse.json({ error: 'Too many requests. Please try again shortly.' }, { status: 429 });
   }
 

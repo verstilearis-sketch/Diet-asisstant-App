@@ -14,6 +14,20 @@ function AuthForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isSignup = searchParams.get('mode') === 'signup';
+  // Local mode drives the sliding panel; the URL stays the source of
+  // truth so links, refresh and back/forward keep working as before.
+  const [mode, setMode] = useState<'signin' | 'signup'>(isSignup ? 'signup' : 'signin');
+  const [prevIsSignup, setPrevIsSignup] = useState(isSignup);
+  if (prevIsSignup !== isSignup) {
+    // URL changed under us (back/forward, deep link) — follow it.
+    setPrevIsSignup(isSignup);
+    setMode(isSignup ? 'signup' : 'signin');
+  }
+  const switchMode = (next: 'signin' | 'signup') => {
+    setMode(next);
+    setNeedAgree(false);
+    router.replace(`/auth?mode=${next}`, { scroll: false });
+  };
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   // Privacy acceptance is versioned: once accepted, the checkbox never shows
@@ -95,64 +109,93 @@ function AuthForm() {
     }
   };
 
+  const signup = mode === 'signup';
+
   return (
     <div className="auth-wrap">
-      <div className="bg-orb bg-orb-1" />
-      <div className="bg-orb bg-orb-2" />
-      <div className="signin-card fade-in-up">
-        <Link href="/" aria-label="Zaiq home" style={{ display: 'inline-block' }}>
-          <span className="signin-logo"><ZaiqIcon size={30} /></span>
-        </Link>
-        <h1 className="signin-title">Zaiq</h1>
-        <p className="signin-sub">
-          {isSignup
-            ? 'Create your account — your personalized nutrition plan is 2 minutes away.'
-            : 'Welcome back — sign in to continue to your nutrition plan.'}
-        </p>
+      <div className="auth-stage fade-in-up" data-mode={mode}>
+        {/* Sliding sage panel — the invitation side. It crosses the
+            card on the expo curve while the form settles opposite. */}
+        <aside className="auth-panel" aria-label={signup ? 'Already have an account' : 'New to Zaiq'}>
+          <div className="auth-panel-copy" key={mode}>
+            <span className="auth-panel-eyebrow">{signup ? 'One of us?' : 'New here?'}</span>
+            <h2 className="auth-panel-title">
+              {signup ? 'Your plan is waiting.' : 'Food that fits your body.'}
+            </h2>
+            <p className="auth-panel-sub">
+              {signup
+                ? 'Sign back in and pick up your meals, macros and coach exactly where you left them.'
+                : 'Five short steps, your body\u2019s math, and a 7-day plan built around the food you actually eat.'}
+            </p>
+            <button
+              type="button"
+              className="auth-panel-btn"
+              onClick={() => switchMode(signup ? 'signin' : 'signup')}
+            >
+              {signup ? 'Sign in' : 'Create an account'}
+            </button>
+          </div>
+        </aside>
 
-        {error && <div className="error-box" style={{ marginBottom: '1rem', textAlign: 'left' }}><AlertIcon size={16} /> {error}</div>}
-
-        <button
-          type="button" className="btn-primary signin-google" onClick={handleGoogle} disabled={loading}
-          style={{ opacity: loading ? 0.65 : 1 }}
-        >
-          {loading ? (
-            <span className="spinner" style={{ width: 18, height: 18, borderWidth: 2 }} />
-          ) : (
-            <GoogleIcon size={19} />
-          )}
-          {loading ? 'Redirecting to Google…' : 'Continue with Google'}
-        </button>
-
-        {showCheckbox && (
-        <label className={'signin-agree' + (needAgree && !agreed ? ' signin-agree-needed' : '')}>
-          <input
-            type="checkbox"
-            checked={agreed}
-            onChange={(e) => { setAgreed(e.target.checked); if (e.target.checked) setNeedAgree(false); }}
-          />
-          <span>
-            I&apos;ve read and agree to the{' '}
-            <Link href="/privacy" style={{ color: 'var(--color-text)', textDecoration: 'underline' }} onClick={(e) => e.stopPropagation()}>
-              Privacy Policy
-            </Link>
-            .
-          </span>
-        </label>
-        )}
-        {needAgree && !agreed && (
-          <p className="signin-agree-hint">
-            Please tick the box above first — one tap, then continue.
+        <section className="auth-form-side" aria-label={signup ? 'Create your Zaiq account' : 'Sign in to Zaiq'}>
+          <Link href="/" aria-label="Zaiq home" style={{ display: 'inline-block' }}>
+            <span className="signin-logo"><ZaiqIcon size={30} /></span>
+          </Link>
+          <h1 className="signin-title">{signup ? 'Create your account' : 'Welcome back'}</h1>
+          <p className="signin-sub">
+            {signup
+              ? 'Your personalized nutrition plan is 2 minutes away.'
+              : 'Sign in to continue to your nutrition plan.'}
           </p>
-        )}
 
-        <p className="signin-toggle">
-          {isSignup ? (
-            <>Already have an account? <Link href="/auth?mode=signin">Sign in</Link></>
-          ) : (
-            <>New to Zaiq? <Link href="/auth?mode=signup">Create an account, it&apos;s free</Link></>
+          {error && <div className="error-box" style={{ marginBottom: '1rem', textAlign: 'left' }}><AlertIcon size={16} /> {error}</div>}
+
+          <button
+            type="button" className="btn-primary signin-google" onClick={handleGoogle} disabled={loading}
+            style={{ opacity: loading ? 0.65 : 1 }}
+          >
+            {loading ? (
+              <span className="spinner" style={{ width: 18, height: 18, borderWidth: 2 }} />
+            ) : (
+              <GoogleIcon size={19} />
+            )}
+            {loading ? 'Redirecting to Google…' : 'Continue with Google'}
+          </button>
+
+          {showCheckbox && (
+          <label className={'signin-agree' + (needAgree && !agreed ? ' signin-agree-needed' : '')}>
+            <input
+              type="checkbox"
+              checked={agreed}
+              onChange={(e) => { setAgreed(e.target.checked); if (e.target.checked) setNeedAgree(false); }}
+            />
+            <span>
+              I&apos;ve read and agree to the{' '}
+              <Link href="/privacy" style={{ color: 'var(--color-text)', textDecoration: 'underline' }} onClick={(e) => e.stopPropagation()}>
+                Privacy Policy
+              </Link>
+              .
+            </span>
+          </label>
           )}
-        </p>
+          {needAgree && !agreed && (
+            <p className="signin-agree-hint">
+              Please tick the box above first — one tap, then continue.
+            </p>
+          )}
+
+          <p className="signin-toggle">
+            {signup ? (
+              <>Already have an account?{' '}
+                <button type="button" className="link-btn" onClick={() => switchMode('signin')}>Sign in</button>
+              </>
+            ) : (
+              <>New to Zaiq?{' '}
+                <button type="button" className="link-btn" onClick={() => switchMode('signup')}>Create an account, it&apos;s free</button>
+              </>
+            )}
+          </p>
+        </section>
       </div>
       <p className="signin-proof">Free · 2-minute setup · No credit card</p>
     </div>

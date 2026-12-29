@@ -5,6 +5,7 @@ import type { SavedPlan } from '@/lib/storage';
 import { computeAll } from '@/lib/calculations';
 import { ActivityIcon, LeafIcon, XIcon, SendIcon } from './icons';
 import { authedFetch } from '@/lib/api-client';
+import { MicButton } from './VoiceInput';
 
 interface Message {
   id: string;
@@ -310,6 +311,7 @@ export const HealthAgentChat = memo(function HealthAgentChat({ plan, userName }:
           aria-label="Message your health coach"
           autoComplete="off"
         />
+        <MicButton value={input} onValue={setInput} label="Dictate your message" polish polishContext="coach" />
         <button
           type="submit"
           className="hac-send"
