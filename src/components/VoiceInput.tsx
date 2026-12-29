@@ -110,7 +110,7 @@ export function MicButton({
         className="mic-btn is-unsupported"
         role="img"
         aria-label="Voice input is not supported in this browser"
-        title="Voice input isn't supported in this browser — try Chrome or Edge"
+        title="Voice input isn't supported in this browser — open in Chrome or Safari, or type instead"
       >
         <MicIcon />
       </span>
