@@ -28,6 +28,8 @@ import type { UsualMealCard, UsualMealSlot } from '@/lib/calculations';
 import { MicButton } from '@/components/VoiceInput';
 import { RELIGIONS } from '@/lib/occasions';
 import { requestCoarseLocation, deviceTimezone, type CoarseLocation } from '@/lib/local-time';
+import { authedFetch } from '@/lib/api-client';
+import { bodyPhotoPayload, parseBodyTypeEstimate } from '@/lib/body-photo';
 
 const CUISINE_CHIPS = ['Kashmiri', 'North Indian', 'South Indian', 'Punjabi', 'Mughlai', 'Chinese', 'Continental', 'Middle Eastern'];
 
@@ -671,36 +673,56 @@ export default function OnboardingPage() {
   const [weightUnit, setWeightUnit] = useState<'kg' | 'lb'>('kg');
   const [googlePhoto, setGooglePhoto] = useState('');
   const [aiEstimatedBodyType, setAiEstimatedBodyType] = useState(false);
+  // Body photo lives only in this component's state — analysed once for
+  // the body-type estimate, never written to the profile or cloud.
+  const [bodyPhoto, setBodyPhoto] = useState<string | undefined>(undefined);
+  const [bodyEstimateFailed, setBodyEstimateFailed] = useState(false);
   const estimateSeq = useRef(0);
 
-  // AI body-type estimate from the uploaded photo — pre-selects the closest
-  // figure. The user always confirms or changes it; failures stay silent.
+  // AI body-type estimate from the body photo — pre-selects the closest
+  // figure. The user always confirms or changes it. The profile photo
+  // (Google or uploaded) is never sent here.
   const estimateBodyType = async (photoDataUrl: string | undefined) => {
-    if (!photoDataUrl || typeof photoDataUrl !== 'string' || !photoDataUrl.startsWith('data:image/')) return;
+    const payload = bodyPhotoPayload(photoDataUrl);
+    if (!payload) return;
     const seq = ++estimateSeq.current;
     setEstimatingBodyType(true);
     setAiEstimatedBodyType(false);
+    setBodyEstimateFailed(false);
     try {
-      const base64 = photoDataUrl.includes(',') ? photoDataUrl.split(',').pop()! : photoDataUrl;
-      const mimeType = photoDataUrl.startsWith('data:image/png') ? 'image/png' : 'image/jpeg';
-      const res = await fetch('/api/estimate-body-type', {
+      const res = await authedFetch('/api/estimate-body-type', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageBase64: base64, mimeType }),
+        body: JSON.stringify(payload),
         signal: AbortSignal.timeout(40000),
       });
       if (seq !== estimateSeq.current) return; // a newer photo superseded this
-      if (!res.ok) return;
-      const data = await res.json();
-      const t = data?.bodyType;
-      if (['lean', 'athletic', 'average', 'soft', 'plus'].includes(t)) {
+      if (!res.ok) { setBodyEstimateFailed(true); return; }
+      const t = parseBodyTypeEstimate(await res.json());
+      if (t) {
         setProfile((p) => ({ ...p, bodyType: t }));
         setAiEstimatedBodyType(true);
+      } else {
+        setBodyEstimateFailed(true);
       }
     } catch {
-      /* silent — manual selection still works */
+      if (seq === estimateSeq.current) setBodyEstimateFailed(true);
     } finally {
       if (seq === estimateSeq.current) setEstimatingBodyType(false);
+    }
+  };
+
+  const handleBodyPhoto = (dataUrl: string | undefined) => {
+    setBodyPhoto(dataUrl);
+    setBodyEstimateFailed(false);
+    if (dataUrl) {
+      void estimateBodyType(dataUrl);
+    } else {
+      // Removed: cancel any in-flight estimate; the figure selection
+      // stays as the user's own choice from here.
+      estimateSeq.current += 1;
+      setEstimatingBodyType(false);
+      setAiEstimatedBodyType(false);
     }
   };
 
@@ -1071,19 +1093,35 @@ export default function OnboardingPage() {
 
               <div>
                 <span className="input-label" style={{ marginBottom: '0.6rem', display: 'block' }}>
-                  Your photo
+                  Profile photo
                 </span>
-                <PhotoUpload value={profile.photoUrl} onChange={(v) => { update('photoUrl', v); estimateBodyType(v); }} />
-                {googlePhoto && profile.photoUrl === googlePhoto && (
-                  <p style={{ fontSize: '0.75rem', color: 'var(--color-muted)', marginTop: '0.5rem', lineHeight: 1.5 }}>
-                    This is your Google profile photo — replace or remove it anytime.
-                    We never analyse it; body-type estimation only runs on a photo you upload here yourself.
+                <PhotoUpload value={profile.photoUrl} onChange={(v) => update('photoUrl', v)} />
+                <p style={{ fontSize: '0.75rem', color: 'var(--color-muted)', marginTop: '0.5rem', lineHeight: 1.5 }}>
+                  {googlePhoto && profile.photoUrl === googlePhoto
+                    ? 'This is your Google profile photo — replace or remove it anytime. '
+                    : ''}
+                  Your profile photo is only shown in the app. It is never analysed.
+                </p>
+              </div>
+
+              <div>
+                <span className="input-label" style={{ marginBottom: '0.6rem', display: 'block' }}>
+                  Body photo <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}>(optional, separate from your profile photo)</span>
+                </span>
+                <PhotoUpload variant="body" value={bodyPhoto} onChange={handleBodyPhoto} />
+                <p style={{ fontSize: '0.75rem', color: 'var(--color-muted)', marginTop: '0.5rem', lineHeight: 1.5 }}>
+                  A full-figure photo helps the AI estimate your body type and pre-select
+                  the closest figure below — you confirm or change it. It&apos;s an estimate,
+                  not a measurement. The photo is analysed once and discarded; it is never
+                  stored in your profile or the cloud, only the body type you confirm is saved.
+                  Skip it and pick a figure yourself if you prefer.
+                </p>
+                {bodyEstimateFailed && !estimatingBodyType && (
+                  <p style={{ fontSize: '0.8rem', color: '#d97706', marginTop: '0.5rem', lineHeight: 1.5 }}>
+                    We couldn&apos;t estimate from that photo — no problem, just pick the
+                    closest figure below yourself.
                   </p>
                 )}
-                <p style={{ fontSize: '0.75rem', color: 'var(--color-muted)', marginTop: '0.5rem', lineHeight: 1.5 }}>
-                  If you upload a photo, the AI will estimate your body type from it and pre-select
-                  the closest figure below — you confirm or change it. It&apos;s an estimate, not a measurement.
-                </p>
               </div>
 
               <div>
@@ -1096,12 +1134,12 @@ export default function OnboardingPage() {
                   {estimatingBodyType && (
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', marginLeft: '0.5rem', color: 'var(--color-accent)', fontWeight: 600 }}>
                       <span className="spinner" style={{ width: 12, height: 12, borderWidth: 2 }} />
-                      Analyzing your photo…
+                      Analyzing your body photo…
                     </span>
                   )}
                   {!estimatingBodyType && aiEstimatedBodyType && (
                     <span style={{ display: 'block', marginTop: '0.4rem', color: 'var(--color-accent)', fontWeight: 600 }}>
-                      ✨ AI estimate from your photo — confirm it or pick a different figure.
+                      ✨ AI estimate from your body photo — confirm it or pick a different figure.
                     </span>
                   )}
                 </p>

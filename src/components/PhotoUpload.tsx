@@ -1,9 +1,14 @@
 'use client';
 
-/* ── Profile photo upload ────────────────────────────────────────────────
+/* ── Photo upload (profile photo and body photo) ─────────────────────────
    JPEG/PNG only — validated by file magic bytes (not just the extension),
    so a renamed malicious file can't slip through. The image is compressed
-   client-side (max 512px, JPEG 0.75) and stored as a data URL with the plan.
+   client-side (max 512px, JPEG 0.75) and handed back as a data URL.
+   The two variants are deliberately distinct:
+   - profile: round preview, stored with the plan, never analysed.
+   - body: full-figure preview, camera + gallery buttons, analysed once
+     for a body-type estimate and then discarded by the caller — the
+     caller must not store it in the profile or cloud.
 ------------------------------------------------------------------------ */
 
 import { useRef, useState } from 'react';
@@ -47,11 +52,15 @@ function compressImage(file: File): Promise<string> {
 export function PhotoUpload({
   value,
   onChange,
+  variant = 'profile',
 }: {
   value?: string;
   onChange: (dataUrl: string | undefined) => void;
+  variant?: 'profile' | 'body';
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const isBody = variant === 'body';
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -85,15 +94,31 @@ export function PhotoUpload({
         type="file"
         accept="image/jpeg,image/png,.jpg,.jpeg,.png"
         style={{ display: 'none' }}
+        aria-label={isBody ? 'Choose a body photo from your gallery' : 'Upload your profile photo'}
         onChange={(e) => {
           void handleFile(e.target.files?.[0]);
           e.target.value = '';
         }}
       />
+      {isBody && (
+        <input
+          ref={cameraRef}
+          type="file"
+          accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+          capture="environment"
+          style={{ display: 'none' }}
+          aria-label="Take a body photo with your camera"
+          onChange={(e) => {
+            void handleFile(e.target.files?.[0]);
+            e.target.value = '';
+          }}
+        />
+      )}
       <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
         <div
           style={{
-            width: 84, height: 84, borderRadius: '50%', flexShrink: 0,
+            width: isBody ? 84 : 84, height: isBody ? 118 : 84,
+            borderRadius: isBody ? '1rem' : '50%', flexShrink: 0,
             background: 'var(--color-surface)',
             border: '2px dashed var(--color-border-strong)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -101,35 +126,50 @@ export function PhotoUpload({
           }}
           onClick={() => inputRef.current?.click()}
           role="button"
-          aria-label="Upload your photo"
+          aria-label={isBody ? 'Upload a body photo' : 'Upload your profile photo'}
         >
           {value ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={value} alt="Your photo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            <img src={value} alt={isBody ? 'Your body photo' : 'Your profile photo'} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           ) : (
             <span style={{ fontSize: '1.6rem', color: 'var(--color-faint)' }}>+</span>
           )}
         </div>
         <div style={{ flex: 1 }}>
           <div style={{ fontWeight: 650, fontSize: '0.92rem', marginBottom: '0.25rem' }}>
-            {value ? 'Photo added' : 'Add your photo'}
+            {isBody
+              ? (value ? 'Body photo added' : 'Add a body photo')
+              : (value ? 'Profile photo added' : 'Add your profile photo')}
             <span style={{ color: 'var(--color-faint)', fontWeight: 500, fontSize: '0.8rem' }}> (optional)</span>
           </div>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            {isBody && (
+              <button
+                type="button"
+                className="option-card"
+                style={{ padding: '0.6rem 0.9rem', fontSize: '0.82rem', fontWeight: 600, minHeight: 44 }}
+                onClick={() => cameraRef.current?.click()}
+                disabled={busy}
+              >
+                {busy ? 'Processing…' : 'Take photo'}
+              </button>
+            )}
             <button
               type="button"
               className="option-card"
-              style={{ padding: '0.5rem 0.9rem', fontSize: '0.82rem', fontWeight: 600 }}
+              style={{ padding: '0.6rem 0.9rem', fontSize: '0.82rem', fontWeight: 600, minHeight: 44 }}
               onClick={() => inputRef.current?.click()}
               disabled={busy}
             >
-              {busy ? 'Processing…' : value ? 'Change photo' : 'Upload photo'}
+              {busy && !isBody ? 'Processing…'
+                : isBody ? 'Choose from gallery'
+                : value ? 'Change photo' : 'Upload photo'}
             </button>
             {value && (
               <button
                 type="button"
                 className="option-card"
-                style={{ padding: '0.5rem 0.9rem', fontSize: '0.82rem', fontWeight: 600 }}
+                style={{ padding: '0.6rem 0.9rem', fontSize: '0.82rem', fontWeight: 600, minHeight: 44 }}
                 onClick={() => onChange(undefined)}
               >
                 Remove
@@ -137,7 +177,9 @@ export function PhotoUpload({
             )}
           </div>
           <div style={{ fontSize: '0.72rem', color: 'var(--color-faint)', marginTop: '0.35rem' }}>
-            JPEG or PNG only · stored securely with your plan
+            {isBody
+              ? 'JPEG or PNG · analysed once, then discarded — never stored'
+              : 'JPEG or PNG only · stored securely with your plan · never analysed'}
           </div>
         </div>
       </div>
