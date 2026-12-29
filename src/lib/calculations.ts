@@ -9,13 +9,32 @@ export type CuisineMix = 'local' | 'mixed' | 'international';
 
 export type UsualMealSlot = 'breakfast' | 'lunch' | 'snack' | 'dinner';
 
+/**
+ * Side-dish category of a usual meal. Cards are generalized on
+ * purpose: "Rice + veg side", not a named curry. The main/base is
+ * the calorie factor; the side is a category unless the user opts
+ * into naming the exact dish in `specific`.
+ */
+export type UsualMealSide = 'veg' | 'non-veg' | 'dal' | 'egg' | 'dairy' | 'none';
+
 export interface UsualMealCard {
   slot: UsualMealSlot;
+  /** Generalized label, e.g. "Rice + non-veg side". */
   text: string;
   source: 'suggested' | 'custom';
   kept: boolean;
   /** User edited a suggested card — region changes must preserve it. */
   edited?: boolean;
+  /** Main/base component, e.g. "Rice", "Roti", "Girda / lavasa". */
+  base?: string;
+  /** Side as a category — exact sabzi usually does not move the plan. */
+  side?: UsualMealSide;
+  /**
+   * Optional exact dish, only if the user chooses to be specific
+   * (e.g. "haak", "rajma", "chicken yakhni"). Empty by default;
+   * when present it refines the category estimate.
+   */
+  specific?: string;
 }
 
 export interface UserProfile {
@@ -61,6 +80,23 @@ export interface UserProfile {
   location?: string;
   budget?: BudgetTier;       // cost preference for meal planning
   cuisineMix?: CuisineMix;   // how much regional vs international food
+  /** Chosen healthy-addition ids from onboarding — the plan leans into them. */
+  healthyAdditions?: string[];
+  /** Usual water intake in glasses (250 ml) per day, as reported. */
+  waterGlassesPerDay?: number;
+  /** Water reminder opt-in; absent/disabled means never nag. */
+  waterReminder?: import('./water').WaterReminderPref;
+  /**
+   * Religion, only if the user chose to answer — never inferred.
+   * Used only to offer relevant occasions, confirm-first.
+   */
+  religion?: string;
+  /** Confirm-first occasion answers, keyed by occasion instance. */
+  occasionResponses?: Record<string, 'yes' | 'no' | 'never'>;
+  /** Coarse location + timezone, only with consent. Never precise. */
+  coarseLocation?: import('./local-time').CoarseLocation;
+  /** Login/logout security log, capped at 50. Deleted with Delete Data. */
+  sessionLog?: import('./account-data').SessionRecord[];
 }
 
 export interface Calculations {

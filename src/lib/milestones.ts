@@ -3,6 +3,7 @@
 // an actual daily log, and stats that cannot be derived are omitted.
 
 import type { DailyLog } from './storage';
+import { moodStats } from './mood.ts';
 
 export interface Milestone {
   id: string;
@@ -21,6 +22,8 @@ export interface WrappedSummary {
   avgIntakeKcal: number | null;
   weightChangeKg: number | null;
   mostLoggedFood: string | null;
+  moodCheckIns: number;
+  brightMoodDays: number;
 }
 
 const DAY_MS = 86_400_000;
@@ -40,6 +43,7 @@ export function isLoggedDay(log: DailyLog): boolean {
     (log.exercises?.length ?? 0) > 0 ||
     log.weight != null ||
     log.mood != null ||
+    Object.keys(log.moodByPart ?? {}).length > 0 ||
     (log.intakeKcal ?? 0) > 0
   );
 }
@@ -142,6 +146,8 @@ export function buildWrapped(
         ? Math.round((weights[weights.length - 1].weight! - weights[0].weight!) * 10) / 10
         : null,
     mostLoggedFood: topFood && topFood[1] >= 2 ? topFood[0] : null,
+    moodCheckIns: moodStats(window).checkIns,
+    brightMoodDays: moodStats(window).brightDays,
   };
 }
 

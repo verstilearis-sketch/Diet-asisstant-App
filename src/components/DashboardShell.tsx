@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { ZaiqIcon } from '@/components/icons';
-import { useIsDesktop } from '@/hooks/use-is-desktop';
-import { DesktopTopBar } from './DesktopTopBar';
 import { PointerSpotlight } from './PointerSpotlight';
 
 export interface DashNavItem {
   id: string;
   label: string;
+  /** Sidebar group heading, e.g. Plans / Insights. Ungrouped = top. */
+  group?: string;
   icon: (props: { size?: number }) => React.ReactNode;
   badge?: string | number;
 }
@@ -33,9 +33,10 @@ interface DashboardShellProps {
 }
 
 /**
- * Dashboard shell — fixed left sidebar (workspace header, nav, grouped
- * actions, bottom actions) + top breadcrumb bar + content area.
- * On phones the sidebar becomes a slide-in drawer.
+ * Dashboard shell — Wispr Flow style: a fixed left vertical sidebar
+ * on desktop (Home at top, grouped Plans / Insights below, account
+ * actions in the footer), slide-in drawer + bottom dock on phones.
+ * Login always lands on Home; the sidebar is the map.
  */
 export function DashboardShell({
   workspaceTitle,
@@ -64,22 +65,10 @@ export function DashboardShell({
   };
 
   const today = new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
-  const isDesktop = useIsDesktop();
 
   return (
-    <div className={`dash-shell ${isDesktop ? 'dash-shell-desktop' : ''}`}>
+    <div className="dash-shell">
       <PointerSpotlight />
-      {isDesktop && (
-        <DesktopTopBar
-          workspaceTitle={workspaceTitle}
-          workspaceSubtitle={workspaceSubtitle}
-          nav={nav}
-          activeId={activeId}
-          onNavigate={onNavigate}
-          planActions={planActions}
-          bottomActions={bottomActions}
-        />
-      )}
       <div
         className={`dash-scrim ${drawerOpen ? 'dash-scrim-open' : ''}`}
         onClick={() => setDrawerOpen(false)}
@@ -102,20 +91,26 @@ export function DashboardShell({
           </span>
         </button>
 
-        <nav className="dash-nav">
-          {nav.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={`dash-nav-item ${activeId === item.id ? 'dash-nav-item-active' : ''}`}
-              onClick={() => go(item.id)}
-            >
-              <item.icon size={17} />
-              <span>{item.label}</span>
-              {item.badge != null && <span className="dash-nav-badge">{item.badge}</span>}
-            </button>
-          ))}
-        </nav>
+        {[...new Set(nav.map((i) => i.group ?? ''))].map((group) => (
+          <div key={group || 'top'}>
+            {group && <p className="dash-group-label">{group}</p>}
+            <nav className="dash-nav" aria-label={group || 'Main'}>
+              {nav.filter((i) => (i.group ?? '') === group).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={activeId === item.id ? 'page' : undefined}
+                  className={`dash-nav-item ${activeId === item.id ? 'dash-nav-item-active' : ''}`}
+                  onClick={() => go(item.id)}
+                >
+                  <item.icon size={17} />
+                  <span>{item.label}</span>
+                  {item.badge != null && <span className="dash-nav-badge">{item.badge}</span>}
+                </button>
+              ))}
+            </nav>
+          </div>
+        ))}
 
         {planActions.length > 0 && (
           <>

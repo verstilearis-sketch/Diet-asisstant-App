@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { DailyLog } from '@/lib/storage';
 import {
@@ -11,6 +11,10 @@ import {
   streaks,
 } from '@/lib/milestones';
 import { CalorieGauge, CountUp } from './CalorieGauge';
+import {
+  MOOD_PARTS, MOOD_SCALE, moodGrid, moodLabel, moodPartForHour,
+  moodScores, type MoodPart, type MoodScore,
+} from '@/lib/mood';
 
 const EXPO = [0.16, 1, 0.3, 1] as const;
 type Scope = 'today' | 'week' | 'month';
@@ -33,6 +37,10 @@ interface Props {
   meals: ShowcaseMeal[];
   onOpenTracker: () => void;
   onOpenMeals: () => void;
+  onMoodCheckIn?: (part: MoodPart, score: MoodScore) => void;
+  /** home = compact dashboard + Wrapped entry; insights = maps,
+   *  milestones and Wrapped; full = everything (default). */
+  variant?: 'home' | 'insights' | 'full';
 }
 
 function Tile({
@@ -60,11 +68,27 @@ function Tile({
 
 export function DashboardShowcase({
   logs, today, todayLog, calorieGoal, proteinTargetG, proteinTodayG,
-  waterTargetL, meals, onOpenTracker, onOpenMeals,
+  waterTargetL, meals, onOpenTracker, onOpenMeals, onMoodCheckIn, variant = 'full',
 }: Props) {
   const [scope, setScope] = useState<Scope>('today');
   const [lens, setLens] = useState<number | null>(null);
+  const [moodPart, setMoodPart] = useState<MoodPart>(() => moodPartForHour(new Date().getHours()));
+  const [moodCell, setMoodCell] = useState<string | null>(null);
+  const [wrappedOpen, setWrappedOpen] = useState(false);
+  const [wrappedStage, setWrappedStage] = useState(0);
+  const [waterReminderOn] = useState(() => {
+    try {
+      const raw = localStorage.getItem('zaiq_water_reminder');
+      return raw ? JSON.parse(raw)?.enabled === true : false;
+    } catch { return false; }
+  });
   const reduce = useReducedMotion();
+
+  useEffect(() => {
+    if (!wrappedOpen || reduce || wrappedStage >= 4) return;
+    const t = setTimeout(() => setWrappedStage((v) => Math.min(4, v + 1)), 2600);
+    return () => clearTimeout(t);
+  }, [wrappedOpen, wrappedStage, reduce]);
 
   const allLogs = useMemo(() => {
     const byDate = new Map(logs.map((l) => [l.date, l]));
@@ -99,7 +123,7 @@ export function DashboardShowcase({
     ? [
         { tone: 'tile-sky', label: 'Calories today', value: consumedToday, suffix: '', sub: `of ${calorieGoal.toLocaleString('en-IN')} kcal target` },
         { tone: 'tile-mint', label: 'Protein today', value: Math.round(proteinTodayG), suffix: 'g', sub: `of ${proteinTargetG}g target` },
-        { tone: 'tile-lemon', label: 'Water today', value: todayLog.waterLiters, decimals: 1, suffix: 'L', sub: `of ${waterTargetL}L target` },
+        { tone: 'tile-lemon', label: 'Water today', value: todayLog.waterLiters, decimals: 1, suffix: 'L', sub: `of ${waterTargetL}L target${waterReminderOn ? ' · reminders on' : ''}` },
         { tone: 'tile-coral', label: 'Day streak', value: currentStreak, suffix: currentStreak === 1 ? ' day' : ' days', sub: bestStreak > currentStreak ? `best so far: ${bestStreak} days` : 'your best run yet — keep it gentle' },
       ]
     : [
@@ -141,6 +165,7 @@ export function DashboardShowcase({
       </div>
 
       <div className="showcase-grid">
+        {variant !== 'insights' && (<>
         {/* Gauge */}
         <section className="glass-card" style={{ padding: '1.4rem' }} aria-label="Today's calorie progress">
           <h3 style={{ fontSize: '0.98rem', marginBottom: '0.4rem' }}>Today&apos;s plate</h3>
@@ -150,6 +175,8 @@ export function DashboardShowcase({
           </button>
         </section>
 
+        </>)}
+        {variant !== 'home' && (<>
         {/* Adherence bars with travelling lens */}
         <section className="glass-card" style={{ padding: '1.4rem' }} aria-label="Calorie adherence, last 14 days">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '1rem', flexWrap: 'wrap' }}>
@@ -213,6 +240,83 @@ export function DashboardShowcase({
           </p>
         </section>
 
+        </>)}
+        {/* Mood check-in + mood map */}
+        <section className="glass-card" style={{ padding: '1.4rem' }} aria-label="Mood check-in and mood map">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <h3 style={{ fontSize: '0.98rem' }}>How&apos;s your mood?</h3>
+            <span className="segmented" role="group" aria-label="Time of day" style={{ padding: '0.2rem' }}>
+              {MOOD_PARTS.map(({ part, label }) => (
+                <button key={part} type="button" aria-pressed={moodPart === part}
+                  className={`tab-btn ${moodPart === part ? 'tab-btn-active' : 'tab-btn-inactive'}`}
+                  style={{ padding: '0.35rem 0.8rem', fontSize: '0.78rem' }}
+                  onClick={() => setMoodPart(part)}>
+                  {label}
+                </button>
+              ))}
+            </span>
+          </div>
+          <div style={{ display: 'flex', gap: '0.45rem', marginTop: '0.9rem' }} role="group" aria-label={`${moodPart} mood`}>
+            {MOOD_SCALE.map(({ score, emoji, label }) => {
+              const selected = moodScores(todayLog)[moodPart] === score;
+              return (
+                <button key={score} type="button" aria-pressed={selected}
+                  aria-label={`${label} (${score} of 5)`} title={label}
+                  className={`option-card ${selected ? 'selected' : ''}`}
+                  style={{ flex: 1, padding: '0.55rem 0', justifyContent: 'center', alignItems: 'center', flexDirection: 'column', gap: '0.15rem' }}
+                  onClick={() => onMoodCheckIn?.(moodPart, score)}>
+                  <span style={{ fontSize: '1.45rem', lineHeight: 1 }} aria-hidden="true">{emoji}</span>
+                  <span style={{ fontSize: '0.66rem', fontWeight: 600 }}>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p style={{ fontSize: '0.8rem', color: 'var(--color-muted)', lineHeight: 1.6, marginTop: '0.7rem' }}>
+            One tap, three times a day — morning, day and night. Tap again any time to change it.
+          </p>
+
+          {variant !== 'home' && (<>
+          <h4 style={{ fontSize: '0.9rem', margin: '1.2rem 0 0.7rem' }}>Mood map</h4>
+          {(() => {
+            const cells = moodGrid(allLogs, today, scope === 'month' ? 35 : 7);
+            const active = cells.find((c) => c.date === moodCell);
+            return (
+              <>
+                <div className="mood-grid" role="group" aria-label={`Mood map, last ${cells.length} days`}>
+                  {cells.map((c) => (
+                    <button key={c.date} type="button"
+                      className={`mood-cell ${c.average == null ? 'is-empty' : ''} ${c.isToday ? 'is-today' : ''}`}
+                      aria-label={c.average == null
+                        ? `${c.date}: no mood logged`
+                        : `${c.date}: ${moodLabel(c.average)} on average`}
+                      title={c.average == null ? `${c.date}: nothing logged` : `${c.date}: ${moodLabel(c.average)}`}
+                      onMouseEnter={() => setMoodCell(c.date)}
+                      onFocus={() => setMoodCell(c.date)}
+                      onClick={() => setMoodCell(c.date)}>
+                      <span aria-hidden="true">{c.emoji ?? '·'}</span>
+                      <span className="adherence-day">{c.label}</span>
+                    </button>
+                  ))}
+                </div>
+                <p style={{ fontSize: '0.8rem', color: 'var(--color-muted)', lineHeight: 1.6, marginTop: '0.7rem' }} aria-live="polite">
+                  {active
+                    ? active.average == null
+                      ? `${active.date} — nothing logged, and that is fine.`
+                      : `${active.date} — ${MOOD_PARTS.map(({ part, label }) =>
+                          `${label.toLowerCase()} ${active.parts[part] != null ? moodLabel(active.parts[part]!) : '—'}`,
+                        ).join(' · ')}`
+                    : 'Each cell is a day, showing its average mood. Blank means nothing logged — never guessed.'}
+                </p>
+                <p style={{ fontSize: '0.78rem', color: 'var(--color-faint)', marginTop: '0.4rem' }} aria-label="Mood legend">
+                  {MOOD_SCALE.map(({ emoji, label }) => `${emoji} ${label}`).join('   ')}
+                </p>
+              </>
+            );
+          })()}
+          </>)}
+        </section>
+
+        {variant !== 'insights' && (<>
         {/* Today's meals queue */}
         <section className="glass-card" style={{ padding: '1.4rem' }} aria-label="Today's meals">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
@@ -239,8 +343,10 @@ export function DashboardShowcase({
             })}
           </div>
         </section>
+        </>)}
       </div>
 
+      {variant !== 'home' && (<>
       {/* Milestones */}
       <section className="glass-card" style={{ padding: '1.4rem' }} aria-label="Your milestones">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '0.5rem' }}>
@@ -272,8 +378,9 @@ export function DashboardShowcase({
         )}
       </section>
 
-      {/* Monthly Wrapped */}
-      <section className="wrapped-card" aria-label="Your last 30 days, wrapped">
+      </>)}
+      {/* Monthly Wrapped — exclusive reveal */}
+      <section className="wrapped-card" aria-label="Your monthly wrapped">
         <div className="eyebrow" style={{ color: 'var(--tile-lemon)' }}>Your month, wrapped</div>
         <h3 style={{ fontSize: 'clamp(1.4rem, 3vw, 2rem)', color: '#f7faf5', marginBottom: '0.6rem' }}>
           {wrapped.daysLogged === 0
@@ -282,31 +389,151 @@ export function DashboardShowcase({
               ? 'You showed up. That is the achievement.'
               : `${wrapped.daysLogged} days of showing up for yourself.`}
         </h3>
-        <p style={{ color: 'rgba(242,246,240,0.85)', lineHeight: 1.7, fontSize: '0.94rem', maxWidth: 620 }}>
+        <p style={{ color: 'rgba(242,246,240,0.85)', lineHeight: 1.7, fontSize: '0.94rem', maxWidth: 620, marginBottom: '1.1rem' }}>
           {wrapped.daysLogged === 0
-            ? 'Log today — a meal, a glass of water, anything real — and this card starts telling your story back to you.'
-            : `In the last 30 days you logged ${wrapped.mealsLogged} meals across ${wrapped.daysLogged} ${wrapped.daysLogged === 1 ? 'day' : 'days'}, with a best run of ${wrapped.bestStreak} ${wrapped.bestStreak === 1 ? 'day' : 'days'} in a row.`}
+            ? 'Log today — a meal, a glass of water, a mood tap — and your first reveal unlocks.'
+            : 'Your last 30 days, told back to you: the days, the meals, the moods, the milestones. Only what you really logged.'}
         </p>
-        <div className="wrapped-stats">
-          <div><strong><CountUp value={wrapped.daysLogged} /></strong><span>days logged</span></div>
-          <div><strong><CountUp value={wrapped.mealsLogged} /></strong><span>meals logged</span></div>
-          <div><strong><CountUp value={wrapped.bestStreak} /></strong><span>best streak</span></div>
-          <div><strong><CountUp value={wrapped.waterGoalDays} /></strong><span>water-target days</span></div>
-          <div><strong><CountUp value={wrapped.exerciseDays} /></strong><span>active days</span></div>
-          {wrapped.avgIntakeKcal != null && (
-            <div><strong><CountUp value={wrapped.avgIntakeKcal} /></strong><span>avg kcal / logged day</span></div>
-          )}
-          {wrapped.weightChangeKg != null && (
-            <div>
-              <strong>{wrapped.weightChangeKg > 0 ? '+' : ''}{wrapped.weightChangeKg} kg</strong>
-              <span>across your weigh-ins</span>
-            </div>
-          )}
-          {wrapped.mostLoggedFood && (
-            <div><strong style={{ fontSize: '1.05rem' }}>{wrapped.mostLoggedFood}</strong><span>most-logged extra</span></div>
-          )}
-        </div>
+        <button type="button" className="wrapped-reveal-btn"
+          onClick={() => { setWrappedStage(reduce ? 4 : 0); setWrappedOpen(true); }}>
+          ✦ Reveal my month
+        </button>
       </section>
+
+      {wrappedOpen && (
+        <div className="wrapped-overlay" role="dialog" aria-modal="true" aria-label="Your monthly wrapped reveal"
+          onClick={() => setWrappedOpen(false)}>
+          <motion.div className="wrapped-stage-card"
+            initial={reduce ? false : { opacity: 0, scale: 0.96, y: 24 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.7, ease: EXPO }}
+            onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+              <span className="eyebrow" style={{ color: 'var(--tile-lemon)' }}>
+                Your month, wrapped · {Math.min(wrappedStage + 1, 5)} of 5
+              </span>
+              <button type="button" className="btn-ghost" aria-label="Close wrapped reveal"
+                style={{ color: '#f7faf5', padding: '0.4rem 0.8rem' }}
+                onClick={() => setWrappedOpen(false)}>
+                Close ✕
+              </button>
+            </div>
+
+            {wrappedStage === 0 && (
+              <div className="wrapped-stage">
+                <div style={{ fontSize: '3rem' }} aria-hidden="true">✦</div>
+                <h3>{wrapped.daysLogged === 0 ? 'A blank page, ready when you are.' : 'Ready? This is your month.'}</h3>
+                <p>Thirty days, exactly as you lived and logged them. Nothing invented, nothing judged.</p>
+              </div>
+            )}
+
+            {wrappedStage === 1 && (
+              <div className="wrapped-stage">
+                <h3>
+                  {wrapped.daysLogged <= 2 && wrapped.daysLogged > 0
+                    ? 'You showed up. That is the achievement.'
+                    : `${wrapped.daysLogged} days of showing up.`}
+                </h3>
+                <div className="wrapped-stats">
+                  <div><strong><CountUp value={wrapped.daysLogged} /></strong><span>days logged</span></div>
+                  <div><strong><CountUp value={wrapped.mealsLogged} /></strong><span>meals logged</span></div>
+                  <div><strong><CountUp value={wrapped.bestStreak} /></strong><span>best streak</span></div>
+                  <div><strong><CountUp value={wrapped.waterGoalDays} /></strong><span>water-target days</span></div>
+                  <div><strong><CountUp value={wrapped.exerciseDays} /></strong><span>active days</span></div>
+                  {wrapped.avgIntakeKcal != null && (
+                    <div><strong><CountUp value={wrapped.avgIntakeKcal} /></strong><span>avg kcal / logged day</span></div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {wrappedStage === 2 && (
+              <div className="wrapped-stage">
+                <h3>Your days, lighting up.</h3>
+                <div className="mood-grid" aria-label="Mood map, last 35 days">
+                  {moodGrid(allLogs, today, 35).map((c, i) => (
+                    <motion.span key={c.date} className={`mood-cell ${c.average == null ? 'is-empty' : ''} ${c.isToday ? 'is-today' : ''}`}
+                      initial={reduce ? false : { opacity: 0, scale: 0.6 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: 0.45, ease: EXPO, delay: reduce ? 0 : i * 0.035 }}
+                      title={c.average == null ? `${c.date}: nothing logged` : `${c.date}: ${moodLabel(c.average)}`}>
+                      <span aria-hidden="true">{c.emoji ?? '·'}</span>
+                      <span className="adherence-day">{c.label}</span>
+                    </motion.span>
+                  ))}
+                </div>
+                <p>
+                  {wrapped.moodCheckIns > 0
+                    ? `${wrapped.brightMoodDays} bright mood ${wrapped.brightMoodDays === 1 ? 'day' : 'days'} across ${wrapped.moodCheckIns} check-ins. Blank cells are just unlogged days.`
+                    : 'No mood check-ins yet — one tap on the dashboard starts your mood map.'}
+                </p>
+              </div>
+            )}
+
+            {wrappedStage === 3 && (
+              <div className="wrapped-stage">
+                <h3>{earned.length ? 'Look what you earned.' : 'Your first badge is close.'}</h3>
+                {earned.length ? (
+                  <div className="milestone-row" style={{ justifyContent: 'center' }}>
+                    {earned.map((m, i) => (
+                      <motion.div key={m.id}
+                        className={`tile ${['tile-sky', 'tile-mint', 'tile-lemon', 'tile-coral'][i % 4]}`}
+                        style={{ padding: '0.95rem 1.05rem', textAlign: 'left' }}
+                        initial={reduce ? false : { opacity: 0, y: 16 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.6, ease: EXPO, delay: reduce ? 0 : i * 0.12 }}>
+                        <div style={{ fontWeight: 800, fontSize: '0.92rem' }}>{m.label}</div>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--color-muted)', lineHeight: 1.55, marginTop: '0.2rem' }}>{m.detail}</div>
+                      </motion.div>
+                    ))}
+                  </div>
+                ) : (
+                  <p>Log a meal, water, or a mood today and the first one is yours.</p>
+                )}
+                {wrapped.mostLoggedFood && <p>Most-logged extra: <strong>{wrapped.mostLoggedFood}</strong>.</p>}
+                {wrapped.weightChangeKg != null && (
+                  <p>Across your weigh-ins: <strong>{wrapped.weightChangeKg > 0 ? '+' : ''}{wrapped.weightChangeKg} kg</strong>.</p>
+                )}
+              </div>
+            )}
+
+            {wrappedStage >= 4 && (
+              <div className="wrapped-stage">
+                <div style={{ fontSize: '3rem' }} aria-hidden="true">✦</div>
+                <h3>That was your month. The next one starts today.</h3>
+                <p>
+                  {wrapped.daysLogged === 0
+                    ? 'One honest log today and next month has a story to tell.'
+                    : 'Same gentle game: show up, log what is real, and let the map fill itself in.'}
+                </p>
+                <button type="button" className="wrapped-reveal-btn" onClick={() => setWrappedOpen(false)}>
+                  Back to my dashboard
+                </button>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1.4rem' }}>
+              <button type="button" className="btn-ghost" style={{ color: 'rgba(242,246,240,0.85)' }}
+                onClick={() => setWrappedStage(4)}>
+                Skip to the end
+              </button>
+              <span aria-hidden="true" style={{ display: 'flex', gap: '0.35rem' }}>
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <span key={i} style={{
+                    width: 8, height: 8, borderRadius: '50%',
+                    background: i <= wrappedStage ? 'var(--tile-lemon)' : 'rgba(242,246,240,0.3)',
+                  }} />
+                ))}
+              </span>
+              <button type="button" className="btn-ghost" style={{ color: '#f7faf5' }}
+                disabled={wrappedStage >= 4}
+                onClick={() => setWrappedStage((v) => Math.min(4, v + 1))}>
+                Next →
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 // ── Smart AI Diet Plan Engine — Enhanced Regional Food Database ──────────────
 import type { UserProfile, Calculations, BudgetTier, CuisineMix, Goal } from './calculations';
-import { usualMealAnchors } from './usual-meals';
+import { usualMealAnchorBoost } from './usual-meals';
+import { healthyAdditionBoost } from './healthy-additions';
 import type { TasteProfile } from './taste';
 import { USER_DISHES } from './user-dishes';
 
@@ -2258,12 +2259,16 @@ function pickSmart(
         : undefined;
       if (usualForSlot && tasteNameMatches(f.name, usualForSlot)) s += 0.3;
       // Kept usual-meal cards are explicit anchors: the plan is built
-      // around them (portion-adjusted by the normal scoring). Cards that
-      // clash with foods-to-avoid or allergies never anchor anything —
-      // usualMealAnchors already filtered them out, and the dish-level
-      // avoid/allergy exclusions above still apply.
-      const anchors = usualMealAnchors(profile, type);
-      if (anchors.length && tasteMatchesAny(f.name + ' ' + f.description, anchors)) s += 0.45;
+      // around them (portion-adjusted by the normal scoring). Cards are
+      // generalized — the main/base match is the factor, a side-category
+      // match is a small nudge, an exact dish the user named counts
+      // most. Cards that clash with foods-to-avoid or allergies never
+      // anchor anything, and the dish-level exclusions above still apply.
+      s += usualMealAnchorBoost(profile, type, f.name + ' ' + f.description);
+      // Healthy additions the user said yes to (salads, chicken,
+      // paneer…) lean the plan their way; diet/allergy rules are
+      // re-checked inside, so they always win.
+      s += healthyAdditionBoost(profile, f.name + ' ' + f.description);
       const favFoods = (profile.favoriteFoods || '').split(',').map((x) => x.trim()).filter(Boolean);
       if (favFoods.length && tasteMatchesAny(f.name, favFoods)) s += 0.2;
       const favCuisine = (profile.favoriteCuisine || '').toLowerCase().trim();

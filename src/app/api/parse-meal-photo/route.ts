@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireUser } from '@/lib/api-auth';
 import { checkRateLimit, userKey } from '@/lib/api-guard';
 import { tryGeminiVision, tryOpenRouterVision, extractJsonObject } from '@/lib/ai-providers';
+import { parsePhotoItems } from '@/lib/meal-hero';
 
 // ── Photo meal logging ──────────────────────────────────────────
 // POST /api/parse-meal-photo  { imageBase64, mimeType? }
@@ -16,6 +17,7 @@ const MAX_BASE64_LEN = 4_000_000; // ~3MB image; client downscales to ~768px fir
 function parseMealJson(raw: string): {
   name: string; calories: number; proteinG: number; carbsG: number; fatG: number;
   verdict: 'yes' | 'okay' | 'skip'; verdictWhy: string;
+  items: ReturnType<typeof parsePhotoItems>;
 } | null {
   const obj = extractJsonObject(raw);
   if (!obj) return null;
@@ -36,6 +38,7 @@ function parseMealJson(raw: string): {
     fatG: Math.round(num(obj.fatG) * 10) / 10,
     verdict,
     verdictWhy: String(obj.verdictWhy || '').slice(0, 220),
+    items: parsePhotoItems(obj.items),
   };
 }
 
@@ -78,14 +81,14 @@ export async function POST(req: Request) {
 Identify the foods and estimate the total nutrition for the whole plate (or the product as shown) as accurately as you can. If it's a packaged product, read the label if visible.
 Always respond with STRICT JSON only — no markdown, no code fences, no commentary. Shape:
 {"name": "short meal name", "calories": 420, "proteinG": 25, "carbsG": 45, "fatG": 12, "verdict": "yes", "verdictWhy": "one or two sentences"}
-Rules: calories as a whole number; macros in grams with one decimal at most; estimate realistic portions from what you see (plate size is a guide); include likely hidden items (cooking oil, ghee, sauces) in the totals; if several distinct items are visible, roll them into one meal total; name should be 2–6 words.
+Rules: calories as a whole number; macros in grams with one decimal at most; estimate realistic portions from what you see (plate size is a guide); include likely hidden items (cooking oil, ghee, sauces) in the totals; list EACH distinct item in items[] with its approximate portion (grams and household measure), per-item calories/macros, and confidence high/medium/low; item calories should roughly sum to the total; name should be 2–6 words.
 Also judge whether this fits the diner's day. Diner's goal: ${goalLabel}.${typeof remainingKcal === 'number' ? ` They have about ${Math.max(0, Math.round(remainingKcal))} kcal left today.` : ''}${restrictions?.length ? ` Hard restrictions (never recommend these): ${restrictions.join(', ')}.` : ''}
 "verdict": "yes" if it fits their goal well, "okay" if it's fine in a small portion or occasionally, "skip" if it works against their goal or breaks a restriction.
 "verdictWhy": 1–2 sentences, specific and friendly, never lecturing. Name the key trade-off (e.g. "deep-fried — tasty, but this alone eats half your remaining calories" or "solid protein, fits your day easily").`;
 
   const attempts = [
-    { name: 'gemini', run: () => tryGeminiVision(clean, type, prompt, { maxTokens: 400, temperature: 0.2 }) },
-    { name: 'openrouter', run: () => tryOpenRouterVision(clean, type, prompt, { maxTokens: 400, temperature: 0.2 }) },
+    { name: 'gemini', run: () => tryGeminiVision(clean, type, prompt, { maxTokens: 700, temperature: 0.2 }) },
+    { name: 'openrouter', run: () => tryOpenRouterVision(clean, type, prompt, { maxTokens: 700, temperature: 0.2 }) },
   ];
   let vision: { ok: boolean; reply?: string; reason?: string } = { ok: false, reason: 'no attempt made' };
   let provider = 'gemini';

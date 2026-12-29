@@ -68,7 +68,10 @@ export interface DailyLog {
   waterLiters: number;
   mealsCompleted: boolean[]; // Array of 5 booleans for the 5 meals
   exerciseDone: boolean;
+  /** Legacy single mood — derived from moodByPart, kept for old readers. */
   mood?: 'great' | 'good' | 'okay' | 'bad';
+  /** Mood check-ins through the day, 1 (rough) to 5 (great). */
+  moodByPart?: Partial<Record<'morning' | 'day' | 'night', number>>;
   /** Free-text meals the user logged on top of the plan (AI-estimated nutrition). */
   extraMeals: ExtraMeal[];
   /** Described workouts with AI-estimated calorie burn. */
@@ -342,6 +345,18 @@ export async function updatePlan(planId: string, plan: DietPlan): Promise<void> 
     .eq('id', planId);
   if (error) {
     throw new Error('Could not update your plan: ' + error.message);
+  }
+}
+
+/** Persist profile edits (religion, occasion responses) on the plan row. */
+export async function updatePlanProfile(planId: string, profile: UserProfile): Promise<void> {
+  const sb = getSupabase();
+  const { error } = await sb
+    .from('plans')
+    .update({ profile })
+    .eq('id', planId);
+  if (error) {
+    throw new Error('Could not update your profile: ' + error.message);
   }
 }
 
