@@ -198,8 +198,15 @@ export function calorieFloor(gender?: Gender): number {
 }
 
 /** Plausible input ranges, shared by onboarding and tests. */
+export const MINIMUM_AGE = 18;
+
+/** Zaiq is adults-only: 18 exactly is allowed, anything under is blocked. */
+export function isAdultAge(age: number | undefined): boolean {
+  return age != null && Number.isFinite(age) && age >= MINIMUM_AGE;
+}
+
 export const PROFILE_RANGES = {
-  age: [13, 100],
+  age: [18, 100],
   heightCm: [120, 230],
   weightKg: [30, 300],
   targetWeightKg: [30, 300],
@@ -214,7 +221,11 @@ export function validateProfileRanges(
       errors.push(`${label} needs to be between ${lo} and ${hi}${unit}.`);
     }
   };
-  check('Age', profile.age, PROFILE_RANGES.age, '');
+  if (profile.age != null && Number.isFinite(profile.age) && profile.age < MINIMUM_AGE) {
+    errors.push('Zaiq is for adults aged 18 and over.');
+  } else {
+    check('Age', profile.age, PROFILE_RANGES.age, '');
+  }
   check('Height', profile.heightCm, PROFILE_RANGES.heightCm, ' cm');
   check('Weight', profile.weightKg, PROFILE_RANGES.weightKg, ' kg');
   if (profile.targetWeightKg != null) {

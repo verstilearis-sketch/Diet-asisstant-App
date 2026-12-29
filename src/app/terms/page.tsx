@@ -19,6 +19,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: 'Your account',
     body: [
+      'Zaiq is for adults aged 18 and over. If you are under 18, you may not create a plan or use the service.',
       'You sign in with your Google account. You are responsible for keeping that account secure.',
       'You must provide accurate information in your health profile — your plan is only as good as the details you give it.',
       'One account per person. You may not share your account or use Zaiq on behalf of someone else without their knowledge.',

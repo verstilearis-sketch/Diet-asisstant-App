@@ -9,6 +9,8 @@ import {
   calorieFloor,
   computeAll,
   validateProfileRanges,
+  isAdultAge,
+  MINIMUM_AGE,
 } from '../src/lib/calculations.ts';
 
 const base = {
@@ -81,6 +83,17 @@ test('profile ranges reject typed out-of-range values', () => {
   assert.ok(validateProfileRanges({ ...base, weightKg: 500 }).length > 0);
   assert.ok(validateProfileRanges({ ...base, targetWeightKg: 10 }).length > 0);
   assert.ok(validateProfileRanges({}).length >= 3);
+});
+
+test('adults only: 17 blocked, 18 exactly allowed', () => {
+  assert.equal(MINIMUM_AGE, 18);
+  assert.equal(isAdultAge(17), false);
+  assert.equal(isAdultAge(17.9), false);
+  assert.equal(isAdultAge(18), true);
+  assert.equal(isAdultAge(undefined), false);
+  assert.ok(validateProfileRanges({ ...base, age: 17 })
+    .some((e) => e.includes('18 and over')));
+  assert.deepEqual(validateProfileRanges({ ...base, age: 18 }), []);
 });
 
 test('timeline months and legacy weeks give the same goal', () => {

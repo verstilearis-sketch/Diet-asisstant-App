@@ -546,7 +546,7 @@ export default function DashboardPage() {
         | { name: string; per100g: { kcal: number; proteinG: number; carbsG: number; fatG: number }; serving?: { grams: number }; sourceUrl?: string }
         | undefined;
       if (!entry) {
-        setScanError('No nutrition data found for that barcode in Open Food Facts. Photograph the wrapper front with the Camera button instead, type the digits again to check them, or log it manually below — no guessing from Zaiq.');
+        setScanError('No nutrition data found for that barcode in our food database. Photograph the wrapper front with the Camera button instead, type the digits again to check them, or log it manually below — no guessing from Zaiq.');
         return;
       }
       const servingG = entry.serving?.grams ?? null;
