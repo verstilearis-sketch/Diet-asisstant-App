@@ -20,6 +20,8 @@ export interface StoredSession {
   userId: string;
   email: string;
   name: string;
+  /** Google profile picture, when the account has one. */
+  photoUrl?: string;
 }
 
 export interface SavedPlan {
@@ -231,7 +233,14 @@ export async function getSession(): Promise<StoredSession | null> {
     // missing. This runs on every dashboard load, so one fewer roundtrip
     // matters on mobile networks.
     const name = metaName || (await fetchProfileName(user.id));
-    return { userId: user.id, email: user.email ?? '', name };
+    // openid/email/profile yields name, email and picture — not gender
+    // or birthday. Supabase exposes the picture as picture/avatar_url.
+    const rawPhoto =
+      typeof meta.picture === 'string' ? meta.picture
+      : typeof meta.avatar_url === 'string' ? meta.avatar_url
+      : '';
+    const photoUrl = rawPhoto.startsWith('https://') ? rawPhoto : undefined;
+    return { userId: user.id, email: user.email ?? '', name, photoUrl };
   } catch {
     return null;
   }
@@ -260,7 +269,9 @@ export async function resetAllData(): Promise<void> {
     const doomed: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (key && (key.startsWith('dpa_') || key.startsWith('chat'))) doomed.push(key);
+      // Account-scoped keys go too — including privacy consent, so the
+      // next sign-up on this browser is asked to accept it afresh.
+      if (key && (key.startsWith('dpa_') || key.startsWith('chat') || key.startsWith('zaiq_') || key.startsWith('zaiq-'))) doomed.push(key);
     }
     doomed.forEach((key) => localStorage.removeItem(key));
   }

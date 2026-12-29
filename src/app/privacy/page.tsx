@@ -28,7 +28,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
     title: 'Where it is stored',
     body: [
       'Your account and app data are stored securely in our cloud database, protected by industry-standard encryption in transit and at rest.',
-      'When you use AI features (meal analysis, the health coach, photo estimates), the text or image you submit is sent to our AI processing providers solely to generate your result. We never use your inputs to train models ourselves, and we never sell your data. Note that AI providers process this data under their own privacy policies, and some may use it to improve their services — so please avoid including highly sensitive personal details in health coach messages.',
+      'When you use AI features (meal analysis, the health coach, photo estimates), the text or image you submit — and, for the health coach, a summary of your profile and plan plus your chat history — is sent to one of our AI processing providers solely to generate your result: Google Gemini, Groq, or OpenRouter. Only if all three are unavailable does the coach fall back to Pollinations, a free keyless service; it is never contacted while another provider can answer. We never use your inputs to train models ourselves, and we never sell your data. Voice input, where you use the microphone button, is transcribed by the speech service of your browser vendor (for example Google, in Chrome) — Zaiq never records or uploads your audio and only receives the resulting text, which you can edit before saving or sending. On longer dictation fields, that transcript text (only the words you just dictated, nothing else from the field) is then sent to the same AI providers named above for a cleanup pass that fixes misheard words and spelling; you can switch back to your original words, or turn this polish off entirely, from the note that appears after dictating. Note that these providers process this data under their own privacy policies, and some may use it to improve their services — so please avoid including highly sensitive personal details in health coach messages.',
     ],
   },
   {
@@ -41,7 +41,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: 'Your control',
     body: [
-      'You can delete your account and all associated data at any time from the dashboard (Reset data), or by contacting us at the email below.',
+      'Reset data on the dashboard permanently deletes your profile, diet plans and daily logs from our database and signs you out. Your Google sign-in identity itself is not deleted by Reset data — to remove that too, revoke Zaiq in your Google Account settings or contact us.',
       'Google sign-in users can also revoke Zaiq\'s access at any time from their Google Account security settings.',
     ],
   },
@@ -66,7 +66,7 @@ export default function PrivacyPage() {
         </Link>
         <h1 style={{ fontSize: '1.75rem', marginBottom: '0.4rem' }}>Privacy Policy</h1>
         <p style={{ color: 'var(--color-muted)', fontSize: '0.88rem', marginBottom: '2rem' }}>
-          Last updated: October 6, 2026
+          Last updated: December 29, 2026
         </p>
         {SECTIONS.map((s) => (
           <section key={s.title} style={{ marginBottom: '1.75rem' }}>

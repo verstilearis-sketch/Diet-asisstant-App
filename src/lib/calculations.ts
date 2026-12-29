@@ -7,6 +7,17 @@ export type Goal = 'lose_weight' | 'gain_weight' | 'maintain' | 'improve_health'
 export type BudgetTier = 'budget' | 'moderate' | 'premium';
 export type CuisineMix = 'local' | 'mixed' | 'international';
 
+export type UsualMealSlot = 'breakfast' | 'lunch' | 'snack' | 'dinner';
+
+export interface UsualMealCard {
+  slot: UsualMealSlot;
+  text: string;
+  source: 'suggested' | 'custom';
+  kept: boolean;
+  /** User edited a suggested card — region changes must preserve it. */
+  edited?: boolean;
+}
+
 export interface UserProfile {
   name: string;
   gender: Gender;
@@ -15,7 +26,10 @@ export interface UserProfile {
   weightKg: number;
   targetWeightKg?: number;
   goal: Goal;
-  timeline?: number; // weeks
+  /** Legacy field: timeline in weeks. New profiles use timelineMonths. */
+  timeline?: number;
+  /** Goal timeline in months — the current source of truth. */
+  timelineMonths?: number;
   activityLevel: ActivityLevel;
   exerciseType?: string;
   exerciseFrequency?: number; // days/week
@@ -25,7 +39,9 @@ export interface UserProfile {
   workType?: 'desk' | 'physical' | 'mixed';
   /** When workType is 'mixed': how the week splits between desk and physical work. */
   workMix?: 'mostly_desk' | 'balanced' | 'mostly_physical';
-  /** What the user usually eats — free text, used to personalize the plan. */
+  /** Structured usual-meal cards from onboarding (kept ones anchor the plan). */
+  usualMeals?: UsualMealCard[];
+  /** Legacy free-text usual meals — kept in sync with usualMeals. */
   usualBreakfast?: string;
   usualLunch?: string;
   usualDinner?: string;
@@ -138,34 +154,73 @@ export function workTypeFactor(workType?: UserProfile['workType'], workMix?: Use
   return 1.0; // desk (or unset): activity level already covers it
 }
 
+// Commonly used unsupervised minimums. Below these, a target needs
+// medical supervision, so no goal maths may push under the floor —
+// a small sedentary user must never land near 650 kcal/day.
+export function calorieFloor(gender?: Gender): number {
+  return gender === 'male' ? 1500 : 1200;
+}
+
+/** Plausible input ranges, shared by onboarding and tests. */
+export const PROFILE_RANGES = {
+  age: [13, 100],
+  heightCm: [120, 230],
+  weightKg: [30, 300],
+  targetWeightKg: [30, 300],
+} as const;
+
+export function validateProfileRanges(
+  profile: Partial<Pick<UserProfile, 'age' | 'heightCm' | 'weightKg' | 'targetWeightKg'>>,
+): string[] {
+  const errors: string[] = [];
+  const check = (label: string, v: number | undefined, [lo, hi]: readonly [number, number], unit: string) => {
+    if (v == null || !Number.isFinite(v) || v < lo || v > hi) {
+      errors.push(`${label} needs to be between ${lo} and ${hi}${unit}.`);
+    }
+  };
+  check('Age', profile.age, PROFILE_RANGES.age, '');
+  check('Height', profile.heightCm, PROFILE_RANGES.heightCm, ' cm');
+  check('Weight', profile.weightKg, PROFILE_RANGES.weightKg, ' kg');
+  if (profile.targetWeightKg != null) {
+    check('Target weight', profile.targetWeightKg, PROFILE_RANGES.targetWeightKg, ' kg');
+  }
+  return errors;
+}
+
 export function calculateDailyCalorieGoal(
   tdee: number,
   goal: Goal,
-  profile?: Pick<UserProfile, 'weightKg' | 'targetWeightKg' | 'timeline'>,
+  profile?: Pick<UserProfile, 'weightKg' | 'targetWeightKg' | 'timeline' | 'timelineMonths' | 'gender'>,
 ): number {
+  const floor = calorieFloor(profile?.gender);
+  const applyFloor = (target: number) => Math.max(floor, Math.round(target));
   // When the user gave a target weight AND a timeline, the daily
   // deficit/surplus comes from their own pace: kg to change ÷ weeks.
   // 1 kg of body fat ≈ 7,700 kcal. Clamped to safe daily rates so an
   // aggressive timeline can never starve or force-feed anyone.
-  if (profile?.targetWeightKg != null && profile.timeline) {
+  // Months are the source of truth; legacy profiles stored weeks.
+  const timelineWeeks = profile?.timelineMonths
+    ? profile.timelineMonths * 4.345
+    : profile?.timeline;
+  if (profile?.targetWeightKg != null && timelineWeeks) {
     const kgToChange = profile.weightKg - profile.targetWeightKg; // +ve = lose
-    const weeklyKg = kgToChange / Math.max(1, profile.timeline);
+    const weeklyKg = kgToChange / Math.max(1, timelineWeeks);
     if (goal === 'lose_weight' && weeklyKg > 0) {
       const deficit = Math.round((weeklyKg * 7700) / 7);
-      return tdee - Math.min(750, Math.max(250, deficit));
+      return applyFloor(tdee - Math.min(750, Math.max(250, deficit)));
     }
     if (goal === 'gain_weight' && weeklyKg < 0) {
       const surplus = Math.round((-weeklyKg * 7700) / 7);
-      return tdee + Math.min(500, Math.max(200, surplus));
+      return applyFloor(tdee + Math.min(500, Math.max(200, surplus)));
     }
   }
   switch (goal) {
-    case 'lose_weight': return tdee - 500;   // ~0.5 kg/week loss
-    case 'gain_weight': return tdee + 400;   // ~0.4 kg/week gain
-    case 'maintain':    return tdee;
-    case 'improve_health': return tdee - 100;
-    case 'athletic':    return tdee + 200;
-    default: return tdee;
+    case 'lose_weight': return applyFloor(tdee - 500);   // ~0.5 kg/week loss
+    case 'gain_weight': return applyFloor(tdee + 400);   // ~0.4 kg/week gain
+    case 'maintain':    return applyFloor(tdee);
+    case 'improve_health': return applyFloor(tdee - 100);
+    case 'athletic':    return applyFloor(tdee + 200);
+    default: return applyFloor(tdee);
   }
 }
 

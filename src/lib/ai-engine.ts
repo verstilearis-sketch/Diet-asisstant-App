@@ -1,5 +1,6 @@
 // ── Smart AI Diet Plan Engine — Enhanced Regional Food Database ──────────────
 import type { UserProfile, Calculations, BudgetTier, CuisineMix, Goal } from './calculations';
+import { usualMealAnchors } from './usual-meals';
 import type { TasteProfile } from './taste';
 import { USER_DISHES } from './user-dishes';
 
@@ -2256,6 +2257,13 @@ function pickSmart(
         : type === 'dinner' ? profile.usualDinner
         : undefined;
       if (usualForSlot && tasteNameMatches(f.name, usualForSlot)) s += 0.3;
+      // Kept usual-meal cards are explicit anchors: the plan is built
+      // around them (portion-adjusted by the normal scoring). Cards that
+      // clash with foods-to-avoid or allergies never anchor anything —
+      // usualMealAnchors already filtered them out, and the dish-level
+      // avoid/allergy exclusions above still apply.
+      const anchors = usualMealAnchors(profile, type);
+      if (anchors.length && tasteMatchesAny(f.name + ' ' + f.description, anchors)) s += 0.45;
       const favFoods = (profile.favoriteFoods || '').split(',').map((x) => x.trim()).filter(Boolean);
       if (favFoods.length && tasteMatchesAny(f.name, favFoods)) s += 0.2;
       const favCuisine = (profile.favoriteCuisine || '').toLowerCase().trim();
@@ -2728,8 +2736,10 @@ function getTips(profile: UserProfile, c: Calculations, region: string): string[
     `📝 Log everything for the first 2 weeks — people who track double their success rate, because the diary catches the "invisible" 300–400 kcal (oils, nibbles, sugary chai) that stall ${goal === 'lose_weight' ? 'fat loss' : 'progress'}.`,
     `📊 Weigh yourself 3x/week (morning, after bathroom) and watch the weekly average, not daily noise — water alone swings 1–2 kg and means nothing.`,
   );
-  if (profile.timeline && (goal === 'lose_weight' || goal === 'gain_weight'))
-    tips.push(`📅 Your ${profile.timeline}-week timeline plans ~${Math.abs(c.weeklyWeightChangeKg).toFixed(1)} kg/week — faster than ~0.5 kg/week usually costs muscle, not just fat.`);
+  const timelineMonths = profile.timelineMonths
+    ?? (profile.timeline ? Math.max(1, Math.round(profile.timeline / 4.345)) : undefined);
+  if (timelineMonths && (goal === 'lose_weight' || goal === 'gain_weight'))
+    tips.push(`📅 Your ${timelineMonths}-month timeline plans ~${Math.abs(c.weeklyWeightChangeKg).toFixed(1)} kg/week — faster than ~0.5 kg/week usually costs muscle, not just fat.`);
 
   return tips;
 }

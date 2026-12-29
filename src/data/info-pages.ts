@@ -42,9 +42,10 @@ export interface Step {
 
 export const STEPS: Step[] = [
   { n: '01', title: 'Create your account', desc: 'Continue with Google to sign in. About a minute.' },
-  { n: '02', title: 'Answer the questions', desc: 'Four short steps: your body, your goal, your lifestyle, your food preferences.' },
-  { n: '03', title: 'Get your numbers', desc: 'BMI, BMR, TDEE, calorie target and macro split — shown with the working.' },
-  { n: '04', title: 'Follow your plan', desc: 'Seven days of meals, hydration and milestones — plus the AI coach when you have questions.' },
+  { n: '02', title: 'Tell us about yourself', desc: 'Your body and your goal — the inputs every number is computed from.' },
+  { n: '03', title: 'Lifestyle and preferences', desc: 'Activity, sleep, budget, cuisine, allergies — and the food you actually eat.' },
+  { n: '04', title: 'Get your numbers', desc: 'BMI, BMR, TDEE, calorie target and macro split — shown with the working.' },
+  { n: '05', title: 'Follow your plan', desc: 'Seven days of meals, hydration and milestones — plus the AI coach when you have questions.' },
 ];
 
 export interface Faq {

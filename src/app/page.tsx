@@ -17,7 +17,7 @@ import { StickyMobileCTA } from '@/components/StickyMobileCTA';
 import { FAQS } from '@/data/info-pages';
 import { SiteFooter } from '@/components/SiteFooter';
 
-const FADED: React.CSSProperties = { filter: 'saturate(0.5)' }; // muted, not dull
+const FADED: React.CSSProperties = { filter: 'saturate(0.92) drop-shadow(0 18px 28px rgba(62,52,32,0.16))' };
 
 const HERO_IMAGES = [  {
     src: '/images/hero/salad-bowl.png',
@@ -162,7 +162,7 @@ export default function LandingPage() {
         <Link href="/auth?mode=signup" prefetch={true} onPointerDown={warmAuth} className="btn-primary" style={{ fontSize: '1rem', padding: '0.95rem 2.1rem' }}>
           Get started <ArrowRightIcon size={17} />
         </Link>
-        <p style={{ fontSize: '0.82rem', color: 'var(--color-faint)', width: '100%' }}>
+        <p style={{ fontSize: '0.82rem', color: 'var(--color-muted)', width: '100%' }}>
           Free · 2-minute setup · No credit card
         </p>
       </FloatingFoodHero>
@@ -173,7 +173,7 @@ export default function LandingPage() {
           <>
             <h2 style={{ fontSize: 'clamp(1.7rem, 5vw, 3.5rem)', fontWeight: 800, lineHeight: 1.1, letterSpacing: '-0.02em' }}>
               Your body, <br />
-              <span style={{ color: 'var(--color-faint)' }}>computed.</span>
+              <span style={{ color: 'var(--color-accent)', fontStyle: 'italic' }}>computed.</span>
             </h2>
             <p style={{ color: 'var(--color-muted)', fontSize: '1rem', marginTop: '1rem', maxWidth: 560, marginLeft: 'auto', marginRight: 'auto' }}>
               Scroll to watch your plan take shape — every meal, macro and number,
@@ -194,10 +194,10 @@ export default function LandingPage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.8rem', maxWidth: 900, margin: '0 auto' }}>
           {[
             { href: '/numbers', title: 'How we hit your numbers', desc: 'The exact method behind your calorie and macro targets — fully transparent.' },
-            { href: '/how-it-works', title: 'How it works', desc: 'Four steps from sign-up to supper. No guesswork, no generic templates.' },
+            { href: '/how-it-works', title: 'How it works', desc: 'Five steps from sign-up to supper. No guesswork, no generic templates.' },
             { href: '/faq', title: 'FAQ', desc: 'Medical advice, accounts, allergies, food matching, data storage.' },
           ].map((c) => (
-            <Link key={c.href} href={c.href} className="glass-card math-fade"
+            <Link key={c.href} href={c.href} className="glass-card glass-card-hover math-fade"
               style={{ padding: '1.4rem 1.3rem', textDecoration: 'none', color: 'inherit', display: 'block' }}>
               <div style={{ fontSize: '1rem', fontWeight: 700, marginBottom: '0.35rem' }}>{c.title}</div>
               <div style={{ fontSize: '0.85rem', color: 'var(--color-muted)', lineHeight: 1.6, marginBottom: '0.7rem' }}>{c.desc}</div>
@@ -212,10 +212,10 @@ export default function LandingPage() {
 
       {/* ── CTA ─────────────────────────────────────────── */}
       <section className="container" style={{ paddingTop: '3rem', paddingBottom: '6rem' }}>
-        <div className="glass-card" style={{ maxWidth: 720, margin: '0 auto', padding: '3rem 2rem', textAlign: 'center' }}>
+        <div className="glass-card" style={{ maxWidth: 720, margin: '0 auto', padding: '3.25rem 2rem', textAlign: 'center', background: 'linear-gradient(165deg, var(--color-accent-soft) 0%, var(--color-surface) 58%)', borderColor: 'color-mix(in srgb, var(--color-accent) 22%, transparent)' }}>
           <h2 style={{ fontSize: '1.9rem', marginBottom: '0.75rem' }}>See your numbers.</h2>
           <p style={{ color: 'var(--color-muted)', marginBottom: '1.75rem', fontSize: '1rem' }}>
-            Answer four short steps of questions and get a plan built on your body’s math.
+            Answer five short steps of questions and get a plan built on your body’s math.
           </p>
           <Link href="/auth?mode=signup" prefetch={true} onPointerDown={warmAuth} className="btn-primary" style={{ fontSize: '1rem', padding: '0.95rem 2.5rem' }}>
             Get started <ArrowRightIcon size={17} />

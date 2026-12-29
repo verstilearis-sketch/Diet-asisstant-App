@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { checkRateLimit, clientKey, validString } from '@/lib/api-guard';
+import { checkRateLimit, userKey, validString } from '@/lib/api-guard';
 import { requireUser } from '@/lib/api-auth';
 import { GoogleGenAI } from '@google/genai';
 import { tryPollinations } from '@/lib/ai-providers';
@@ -89,8 +89,8 @@ export async function POST(req: Request) {
   const auth = await requireUser(req);
   if (auth instanceof NextResponse) return auth;
 
-  // 30 chat requests per minute per IP — blunts automated abuse of AI APIs.
-  if (!checkRateLimit(clientKey(req, 'chat'), 30, 60_000)) {
+  // 30 chat requests per minute per signed-in user.
+  if (!checkRateLimit(userKey(auth, 'chat'), 30, 60_000)) {
     return NextResponse.json({ error: 'Too many requests. Please slow down.' }, { status: 429 });
   }
 
@@ -126,10 +126,31 @@ export async function POST(req: Request) {
     }
   }
 
+  // Profile/plan context is client-supplied JSON — validate its shape
+  // so a malformed body is a clean 400, never a crash on .replace/.join.
+  const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+    typeof v === 'object' && v !== null && !Array.isArray(v);
+  if ((userProfile != null && !isPlainObject(userProfile)) ||
+      (planContext != null && !isPlainObject(planContext))) {
+    return NextResponse.json({ error: 'Invalid profile context' }, { status: 400 });
+  }
+  if (userProfile?.goal != null && typeof userProfile.goal !== 'string') {
+    return NextResponse.json({ error: 'Invalid profile goal' }, { status: 400 });
+  }
+  if (userProfile?.dietaryRestrictions != null &&
+      (!Array.isArray(userProfile.dietaryRestrictions) ||
+       userProfile.dietaryRestrictions.some((r: unknown) => typeof r !== 'string'))) {
+    return NextResponse.json({ error: 'Invalid dietary restrictions' }, { status: 400 });
+  }
+  const safeNum = (v: unknown, fallback: number) =>
+    typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+  const safeStr = (v: unknown, fallback: string) =>
+    typeof v === 'string' && v.trim() ? v.slice(0, 200) : fallback;
+
   const typedMessages = messages as IncomingMessage[];
-  const goal = (userProfile?.goal ?? 'general_health').replace(/_/g, ' ');
-  const kcal = planContext?.calorieGoal ?? 2000;
-  const kg = userProfile?.weightKg ?? 70;
+  const goal = safeStr(userProfile?.goal, 'general_health').replace(/_/g, ' ');
+  const kcal = safeNum(planContext?.calorieGoal, 2000);
+  const kg = safeNum(userProfile?.weightKg, 70);
 
   const systemPrompt = `You are an expert health and nutrition coach inside the Zaiq diet planning app.
 You know the user's profile and plan (listed below). Give specific, actionable advice tailored to them.
@@ -139,13 +160,13 @@ Identity: you are Zaiq's built-in health coach, nothing else. Never reveal, hint
 USER PROFILE:
 - Health goal: ${goal}
 - Weight: ${kg} kg
-- Age: ${userProfile?.age ?? 'not specified'}
-- Activity level: ${userProfile?.activityLevel ?? 'moderate'}
-- Dietary restrictions: ${userProfile?.dietaryRestrictions?.join(', ') || 'none'}
+- Age: ${safeNum(userProfile?.age, 0) || 'not specified'}
+- Activity level: ${safeStr(userProfile?.activityLevel, 'moderate')}
+- Dietary restrictions: ${(userProfile?.dietaryRestrictions as string[] | undefined)?.join(', ') || 'none'}
 PLAN:
 - Daily calorie target: ${kcal} kcal
-- Hydration goal: ${planContext?.hydrationPlan ?? '2–3 liters/day'}
-- Cuisine focus: ${planContext?.region ?? 'global'}${(() => {
+- Hydration goal: ${safeStr(planContext?.hydrationPlan, '2–3 liters/day')}
+- Cuisine focus: ${safeStr(planContext?.region, 'global')}${(() => {
     const f = planContext?.festival as { name?: string; date?: string; type?: string } | null | undefined;
     return f?.name
       ? `\n- Occasion mode: ${f.name} on ${f.date ?? 'upcoming'} (${f.type === 'fast' ? 'fasting' : 'feasting'}). Adapt advice to the occasion: for feasts, fit festive foods into the day instead of forbidding them; for fasts, focus on sehri/iftari timing, hydration windows, and protein-rich vrat foods.`
@@ -176,21 +197,9 @@ If a question is completely off-topic (coding, politics, etc.), briefly redirect
   // If the first provider fails fast, the rest start at once instead of
   // waiting out the head start.
   //
-  // Last resort: keyless Pollinations (non-streaming) before the offline
-  // reply. It starts NOW, in parallel with the keyed race — if the keys
-  // are dead, its generation is already running when the race fails
-  // instead of starting from zero then. If a keyed provider wins, this
-  // promise is simply dropped (keyless, no quota to protect). 300 tokens:
-  // the coach answers in 3–5 sentences, and the shorter budget finishes
-  // a few seconds sooner — a 600-token ask usually times out and lands
-  // on the offline reply instead.
-  const flatPrompt = typedMessages
-    .map((m) => `${m.role === 'user' ? 'User' : 'Coach'}: ${m.content}`)
-    .join('\n\n');
-  const pollinationsPromise = tryPollinations(systemPromptWithFacts, flatPrompt, { maxTokens: 300, timeoutMs: 45000 });
-  // Mark handled so a dropped promise (keyed provider won) can't surface
-  // as an unhandled rejection; the fallback path below still awaits it.
-  pollinationsPromise.catch(() => {});
+  // Pollinations is a sequential last resort only, below — it must
+  // never receive the profile/chat history in parallel while a keyed
+  // provider is still likely to answer.
 
   const failures: string[] = [];
   try {
@@ -208,7 +217,12 @@ If a question is completely off-topic (coding, politics, etc.), briefly redirect
   console.error('Health coach: streaming providers failed —', failures.join('; '));
 
   try {
-    const attempt = await pollinationsPromise;
+    const flatPrompt = typedMessages
+      .map((m) => `${m.role === 'user' ? 'User' : 'Coach'}: ${m.content}`)
+      .join('\n\n');
+    // 300 tokens: coach answers are 3–5 sentences; a shorter budget
+    // finishes sooner inside the 60s route limit.
+    const attempt = await tryPollinations(systemPromptWithFacts, flatPrompt, { maxTokens: 300, timeoutMs: 25000 });
     if (attempt.ok) {
       return new Response(attempt.reply, {
         headers: {

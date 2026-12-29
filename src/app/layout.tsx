@@ -2,10 +2,9 @@ import type { Metadata, Viewport } from 'next';
 import { Analytics } from '@vercel/analytics/react';
 import './globals.css';
 import { GlobalChrome } from '@/components/GlobalChrome';
-import { VortexBackground } from '@/components/ui/vortex-background';
 
 export const viewport: Viewport = {
-  themeColor: '#f8f7f1',
+  themeColor: '#faf8f1',
 };
 
 export const metadata: Metadata = {
@@ -33,11 +32,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" data-theme="light">
-      {/* Cream light theme — warm pastel background (Nov 2026) */}
       <body suppressHydrationWarning>
-        <VortexBackground />
         <GlobalChrome />
-        <main id="main-content" className="vortex-content">
+        <main id="main-content">
           {children}
         </main>
         <Analytics />

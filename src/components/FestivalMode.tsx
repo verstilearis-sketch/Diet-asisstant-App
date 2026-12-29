@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { FESTIVALS, getFestival, CUSTOM_FEAST_TIPS, CUSTOM_FAST_TIPS, type FestivalFood } from '@/lib/festivals';
 import { SparklesIcon } from '@/components/icons';
+import { MicButton } from '@/components/VoiceInput';
 
 export interface FestivalModeValue {
   festivalId: string;
@@ -150,11 +151,14 @@ export function FestivalMode({ festivalMode: fm, onActivate, onClear, onLogFood 
               <>
                 <div>
                   <label className="input-label" htmlFor="festival-custom-name">Occasion name</label>
-                  <input
-                    id="festival-custom-name" className="input" value={customName}
-                    onChange={(e) => setCustomName(e.target.value)}
-                    placeholder="e.g. Wedding, Birthday"
-                  />
+                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                    <input
+                      id="festival-custom-name" className="input" value={customName} style={{ flex: 1 }}
+                      onChange={(e) => setCustomName(e.target.value)}
+                      placeholder="e.g. Wedding, Birthday"
+                    />
+                    <MicButton value={customName} onValue={setCustomName} label="Dictate the occasion name" />
+                  </div>
                 </div>
                 <div>
                   <label className="input-label" htmlFor="festival-custom-type">Type</label>

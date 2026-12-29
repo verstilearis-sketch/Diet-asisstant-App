@@ -23,6 +23,9 @@ import { SignInHandoffLoader, isSignInHandoff, clearSignInHandoff } from '@/comp
 import { WeeklyReport } from '@/components/WeeklyReport';
 import { DashboardShell } from '@/components/DashboardShell';
 import { HealthStatsCard } from '@/components/HealthStatsCard';
+import { CalorieGauge, CountUp } from '@/components/CalorieGauge';
+import { DashboardShowcase } from '@/components/DashboardShowcase';
+import { MicButton } from '@/components/VoiceInput';
 import { BodyEnergyFlow } from '@/components/BodyEnergyFlow';
 import { InventoryTab } from '@/components/InventoryTab';
 import { FestivalMode, type FestivalModeValue } from '@/components/FestivalMode';
@@ -74,7 +77,7 @@ const GOAL_LABELS: Record<string, string> = {
   lose_weight: 'Weight Loss', gain_weight: 'Muscle Gain', maintain: 'Maintenance',
   improve_health: 'Health', athletic: 'Athletic Performance',
 };
-const MACRO_COLORS = { protein: '#2fa866', carbs: '#f0a63c', fat: '#6aa8e8' };
+const MACRO_COLORS = { protein: '#2f6b4f', carbs: '#c79a2a', fat: '#d0864f' };
 
 const MEAL_META = [
   { key: 'breakfast', label: 'Breakfast', time: '7:00 – 9:00 AM', icon: CoffeeIcon },
@@ -133,6 +136,7 @@ export default function DashboardPage() {
   const [adaptation, setAdaptation] = useState<AdaptationCheck | null>(null);
   const adaptCheckedFor = useRef<string | null>(null);
   const [recentLogs, setRecentLogs] = useState<DailyLog[]>([]);
+  const [monthLogs, setMonthLogs] = useState<DailyLog[]>([]);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const [photoVerdict, setPhotoVerdict] = useState<{
     meal: { name: string; calories: number; proteinG: number; carbsG: number; fatG: number };
@@ -687,6 +691,12 @@ export default function DashboardPage() {
         const fmtD = (d: Date) =>
           `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
         const logs = await getDailyLogsRange(savedPlan.userId, fmtD(start), fmtD(end));
+        // Wider window for milestones + monthly Wrapped (real logs only).
+        const monthStart = new Date();
+        monthStart.setDate(monthStart.getDate() - 62);
+        getDailyLogsRange(savedPlan.userId, fmtD(monthStart), fmtD(end))
+          .then((wide) => { if (!cancelled) setMonthLogs(wide); })
+          .catch(() => {});
         const { profile, plan } = savedPlan;
         const base = computeAll(profile);
         const result = checkAdaptation({
@@ -792,7 +802,6 @@ export default function DashboardPage() {
     { name: 'Fat', value: calcs.fatG, color: MACRO_COLORS.fat },
   ];
 
-  const bmiColor = calcs.bmi < 18.5 ? '#a3a29c' : calcs.bmi < 25 ? '#f5f5f3' : calcs.bmi < 30 ? '#d97706' : '#dc2626';
   const caloriePct = Math.min(100, Math.round((calsConsumed / calcs.dailyCalorieGoal) * 100));
 
   const tabLabel = TABS.find((t) => t.id === activeTab)?.label ?? 'Home';
@@ -844,6 +853,27 @@ export default function DashboardPage() {
               </h2>
               <p style={{ color: 'var(--color-muted)', fontSize: '0.9rem' }}>{todayLabel} · {GOAL_LABELS[profile.goal] || 'Your nutrition'} plan</p>
             </div>
+
+            <DashboardShowcase
+              logs={monthLogs.length ? monthLogs : recentLogs}
+              today={todayStr}
+              todayLog={dailyLog}
+              calorieGoal={calcs.dailyCalorieGoal}
+              proteinTargetG={calcs.proteinG}
+              proteinTodayG={
+                mealsList.reduce((acc, meal, i) => acc + (dailyLog.mealsCompleted[i] && meal ? meal.protein : 0), 0)
+                + (dailyLog.extraMeals || []).reduce((a, m) => a + m.proteinG, 0)
+              }
+              waterTargetL={calcs.waterLiters}
+              meals={MEAL_META.map((m, i) => ({
+                label: m.label,
+                name: selectedDayPlan[m.key]?.name ?? m.label,
+                calories: selectedDayPlan[m.key]?.calories ?? 0,
+                done: !!dailyLog.mealsCompleted[i],
+              }))}
+              onOpenTracker={() => setActiveTab('tracker')}
+              onOpenMeals={() => setActiveTab('meals')}
+            />
 
             {plan.adaptiveTarget && (
               <div className="glass-card fade-in-up" style={{ padding: '1.1rem 1.25rem', borderLeft: '3px solid var(--color-accent)' }}>
@@ -918,7 +948,10 @@ export default function DashboardPage() {
               />
 
               <div className="glass-card" style={{ padding: '1.4rem' }}>
-                <h3 style={{ marginBottom: '1.1rem', fontSize: '0.98rem' }}>Today's progress</h3>
+                <h3 style={{ marginBottom: '0.6rem', fontSize: '0.98rem' }}>Today's progress</h3>
+                <div style={{ marginBottom: '1.1rem' }}>
+                  <CalorieGauge consumed={calsConsumed} goal={calcs.dailyCalorieGoal} />
+                </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem', marginBottom: '1.2rem' }}>
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
@@ -1072,18 +1105,31 @@ export default function DashboardPage() {
 
             <div className="glass-card" style={{ padding: '1.4rem' }}>
               <h3 style={{ marginBottom: '1.1rem', fontSize: '0.98rem' }}>Key stats</h3>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.1rem' }}>
-                {[
-                  { v: calcs.bmi, l: `BMI · ${calcs.bmiCategory}`, c: bmiColor },
-                  { v: calcs.dailyCalorieGoal, l: 'Daily calories', c: 'var(--color-text)' },
-                  { v: Math.abs(calcs.weeklyWeightChangeKg), l: `kg / week ${profile.goal === 'lose_weight' ? 'loss' : 'gain'}`, c: 'var(--color-text)' },
-                  { v: `${calcs.waterLiters}L`, l: 'Water target', c: 'var(--color-text)' },
-                ].map((s) => (
-                  <div key={s.l}>
-                    <div style={{ fontSize: '1.65rem', fontWeight: 800, letterSpacing: '-0.02em', color: s.c, fontVariantNumeric: 'tabular-nums' }}>{s.v}</div>
-                    <div className="metric-label" style={{ marginTop: '0.15rem' }}>{s.l}</div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.7rem' }}>
+                <div className="tile tile-sky">
+                  <div style={{ fontSize: '1.65rem', fontWeight: 800, letterSpacing: '-0.03em' }}>
+                    <CountUp value={calcs.bmi} decimals={1} />
                   </div>
-                ))}
+                  <div className="metric-label" style={{ marginTop: '0.15rem' }}>BMI · {calcs.bmiCategory}</div>
+                </div>
+                <div className="tile tile-mint">
+                  <div style={{ fontSize: '1.65rem', fontWeight: 800, letterSpacing: '-0.03em' }}>
+                    <CountUp value={calcs.dailyCalorieGoal} />
+                  </div>
+                  <div className="metric-label" style={{ marginTop: '0.15rem' }}>Daily calories</div>
+                </div>
+                <div className="tile tile-lemon">
+                  <div style={{ fontSize: '1.65rem', fontWeight: 800, letterSpacing: '-0.03em' }}>
+                    <CountUp value={Math.abs(calcs.weeklyWeightChangeKg)} decimals={2} />
+                  </div>
+                  <div className="metric-label" style={{ marginTop: '0.15rem' }}>kg / week {profile.goal === 'lose_weight' ? 'loss' : 'gain'}</div>
+                </div>
+                <div className="tile tile-coral">
+                  <div style={{ fontSize: '1.65rem', fontWeight: 800, letterSpacing: '-0.03em' }}>
+                    <CountUp value={calcs.waterLiters} decimals={1} suffix="L" />
+                  </div>
+                  <div className="metric-label" style={{ marginTop: '0.15rem' }}>Water target</div>
+                </div>
               </div>
             </div>
 
@@ -1272,6 +1318,7 @@ export default function DashboardPage() {
                   maxLength={500}
                   aria-label="Describe what you ate"
                 />
+                <MicButton value={extraText} onValue={setExtraText} label="Dictate what you ate" polish polishContext="meal-log" />
                 <button
                   type="button" className="btn-primary" onClick={handleEstimateMeal}
                   disabled={!extraText.trim() || extraBusy}
@@ -1355,7 +1402,7 @@ export default function DashboardPage() {
                             </span>
                           )}
                           {m.verified && (
-                            <span className="badge" style={{ fontSize: '0.64rem', padding: '0.12rem 0.45rem', flexShrink: 0, background: 'rgba(245,245,243,0.10)', color: '#f5f5f3', border: '1px solid rgba(245,245,243,0.25)' }} title="Nutrition from a published food-composition database">
+                            <span className="badge" style={{ fontSize: '0.64rem', padding: '0.12rem 0.45rem', flexShrink: 0, background: 'var(--color-accent-soft)', color: 'var(--color-accent-ink)', border: '1px solid color-mix(in srgb, var(--color-accent) 35%, transparent)' }} title="Nutrition from a published food-composition database">
                               verified nutrition
                             </span>
                           )}
@@ -1462,6 +1509,7 @@ export default function DashboardPage() {
                     maxLength={300}
                     aria-label="Describe your workout"
                   />
+                  <MicButton value={exerciseText} onValue={setExerciseText} label="Dictate your workout" polish polishContext="exercise-log" />
                   <button
                     type="button" className="btn-primary" onClick={handleEstimateExercise}
                     disabled={!exerciseText.trim() || exerciseBusy}
