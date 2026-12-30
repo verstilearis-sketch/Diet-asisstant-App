@@ -18,6 +18,16 @@ import { SignInHandoffLoader, markSignInHandoff } from '@/components/SignInHando
 /** The one and only loading screen for the Google sign-in handoff —
  *  shared with the dashboard (see SignInHandoffLoader) so the user sees
  *  a single continuous loading page from tap to dashboard. */
+const SIGN_IN_TIMEOUT_MS = 12000;
+function withTimeout<T>(promise: Promise<T>, ms = SIGN_IN_TIMEOUT_MS): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Sign-in timed out. Please check your connection and try again.')), ms)
+    ),
+  ]);
+}
+
 function FinishingSignInCard() {
   return <SignInHandoffLoader />;
 }
@@ -58,19 +68,19 @@ function CallbackHandler() {
         document.cookie = 'zaiq_id_token=; path=/; max-age=0';
         try {
           const token = decodeURIComponent(idToken);
-          let { error } = await sb.auth.signInWithIdToken({
+          let { error } = await withTimeout(sb.auth.signInWithIdToken({
             provider: 'google',
             token,
-          });
+          })).catch((e) => ({ error: e instanceof Error ? e : new Error(String(e)) }));
           // One retry on a network-level failure ("Load failed" /
           // "Failed to fetch") — a waking database or a dropped
           // mobile connection shouldn't kill the whole sign-in.
-          if (error && /load failed|failed to fetch|network/i.test(error.message)) {
+          if (error && /load failed|failed to fetch|network|timed out/i.test(error.message)) {
             await new Promise((r) => setTimeout(r, 1500));
-            ({ error } = await sb.auth.signInWithIdToken({
+            ({ error } = await withTimeout(sb.auth.signInWithIdToken({
               provider: 'google',
               token,
-            }));
+            })).catch((e) => ({ error: e instanceof Error ? e : new Error(String(e)) })));
           }
           if (error) throw error;
         } catch (e) {
@@ -87,7 +97,7 @@ function CallbackHandler() {
       const code = searchParams.get('code');
       if (code) {
         try {
-          const { error } = await sb.auth.exchangeCodeForSession(code);
+          const { error } = await withTimeout(sb.auth.exchangeCodeForSession(code));
           if (error) throw error;
         } catch (e) {
           // The code may already have been redeemed (e.g. a retried page
