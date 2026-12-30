@@ -32,6 +32,7 @@ import { authedFetch } from '@/lib/api-client';
 import { bodyPhotoPayload, parseBodyTypeEstimate, parseBodyAnalysis } from '@/lib/body-photo';
 import { MedicalHealth } from '@/components/MedicalHealth';
 import { WaterUnitToggle, useWaterUnit } from '@/components/WaterUnit';
+import { ftInFieldsFromCm, heightCmFromFtIn } from '@/lib/height-input';
 
 const CUISINE_CHIPS = ['Kashmiri', 'North Indian', 'South Indian', 'Punjabi', 'Mughlai', 'Chinese', 'Continental', 'Middle Eastern'];
 
@@ -678,6 +679,11 @@ export default function OnboardingPage() {
   const [estimatingBodyType, setEstimatingBodyType] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [heightUnit, setHeightUnit] = useState<'cm' | 'ft'>('cm');
+  // Feet/inches hold the typed text itself, not a value derived from
+  // heightCm — deriving them wrote a 0 into the inches field as soon
+  // as feet were typed. Blank counts as zero in the cm calculation.
+  const [heightFeet, setHeightFeet] = useState('');
+  const [heightInches, setHeightInches] = useState('');
   const [weightUnit, setWeightUnit] = useState<'kg' | 'lb'>('kg');
   const [googlePhoto, setGooglePhoto] = useState('');
   const [aiEstimatedBodyType, setAiEstimatedBodyType] = useState(false);
@@ -759,6 +765,24 @@ export default function OnboardingPage() {
 
   const update = (key: keyof UserProfile, value: unknown) =>
     setProfile((p) => ({ ...p, [key]: value }));
+
+  // Switching units never rewrites heightCm, so cm → ft/in → cm keeps
+  // the exact typed centimetres; the ft/in fields are seeded from it
+  // (zero parts blank) and only an edit there recomputes heightCm.
+  const switchHeightUnit = (unit: 'cm' | 'ft') => {
+    if (unit === 'ft') {
+      const fields = ftInFieldsFromCm(profile.heightCm);
+      setHeightFeet(fields.feet);
+      setHeightInches(fields.inches);
+    }
+    setHeightUnit(unit);
+  };
+
+  const changeHeightFtIn = (feet: string, inches: string) => {
+    setHeightFeet(feet);
+    setHeightInches(inches);
+    update('heightCm', heightCmFromFtIn(feet, inches));
+  };
 
   const toggleArray = (key: 'dietaryRestrictions' | 'allergies', value: string) => {
     setProfile((p) => {
@@ -1036,7 +1060,7 @@ export default function OnboardingPage() {
                         <button key={u} type="button" aria-pressed={heightUnit === u}
                           className={`tab-btn ${heightUnit === u ? 'tab-btn-active' : 'tab-btn-inactive'}`}
                           style={{ padding: '0.25rem 0.7rem', fontSize: '0.75rem' }}
-                          onClick={() => setHeightUnit(u)}>
+                          onClick={() => switchHeightUnit(u)}>
                           {u === 'cm' ? 'cm' : 'ft / in'}
                         </button>
                       ))}
@@ -1050,20 +1074,12 @@ export default function OnboardingPage() {
                     <div style={{ display: 'flex', gap: '0.5rem' }}>
                       <input id="profile-height" className="input-field" type="number" min={3} max={7} inputMode="numeric"
                         aria-label="Height, feet" placeholder="ft"
-                        value={profile.heightCm ? Math.floor(profile.heightCm / 2.54 / 12) : ''}
-                        onChange={(e) => {
-                          const ft = +e.target.value;
-                          const inch = profile.heightCm ? Math.round(profile.heightCm / 2.54) % 12 : 0;
-                          update('heightCm', e.target.value === '' ? undefined : Math.round((ft * 12 + inch) * 2.54 * 10) / 10);
-                        }} />
+                        value={heightFeet}
+                        onChange={(e) => changeHeightFtIn(e.target.value, heightInches)} />
                       <input className="input-field" type="number" min={0} max={11} inputMode="numeric"
                         aria-label="Height, inches" placeholder="in"
-                        value={profile.heightCm ? Math.round(profile.heightCm / 2.54) % 12 : ''}
-                        onChange={(e) => {
-                          const inch = +e.target.value;
-                          const ft = profile.heightCm ? Math.floor(profile.heightCm / 2.54 / 12) : 0;
-                          update('heightCm', e.target.value === '' && !ft ? undefined : Math.round((ft * 12 + inch) * 2.54 * 10) / 10);
-                        }} />
+                        value={heightInches}
+                        onChange={(e) => changeHeightFtIn(heightFeet, e.target.value)} />
                     </div>
                   )}
                 </div>
