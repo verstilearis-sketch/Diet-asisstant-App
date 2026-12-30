@@ -12,22 +12,22 @@ type Pattern =
   | 'dessert' | 'snack' | 'sandwich';
 
 const PATTERN_KEYWORDS: [Pattern, RegExp][] = [
-  ['dal', /\b(dal|daal|lentil|sambar|rasam)\b/],
+  ['dal', /\b(dal|daal|lentil|sambar|rasam|pithla)\b/],
   ['rice', /\b(biryani|pulao|pulav|fried rice|khichdi|tehri|rice bowl|jeera rice|lemon rice|curd rice)\b/],
-  ['dosa', /\b(dosa|idli|uttapam|appam|pesarattu|adai)\b/],
-  ['bread', /\b(paratha|roti|chapati|naan|kulcha|puri|poori|bhature|thepla|phulka)\b/],
-  ['soup', /\b(soup|shorba|broth|stew)\b/],
-  ['salad', /\b(salad|raita|chaat bowl|sprouts)\b/],
-  ['grill', /\b(tikka|kebab|kabab|grilled|tandoori|seekh|malai boti)\b/],
+  ['dosa', /\b(dosa|idli|uttapam|appam|pesarattu|adai|cheela|chilla)\b/],
+  ['bread', /\b(paratha|roti|chapati|naan|kulcha|puri|poori|bhature|thepla|phulka|thalipeeth|litti|babru|girda|tsot|lavasa|tingmo|bhakri)\b/],
+  ['soup', /\b(soup|shorba|broth|stew|thukpa|mokthuk|skyu)\b/],
+  ['salad', /\b(salad|raita|chaat|sprouts)\b/],
+  ['grill', /\b(tikka|kebab|kabab|grilled|tandoori|seekh|malai boti|kaladi|tujj)\b/],
   ['pasta', /\b(pasta|noodles|noodle|spaghetti|macaroni|hakka|chowmein|maggi)\b/],
   ['egg', /\b(omelette|omelet|scrambled|bhurji|anda)\b/],
-  ['porridge', /\b(oats|porridge|dalia|upma|poha|pongal)\b/],
-  ['drink', /\b(smoothie|shake|lassi|juice|chai|tea|coffee|kehwa|kahwa|milkshake)\b/],
+  ['porridge', /\b(oats|porridge|dalia|upma|poha|pongal|harissa)\b/],
+  ['drink', /\b(smoothie|shake|lassi|juice|chai|tea|coffee|kehwa|kahwa|milkshake|sattu)\b/],
   ['dessert', /\b(halwa|kheer|pudding|payasam|ladoo|laddu|barfi|gulab jamun|custard|shufta)\b/],
   ['snack', /\b(pakora|pakoda|bhaji|cutlet|tikki|chaat|samosa|vada|dhokla|momos|momo)\b/],
   ['sandwich', /\b(sandwich|burger|wrap|roll|toast)\b/],
-  ['sabzi', /\b(sabzi|sabji|bhindi|aloo gobi|baingan|bharta|masala fry|dry fry|poriyal|thoran)\b/],
-  ['curry', /\b(curry|masala|gravy|korma|makhani|butter|kadai|karahi|handi|rogan|yakhni|do pyaza|vindaloo|madras|chettinad|kofta|paneer|chole|rajma|chana)\b/],
+  ['sabzi', /\b(sabzi|sabji|bhindi|aloo gobi|baingan|bharta|masala fry|dry fry|poriyal|thoran|haak|haakh|saag)\b/],
+  ['curry', /\b(curry|masala|gravy|korma|makhani|butter|kadai|karahi|handi|rogan|yakhni|do pyaza|vindaloo|madras|chettinad|kofta|paneer|chole|rajma|chana|rista|gushtaba|ambal|khatta|kolhapuri|misal|kaliya|qaliya|chaman)\b/],
 ];
 
 const MAINS: [RegExp, string, number, string][] = [
