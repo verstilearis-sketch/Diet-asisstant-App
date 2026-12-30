@@ -2,6 +2,7 @@
 import type { UserProfile, Calculations, BudgetTier, CuisineMix, Goal } from './calculations';
 import { usualMealAnchorBoost } from './usual-meals';
 import { healthyAdditionBoost } from './healthy-additions';
+import { medicalBoost, medicalSummaryLines } from './medical';
 import type { TasteProfile } from './taste';
 import { USER_DISHES } from './user-dishes';
 import { LOCAL_DISHES, INDIAN_DAILY_DISHES, WORLD_DISHES } from './local-dishes';
@@ -2270,6 +2271,9 @@ function pickSmart(
       // paneer…) lean the plan their way; diet/allergy rules are
       // re-checked inside, so they always win.
       s += healthyAdditionBoost(profile, f.name + ' ' + f.description);
+      // Medical conditions/markers lean close calls only — allergy,
+      // avoid, diet and religion hard rules above always win.
+      s += medicalBoost(profile, f.name + ' ' + f.description);
       const favFoods = (profile.favoriteFoods || '').split(',').map((x) => x.trim()).filter(Boolean);
       if (favFoods.length && tasteMatchesAny(f.name, favFoods)) s += 0.2;
       const favCuisine = (profile.favoriteCuisine || '').toLowerCase().trim();
@@ -2734,6 +2738,9 @@ function getTips(profile: UserProfile, c: Calculations, region: string): string[
     tips.push(`🌱 Hitting ${protein}g protein on a vegetarian diet needs intention: combine dal + rice/roti at the same meal (complete aminos), and anchor each day with 200g curd/paneer or soy — that's 25–35g before you even try.`);
   if (profile.budget === 'budget')
     tips.push(`💰 Budget proteins that punch above their price: eggs (~₹7 for 6g), peanuts (~₹15 for 8g), soya chunks (~₹20 for 26g) and whole masoor dal. Your ${protein}g target is absolutely doable without expensive supplements.`);
+  for (const line of medicalSummaryLines(profile)) {
+    tips.push(`🩺 ${line}`);
+  }
   if ((profile.allergies || []).length)
     tips.push(`⚠️ Cooking around ${profile.allergies!.join(', ')}: read labels on packaged masalas and protein powders — cross-contamination warnings are common and easy to miss.`);
 

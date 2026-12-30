@@ -215,7 +215,7 @@ export default function LandingPage() {
         <div className="glass-card" style={{ maxWidth: 720, margin: '0 auto', padding: '3.25rem 2rem', textAlign: 'center', background: 'linear-gradient(165deg, var(--color-accent-soft) 0%, var(--color-surface) 58%)', borderColor: 'color-mix(in srgb, var(--color-accent) 22%, transparent)' }}>
           <h2 style={{ fontSize: '1.9rem', marginBottom: '0.75rem' }}>See your numbers.</h2>
           <p style={{ color: 'var(--color-muted)', marginBottom: '1.75rem', fontSize: '1rem' }}>
-            Answer five short steps of questions and get a plan built on your body’s math.
+            Answer six short steps of questions and get a plan built on your body’s math.
           </p>
           <Link href="/auth?mode=signup" prefetch={true} onPointerDown={warmAuth} className="btn-primary" style={{ fontSize: '1rem', padding: '0.95rem 2.5rem' }}>
             Get started <ArrowRightIcon size={17} />

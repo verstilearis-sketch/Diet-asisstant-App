@@ -99,6 +99,16 @@ export interface UserProfile {
   coarseLocation?: import('./local-time').CoarseLocation;
   /** Login/logout security log, capped at 50. Deleted with Delete Data. */
   sessionLog?: import('./account-data').SessionRecord[];
+  /** Self-reported medical condition ids (optional, skippable). */
+  medicalConditions?: string[];
+  /** Free-text other conditions the user chose to share. */
+  medicalConditionsOther?: string;
+  /** User ticked "None of these" on the conditions checklist. */
+  medicalNone?: boolean;
+  /** User ticked "Not sure" on the conditions checklist. */
+  medicalNotSure?: boolean;
+  /** Optional lab values the user confirmed; report itself never stored. */
+  medicalMarkers?: import('./medical').MedicalMarkers;
 }
 
 export interface Calculations {
