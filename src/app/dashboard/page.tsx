@@ -827,6 +827,32 @@ export default function DashboardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedPlan]);
 
+  // Prefetch today's recipes in the background (one at a time, after a
+  // short idle delay) so tapping Recipe opens instantly. Must stay
+  // above the loading early-return — hooks order (React #310).
+  useEffect(() => {
+    if (!savedPlan) return;
+    const day = savedPlan.plan.weeklyPlan[activeDay];
+    const meals = MEAL_META.map((m) => day?.[m.key]).filter(Boolean) as Meal[];
+    if (!meals.length) return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      for (const meal of meals) {
+        if (cancelled) return;
+        prefetchRecipe(
+          meal,
+          (savedPlan.plan.region || 'global').replace(/-/g, ' '),
+          [...(savedPlan.profile.dietaryRestrictions ?? []), ...(savedPlan.profile.allergies ?? [])],
+        );
+        await new Promise((r) => window.setTimeout(r, 1200));
+      }
+    }, 1500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [activeDay, savedPlan]);
+
   if (loading || !savedPlan || !dailyLog || !draftLog) {
     // Fresh sign-in handoff: keep the exact same loading screen the
     // callback showed, so it feels like one continuous page.
@@ -859,29 +885,6 @@ export default function DashboardPage() {
   })();
   const selectedDayPlan = plan.weeklyPlan[activeDay];
 
-  // Prefetch today's recipes in the background (one at a time, after a
-  // short idle delay) so tapping Recipe opens instantly.
-  useEffect(() => {
-    const meals = MEAL_META.map((m) => selectedDayPlan?.[m.key]).filter(Boolean) as Meal[];
-    if (!meals.length) return;
-    let cancelled = false;
-    const timer = window.setTimeout(async () => {
-      for (const meal of meals) {
-        if (cancelled) return;
-        prefetchRecipe(
-          meal,
-          (plan.region || 'global').replace(/-/g, ' '),
-          [...(profile.dietaryRestrictions ?? []), ...(profile.allergies ?? [])],
-        );
-        await new Promise((r) => window.setTimeout(r, 1200));
-      }
-    }, 1500);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeDay, savedPlan?.id]);
   const userTimezone = profile.coarseLocation?.timezone || deviceTimezone();
   const heroSlot: MealSlot = slotNow(userTimezone);
   const heroPlanned = heroSlot === 'snack'
