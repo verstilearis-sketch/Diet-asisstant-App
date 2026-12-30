@@ -25,7 +25,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
     title: 'How we use it',
     body: [
       'Your data is used only to operate Zaiq for you: generating your meal plans, tracking your progress, and powering the health coach.',
-      'We never sell your personal information and never share it with advertisers.',
+      'We never sell your personal information and never share it with advertisers. We use privacy-friendly page analytics from our hosting provider to count visits; it does not build advertising profiles.',
     ],
   },
   {

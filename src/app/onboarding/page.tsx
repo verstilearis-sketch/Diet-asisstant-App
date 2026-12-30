@@ -13,7 +13,7 @@ import type { UserProfile, Gender, ActivityLevel, Goal, BudgetTier, CuisineMix }
 import {
   UserIcon, TargetIcon, ActivityIcon, GlobeIcon, SparklesIcon,
   FlameIcon, DumbbellIcon, ScaleIcon, LeafIcon, TrophyIcon,
-  CheckIcon, ArrowRightIcon, ArrowLeftIcon, BrainIcon, AlertIcon, PlusIcon, MinusIcon,
+  CheckIcon, ArrowRightIcon, ArrowLeftIcon, BrainIcon, AlertIcon,
 } from '@/components/icons';
 import { LoaderRing } from '@/components/ZaiqLoader';
 import { LocationPicker } from '@/components/LocationPicker';
@@ -665,6 +665,7 @@ const initProfile: Partial<UserProfile> = {
 export default function OnboardingPage() {
   const router = useRouter();
   const [step, setStep] = useState(1);
+  const [showIntro, setShowIntro] = useState(true);
   const [profile, setProfile] = useState<Partial<UserProfile>>(initProfile);
   const [generating, setGenerating] = useState(false);
   const [userId, setUserId] = useState('');
@@ -891,6 +892,41 @@ export default function OnboardingPage() {
     );
   }
 
+  if (showIntro) {
+    const firstName = (profile.name || '').trim().split(' ')[0];
+    return (
+      <div className="page-shell onboard-intro">
+        <div className="bg-orb bg-orb-1" />
+        <div className="bg-orb bg-orb-2" />
+        <main className="onboard-intro-card">
+          <div className="onboard-intro-ring">
+            {profile.photoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={profile.photoUrl} alt="" className="onboard-intro-photo" />
+            ) : (
+              <span className="onboard-intro-photo onboard-avatar-fallback" aria-hidden="true">
+                {(profile.name || 'Z').trim().charAt(0).toUpperCase()}
+              </span>
+            )}
+          </div>
+          <p className="onboard-intro-kicker">{firstName ? `Hey ${firstName}` : 'Welcome to Zaiq'}</p>
+          <h1 className="onboard-intro-title">Let&apos;s create<br />your <em>profile</em></h1>
+          <p className="onboard-intro-sub">
+            Six short steps. Your food, your body, your rules —
+            the plan bends around you, never the other way.
+          </p>
+          <button type="button" className="btn-primary onboard-intro-begin"
+            onClick={() => setShowIntro(false)} autoFocus>
+            Begin
+          </button>
+          <p className="onboard-intro-note">
+            Photo optional and never analysed. Skip anything you like.
+          </p>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="page-shell">
       <div className="bg-orb bg-orb-1" />
@@ -898,7 +934,7 @@ export default function OnboardingPage() {
 
       {/* ── Stepper header ─────────────────────────────────── */}
       <header className="site-nav">
-        <div style={{ maxWidth: 760, margin: '0 auto', padding: '1rem 1.5rem 0.9rem' }}>
+        <div style={{ maxWidth: 760, margin: '0 auto', padding: '1rem 1rem 0.9rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', marginBottom: '0.8rem' }}>
             {STEPS.map((s, i) => (
               <div key={s.id} style={{ display: 'flex', alignItems: 'center' }}>
@@ -910,7 +946,7 @@ export default function OnboardingPage() {
                 </div>
                 {i < STEPS.length - 1 && (
                   <div style={{
-                    height: 2, width: 36, borderRadius: 1, margin: '0 0.2rem',
+                    height: 2, width: 'clamp(12px, 6vw, 36px)', borderRadius: 1, margin: '0 0.2rem',
                     background: step > s.id ? 'var(--color-accent)' : 'var(--color-border)',
                     transition: 'background 300ms ease',
                   }} />
@@ -918,6 +954,21 @@ export default function OnboardingPage() {
               </div>
             ))}
           </div>
+          <button type="button" className="onboard-identity" onClick={() => setStep(1)}
+            aria-label="Your profile photo and name — back to step 1 to edit">
+            {profile.photoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={profile.photoUrl} alt="" className="onboard-avatar" />
+            ) : (
+              <span className="onboard-avatar onboard-avatar-fallback" aria-hidden="true">
+                {(profile.name || 'Z').trim().charAt(0).toUpperCase()}
+              </span>
+            )}
+            <span className="onboard-identity-text">
+              <strong>{profile.name || 'Your profile'}</strong>
+              <small>Profile photo is optional — never analysed</small>
+            </span>
+          </button>
           <div className="progress-bar-track">
             <div className="progress-bar-fill" style={{ width: `${((step - 1) / (STEPS.length - 1)) * 100}%` }} />
           </div>
@@ -962,15 +1013,18 @@ export default function OnboardingPage() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.9rem' }}>
-                <div>
-                  <label className="input-label" htmlFor="profile-age">Age <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}>(years)</span></label>
+              <div className="body-grid">
+                <div className="body-field">
+                  <div className="body-field-head">
+                    <label className="input-label" htmlFor="profile-age" style={{ marginBottom: 0 }}>Age</label>
+                    <span className="body-field-unit">years</span>
+                  </div>
                   <input id="profile-age" className="input-field" type="number" min={18} max={100} inputMode="numeric"
                     placeholder="e.g. 28" value={profile.age ?? ''}
                     onChange={(e) => update('age', e.target.value === '' ? undefined : +e.target.value)} />
                 </div>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.45rem' }}>
+                <div className="body-field">
+                  <div className="body-field-head">
                     <label className="input-label" htmlFor="profile-height" style={{ marginBottom: 0 }}>Height</label>
                     <span className="segmented" role="group" aria-label="Height unit" style={{ padding: '0.15rem' }}>
                       {(['cm', 'ft'] as const).map((u) => (
@@ -1008,8 +1062,8 @@ export default function OnboardingPage() {
                     </div>
                   )}
                 </div>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.45rem' }}>
+                <div className="body-field">
+                  <div className="body-field-head">
                     <label className="input-label" htmlFor="profile-weight" style={{ marginBottom: 0 }}>Weight</label>
                     <span className="segmented" role="group" aria-label="Weight unit" style={{ padding: '0.15rem' }}>
                       {(['kg', 'lb'] as const).map((u) => (
@@ -1030,10 +1084,11 @@ export default function OnboardingPage() {
                       : weightUnit === 'kg' ? +e.target.value
                       : Math.round((+e.target.value / 2.20462) * 10) / 10)} />
                 </div>
-                <div>
-                  <label className="input-label" htmlFor="profile-target-weight">
-                    Target weight <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}>({weightUnit}, optional)</span>
-                  </label>
+                <div className="body-field">
+                  <div className="body-field-head">
+                    <label className="input-label" htmlFor="profile-target-weight" style={{ marginBottom: 0 }}>Target weight</label>
+                    <span className="body-field-unit">{weightUnit} · optional</span>
+                  </div>
                   <input id="profile-target-weight" className="input-field" type="number" inputMode="decimal"
                     min={weightUnit === 'kg' ? 30 : 66} max={weightUnit === 'kg' ? 300 : 661}
                     placeholder="Optional"

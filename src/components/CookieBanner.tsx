@@ -27,14 +27,14 @@ export function CookieBanner() {
     <div
       role="dialog"
       aria-label="Cookie consent"
+      className="cookie-banner"
       style={{
         position: 'fixed',
-        bottom: '1rem',
         left: '1rem',
         right: '1rem',
         maxWidth: '28rem',
         margin: '0 auto',
-        zIndex: 9999,
+        zIndex: 150,
         background: 'var(--color-surface)',
         border: '1px solid var(--color-border)',
         borderRadius: 'var(--radius-xl)',
@@ -47,11 +47,11 @@ export function CookieBanner() {
       </p>
       <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end' }}>
         <button type="button" className="btn-ghost" onClick={() => choose('declined')}
-          style={{ padding: '0.45rem 1rem', fontSize: '0.82rem' }}>
+          style={{ padding: '0.45rem 1rem', fontSize: '0.82rem', minHeight: 44 }}>
           Decline
         </button>
         <button type="button" className="btn-primary" onClick={() => choose('accepted')}
-          style={{ padding: '0.45rem 1rem', fontSize: '0.82rem' }}>
+          style={{ padding: '0.45rem 1rem', fontSize: '0.82rem', minHeight: 44 }}>
           Accept
         </button>
       </div>
