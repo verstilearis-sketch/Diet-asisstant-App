@@ -186,7 +186,7 @@ export function estimateMealOffline(text: string): OfflineMeal | null {
       }
     }
     const re = new RegExp(
-      `(\\d+(?:\\.\\d+)?)?\\s*(?:glass(?:es)?|cups?|katoris?|bowls?|plates?|pieces?|pcs?|slices?|tbsp|tablespoons?)?\\s*(${keyPattern})s?\\b`,
+      `(\\d+(?:\\.\\d+)?)?\\s*(?:glass(?:es)?|cups?|katoris?|bowls?|plates?|pieces?|pcs?|slices?|tbsp|tablespoons?)?\\s*\\b(${keyPattern})s?\\b`,
       'gi',
     );
     let m: RegExpExecArray | null;
