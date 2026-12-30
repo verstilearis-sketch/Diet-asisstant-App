@@ -6,6 +6,7 @@ import {
   type MedicalMarkers, type MarkerKey,
 } from '@/lib/medical';
 import { MicButton } from '@/components/VoiceInput';
+import { CheckIcon } from '@/components/icons';
 import { authedFetch } from '@/lib/api-client';
 
 export interface MedicalValue {
@@ -137,8 +138,8 @@ export function MedicalHealth({
                       textAlign: 'left',
                     }}
                   >
-                    <span style={{ fontWeight: 700, fontSize: '0.88rem', lineHeight: 1.35 }}>
-                      {selected ? '✓ ' : ''}{c.label}
+                    <span style={{ fontWeight: 700, fontSize: '0.88rem', lineHeight: 1.35, display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                      {selected && <span className="check-well" aria-hidden="true"><CheckIcon size={12} /></span>}{c.label}
                     </span>
                     <span style={{ fontSize: '0.74rem', color: 'var(--color-muted)', lineHeight: 1.45 }}>
                       {c.hint}

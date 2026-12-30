@@ -11,6 +11,8 @@ import {
   streaks,
 } from '@/lib/milestones';
 import { CalorieGauge, CountUp } from './CalorieGauge';
+import { SparklesIcon, XIcon } from './icons';
+import { FoodIcon } from './FoodIcon';
 import { WaterUnitToggle, useWaterUnit } from './WaterUnit';
 import { formatWater, litersToGlasses } from '@/lib/water';
 import {
@@ -335,6 +337,7 @@ export function DashboardShowcase({
               return (
                 <div key={m.label} className="meal-queue-row">
                   <span className={`meal-queue-dot ${m.done ? 'is-done' : isNext ? 'is-next' : ''}`} aria-hidden="true" />
+                  <FoodIcon label={m.name} size={30} />
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ display: 'block', fontWeight: 650, fontSize: '0.9rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.name}</span>
                     <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--color-muted)' }}>{m.label} · {m.calories} kcal</span>
@@ -400,7 +403,7 @@ export function DashboardShowcase({
         </p>
         <button type="button" className="wrapped-reveal-btn"
           onClick={() => { setWrappedStage(reduce ? 4 : 0); setWrappedOpen(true); }}>
-          ✦ Reveal my month
+          <SparklesIcon size={16} /> Reveal my month
         </button>
       </section>
 
@@ -419,13 +422,13 @@ export function DashboardShowcase({
               <button type="button" className="btn-ghost" aria-label="Close wrapped reveal"
                 style={{ color: '#f7faf5', padding: '0.4rem 0.8rem' }}
                 onClick={() => setWrappedOpen(false)}>
-                Close ✕
+                Close <XIcon size={14} />
               </button>
             </div>
 
             {wrappedStage === 0 && (
               <div className="wrapped-stage">
-                <div style={{ fontSize: '3rem' }} aria-hidden="true">✦</div>
+                <div aria-hidden="true" style={{ color: 'var(--tile-lemon)', display: 'flex', justifyContent: 'center' }}><SparklesIcon size={44} /></div>
                 <h3>{wrapped.daysLogged === 0 ? 'A blank page, ready when you are.' : 'Ready? This is your month.'}</h3>
                 <p>Thirty days, exactly as you lived and logged them. Nothing invented, nothing judged.</p>
               </div>
@@ -503,7 +506,7 @@ export function DashboardShowcase({
 
             {wrappedStage >= 4 && (
               <div className="wrapped-stage">
-                <div style={{ fontSize: '3rem' }} aria-hidden="true">✦</div>
+                <div aria-hidden="true" style={{ color: 'var(--tile-lemon)', display: 'flex', justifyContent: 'center' }}><SparklesIcon size={44} /></div>
                 <h3>That was your month. The next one starts today.</h3>
                 <p>
                   {wrapped.daysLogged === 0

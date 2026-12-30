@@ -16,7 +16,7 @@ import { type FestivalFood } from '@/lib/festivals';
 import type { TasteProfile } from '@/lib/taste';
 import { buildTasteConstraints, hasTasteSignal, recordSwap } from '@/lib/taste';
 import RecipeModal, { prefetchRecipe } from '@/components/RecipeModal';
-import { FoodIcon } from '@/components/FoodIcon';
+import { FoodIcon, stripLeadingEmoji } from '@/components/FoodIcon';
 import { WaterUnitToggle, useWaterUnit } from '@/components/WaterUnit';
 import { formatWater, litersToGlasses } from '@/lib/water';
 import MiniCalendar from '@/components/MiniCalendar';
@@ -1392,10 +1392,10 @@ export default function DashboardPage() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                 {plan.tips.slice(0, 3).map((tip, i) => {
                   // Keep it to one punchy sentence.
-                  const short = tip.replace(/^[^\s]+\s/, '').split(/\. (?=[A-Z])/)[0].trim();
+                  const short = stripLeadingEmoji(tip).split(/\. (?=[A-Z])/)[0].trim();
                   const text = short.endsWith('.') ? short : short + '.';
                   return (
-                    <div key={i} style={{ display: 'flex', gap: '0.7rem', alignItems: 'flex-start', padding: '0.8rem 0.9rem', background: 'var(--color-bg)', border: '1px solid var(--color-border)', borderRadius: '0.75rem' }}>
+                    <div key={i} className="inset-pane" style={{ display: 'flex', gap: '0.7rem', alignItems: 'flex-start', padding: '0.8rem 0.9rem' }}>
                       <span style={{
                         width: 24, height: 24, borderRadius: '50%', flexShrink: 0,
                         background: 'var(--color-accent-soft)', color: 'var(--color-accent)',
@@ -2352,7 +2352,7 @@ function MealCard({
                 <div style={{ fontSize: '0.84rem', color: 'var(--color-muted)' }}>No alternatives found.</div>
               )}
               {alternatives.map((alt) => (
-                <div key={alt.name} style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', padding: '0.6rem 0.8rem', background: 'var(--color-bg)', border: '1px solid var(--color-border)', borderRadius: '0.7rem' }}>
+                <div key={alt.name} className="inset-pane" style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', padding: '0.6rem 0.8rem' }}>
                   <FoodIcon label={alt.name} size={28} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 650, fontSize: '0.86rem', color: 'var(--color-text)' }}>{alt.name}</div>
