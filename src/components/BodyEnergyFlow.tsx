@@ -97,11 +97,11 @@ export function BodyEnergyFlow({ bmr, tdee, target, goalLabel }: BodyEnergyFlowP
           <Ring r={44} pct={pct(target)} gradientId="ring-green" delay={0.5} />
           <text x={100} y={98} textAnchor="middle" fill="var(--color-text)"
             fontSize={24} fontWeight={800}
-            style={{ fontVariantNumeric: 'tabular-nums', fontFamily: "'SF Pro Display', -apple-system, 'Segoe UI', Inter, system-ui, sans-serif", letterSpacing: '-0.02em' }}>
+            style={{ fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em' }}>
             {fmt(tdee)}
           </text>
           <text x={100} y={116} textAnchor="middle" fill="var(--color-muted)" fontSize={10}
-            style={{ fontFamily: "'SF Pro Text', -apple-system, 'Segoe UI', Inter, system-ui, sans-serif", letterSpacing: '0.08em', textTransform: 'uppercase' } as React.CSSProperties}>
+            style={{ letterSpacing: '0.08em', textTransform: 'uppercase' } as React.CSSProperties}>
             kcal / day
           </text>
         </svg>
