@@ -171,6 +171,17 @@ export default function RecipeModal({
           </button>
         </div>
 
+        <a
+          href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${meal.name} recipe`)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn-secondary"
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.55rem 1rem', marginTop: '0.9rem', textDecoration: 'none', fontSize: '0.85rem' }}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>
+          Watch on YouTube
+        </a>
+
         {loading && (
           <div style={{ padding: '2.5rem 0', textAlign: 'center' }}>
             <div className="spinner" style={{ margin: '0 auto 1rem' }} />
