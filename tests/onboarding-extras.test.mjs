@@ -6,6 +6,7 @@ import {
 } from '../src/lib/healthy-additions.ts';
 import {
   waterGap, reminderTimes, googleCalendarWaterLink, buildWaterIcs,
+  formatWater, litersToGlasses, glassesToLiters, parseWaterUnit,
 } from '../src/lib/water.ts';
 import { ensureMicPermission, classifyMicError } from '../src/lib/mic-permission.ts';
 import {
@@ -76,6 +77,16 @@ test('water gap is kind and concrete', () => {
   const done = waterGap(10, 2.5);
   assert.equal(done.glassesToAdd, 0);
   assert.match(done.message, /already/);
+});
+
+test('water unit toggle converts losslessly at 250ml a glass', () => {
+  assert.equal(litersToGlasses(2.5), 10);
+  assert.equal(glassesToLiters(10), 2.5);
+  assert.equal(formatWater(2.5, 'litres'), '2.5L');
+  assert.equal(formatWater(2.5, 'glasses'), '10 glasses');
+  assert.equal(formatWater(0.25, 'glasses'), '1 glass');
+  assert.equal(parseWaterUnit('glasses'), 'glasses');
+  assert.equal(parseWaterUnit(null), 'litres');
 });
 
 test('water reminders: times, calendar link and ics', () => {

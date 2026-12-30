@@ -7,9 +7,11 @@ import {
 } from '@/components/icons';
 
 /* Front-page hero: an editorial serif headline over a slowly
-   turning ring of curved glass cards, each one a real moment
-   from the app. Cards counter-rotate so they always face the
-   reader; under reduced motion the ring simply rests. */
+   turning ring of curved glass cards around the ZAIQ wordmark,
+   each card a real moment from the app. Cards counter-rotate so
+   they always face the reader; the wordmark sits at depth zero
+   in the same scene, so front cards pass over it and back cards
+   pass behind it. Under reduced motion the ring simply rests. */
 
 type OrbitCard = {
   icon: React.ReactNode;
@@ -29,23 +31,9 @@ const CARDS: OrbitCard[] = [
   { icon: <SparklesIcon size={20} />, title: 'Monthly Wrapped', line: 'Your month, told back to you', tint: 'var(--tile-coral)' },
 ];
 
-const NOTES = [
-  { text: 'nun chai, counted', className: 'orbit-note orbit-note-a' },
-  { text: 'kahwa before the walk', className: 'orbit-note orbit-note-b' },
-  { text: 'rogan josh, portioned', className: 'orbit-note orbit-note-c' },
-  { text: 'haakh, weighed in', className: 'orbit-note orbit-note-d' },
-];
-
 export function OrbitHero({ children }: { children: React.ReactNode }) {
   return (
     <section className="orbit-hero" aria-label="Zaiq — food that fits your body">
-      {/* Connector lines draw in behind the ring */}
-      <svg className="orbit-lines" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <path d="M120 520 C 340 380, 460 300, 600 320" />
-        <path d="M1080 500 C 880 380, 740 300, 600 320" />
-        <path d="M600 640 C 600 520, 600 430, 600 340" />
-      </svg>
-
       <div className="orbit-copy">
         <p className="hero-badge orbit-in" style={{ animationDelay: '0ms' }}>AI nutrition planner</p>
         <h1 className="orbit-title orbit-in" style={{ animationDelay: '90ms' }}>
@@ -53,42 +41,37 @@ export function OrbitHero({ children }: { children: React.ReactNode }) {
         </h1>
         <p className="orbit-sub orbit-in" style={{ animationDelay: '180ms' }}>
           Zaiq computes your daily calories with the Mifflin-St Jeor equation and
-          builds a 7-day meal plan around the food you actually eat — macros,
-          portions and all.
+          builds a 7-day meal plan around the food you actually eat, with macros
+          and portions included.
         </p>
         <div className="orbit-cta orbit-in" style={{ animationDelay: '270ms' }}>{children}</div>
       </div>
 
       <div className="orbit-stage" aria-hidden="true">
-        <div className="orbit-ring">
-          {CARDS.map((card, i) => (
-            <div
-              key={card.title}
-              className="orbit-slot"
-              style={{ '--a': `${(360 / CARDS.length) * i}deg` } as React.CSSProperties}
-            >
-              <div className="orbit-card" style={{ background: `var(--lg-sheen), color-mix(in srgb, ${card.tint} 34%, var(--glass-2))` }}>
-                <span className="orbit-card-icon">{card.icon}</span>
-                <strong>{card.title}</strong>
-                <span>{card.line}</span>
+        <div className="orbit-scene">
+          <div className="orbit-ring">
+            {CARDS.map((card, i) => (
+              <div
+                key={card.title}
+                className="orbit-slot"
+                style={{ '--a': `${(360 / CARDS.length) * i}deg` } as React.CSSProperties}
+              >
+                <div
+                  className="orbit-card"
+                  style={{ '--orbit-tint': card.tint } as React.CSSProperties}
+                >
+                  <span className="orbit-card-icon">{card.icon}</span>
+                  <strong>{card.title}</strong>
+                  <span>{card.line}</span>
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
+          {/* Wordmark lives in the same 3D scene at depth zero:
+              cards swinging in front pass over it, cards behind
+              are covered by it. */}
+          <div className="orbit-wordmark">ZAIQ</div>
         </div>
-        <div className="orbit-core">
-          <span className="orbit-core-mark">Z</span>
-        </div>
-        {NOTES.map((note) => (
-          <span key={note.text} className={note.className}>{note.text}</span>
-        ))}
-        <svg className="orbit-badge" viewBox="0 0 120 120" aria-hidden="true">
-          <defs>
-            <path id="orbit-badge-circle" d="M60,60 m-44,0 a44,44 0 1,1 88,0 a44,44 0 1,1 -88,0" />
-          </defs>
-          <text>
-            <textPath href="#orbit-badge-circle">real math · real food · zaiq · </textPath>
-          </text>
-        </svg>
       </div>
     </section>
   );

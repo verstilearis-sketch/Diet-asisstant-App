@@ -6,6 +6,7 @@ import {
   SaladIcon, DropletsIcon, WheatIcon, FlameIcon,
 } from '@/components/icons';
 import { MicButton } from '@/components/VoiceInput';
+import { FoodIcon, stripLeadingEmoji } from '@/components/FoodIcon';
 
 /* ── Category heuristics for Indian grocery items ─────────────────── */
 
@@ -206,8 +207,9 @@ export function InventoryTab({ items }: { items: string[] }) {
                         color: isChecked ? 'var(--color-faint)' : 'var(--color-text)',
                         transition: 'color 160ms ease',
                       }}>
-                        {item}
+                        {stripLeadingEmoji(item)}
                       </span>
+                      <FoodIcon label={item} size={26} />
                     </button>
                   );
                 })}

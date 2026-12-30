@@ -6,7 +6,7 @@ import { getSession, savePlan } from '@/lib/storage';
 import { computeAll, calculateBMI, getBMICategory, calculateWater, isAdultAge, MINIMUM_AGE } from '@/lib/calculations';
 import { groupedHealthyAdditions, defaultHealthyAdditionIds } from '@/lib/healthy-additions';
 import {
-  waterGap, googleCalendarWaterLink, buildWaterIcs,
+  waterGap, googleCalendarWaterLink, buildWaterIcs, formatWater, glassesToLiters,
   DEFAULT_WATER_REMINDER, type WaterReminderPref,
 } from '@/lib/water';
 import type { UserProfile, Gender, ActivityLevel, Goal, BudgetTier, CuisineMix } from '@/lib/calculations';
@@ -31,6 +31,7 @@ import { requestCoarseLocation, deviceTimezone, type CoarseLocation } from '@/li
 import { authedFetch } from '@/lib/api-client';
 import { bodyPhotoPayload, parseBodyTypeEstimate, parseBodyAnalysis } from '@/lib/body-photo';
 import { MedicalHealth } from '@/components/MedicalHealth';
+import { WaterUnitToggle, useWaterUnit } from '@/components/WaterUnit';
 
 const CUISINE_CHIPS = ['Kashmiri', 'North Indian', 'South Indian', 'Punjabi', 'Mughlai', 'Chinese', 'Continental', 'Middle Eastern'];
 
@@ -453,6 +454,7 @@ function WaterIntake({
   onChange: (patch: Partial<UserProfile>) => void;
 }) {
   const glasses = profile.waterGlassesPerDay ?? 6;
+  const [waterUnit] = useWaterUnit();
   const pref: WaterReminderPref = profile.waterReminder ?? DEFAULT_WATER_REMINDER;
   const [notifNote, setNotifNote] = useState('');
   const target = profile.weightKg && profile.activityLevel
@@ -499,20 +501,23 @@ function WaterIntake({
       <span className="input-label" style={{ marginBottom: '0.35rem', display: 'block' }}>
         What is your usual water intake?
       </span>
+      <div style={{ marginBottom: '0.6rem' }}><WaterUnitToggle /></div>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <button type="button" className="btn-secondary" aria-label="One glass less"
             style={{ padding: '0.45rem 0.8rem' }}
             onClick={() => onChange({ waterGlassesPerDay: Math.max(0, glasses - 1) })}>−</button>
           <span style={{ fontWeight: 750, minWidth: '7.5rem', textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
-            {glasses} glasses/day
+            {formatWater(glassesToLiters(glasses), waterUnit)}/day
           </span>
           <button type="button" className="btn-secondary" aria-label="One glass more"
             style={{ padding: '0.45rem 0.8rem' }}
             onClick={() => onChange({ waterGlassesPerDay: Math.min(20, glasses + 1) })}>+</button>
         </div>
         <span style={{ fontSize: '0.82rem', color: 'var(--color-muted)' }}>
-          about {(glasses * 0.25).toFixed(2).replace(/0$/, '')} litres (1 glass ≈ 250 ml)
+          {waterUnit === 'glasses'
+            ? `about ${formatWater(glassesToLiters(glasses), 'litres')} (1 glass = 250 ml)`
+            : `${glasses} glasses (1 glass = 250 ml)`}
         </span>
       </div>
       {gap && (
@@ -1232,7 +1237,7 @@ export default function OnboardingPage() {
                   )}
                   {!estimatingBodyType && aiEstimatedBodyType && (
                     <span style={{ display: 'block', marginTop: '0.4rem', color: 'var(--color-accent)', fontWeight: 600 }}>
-                      ✨ AI estimate from your body photo — confirm it or pick a different figure.
+                      AI estimate from your body photo — confirm it or pick a different figure.
                     </span>
                   )}
                 </p>

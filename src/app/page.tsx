@@ -10,8 +10,6 @@ import {
 } from '@/components/icons';
 import { SiteNav } from '@/components/SiteNav';
 import { OrbitHero } from '@/components/OrbitHero';
-import { ContainerScroll } from '@/components/ui/container-scroll';
-import { ZaiqAppPreview } from '@/components/ui/zaiq-app-preview';
 import { StickyMobileCTA } from '@/components/StickyMobileCTA';
 import { FAQS } from '@/data/info-pages';
 import { SiteFooter } from '@/components/SiteFooter';
@@ -82,24 +80,6 @@ export default function LandingPage() {
           Free · 2-minute setup · No credit card
         </p>
       </OrbitHero>
-
-      {/* ── Container scroll: the app, in 3D ── */}
-      <ContainerScroll
-        titleComponent={
-          <>
-            <h2 style={{ fontSize: 'clamp(1.7rem, 5vw, 3.5rem)', fontWeight: 800, lineHeight: 1.1, letterSpacing: '-0.02em' }}>
-              Your body, <br />
-              <span style={{ color: 'var(--color-accent)', fontStyle: 'italic' }}>computed.</span>
-            </h2>
-            <p style={{ color: 'var(--color-muted)', fontSize: '1rem', marginTop: '1rem', maxWidth: 560, marginLeft: 'auto', marginRight: 'auto' }}>
-              Scroll to watch your plan take shape — every meal, macro and number,
-              computed from your body&apos;s math.
-            </p>
-          </>
-        }
-      >
-        <ZaiqAppPreview />
-      </ContainerScroll>
 
       {/* ── Learn more ──────────────────────────────────── */}
       <section className="container" style={{ paddingTop: '3rem', paddingBottom: '3rem' }}>

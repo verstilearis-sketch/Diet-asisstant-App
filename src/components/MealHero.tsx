@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { MicButton } from './VoiceInput';
 import { CameraIcon, BarcodeIcon } from './icons';
+import { FoodIcon, stripLeadingEmoji } from './FoodIcon';
 import { authedFetch } from '@/lib/api-client';
 import type { UserProfile } from '@/lib/calculations';
 import {
@@ -150,6 +151,7 @@ export function MealHero({
             aria-roledescription="slide"
             aria-label={`Option ${i + 1} of ${options.length}: ${o.title}`}
           >
+            <span className="meal-option-icon"><FoodIcon label={o.title} size={34} /></span>
             <span className="meal-option-source">
               {o.source === 'plan' ? "Today's plan" : o.source === 'usual' ? 'Your usual' : o.source === 'addition' ? 'Healthy addition' : "What's around"}
             </span>
@@ -195,7 +197,8 @@ export function MealHero({
                 aria-pressed={picked.includes(item)}
                 onClick={() => setPicked((p) => (p.includes(item) ? p.filter((x) => x !== item) : [...p, item]))}
               >
-                {item}
+                <FoodIcon label={item} size={20} />
+                {stripLeadingEmoji(item)}
               </button>
             ))}
           </div>
