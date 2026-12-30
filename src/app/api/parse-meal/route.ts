@@ -76,6 +76,13 @@ export async function POST(req: Request) {
     });
   }
 
+  // 2. Instant local table (packaged snacks, everyday foods) — no AI
+  //    wait. AI is only for descriptions nothing local recognises.
+  const local = estimateMealOffline(text);
+  if (local) {
+    return NextResponse.json({ meal: local, provider: 'offline', source: 'database' });
+  }
+
   const systemPrompt = `You are a nutrition estimator. Given a free-text description of food someone ate, estimate its nutrition as accurately as you can.
 Always respond with STRICT JSON only — no markdown, no code fences, no commentary. Shape:
 {"name": "short meal name", "calories": 420, "proteinG": 25, "carbsG": 45, "fatG": 12}
