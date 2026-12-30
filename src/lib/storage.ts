@@ -120,13 +120,25 @@ function friendlyAuthError(message: string): string {
   return 'Something went wrong. Please try again.';
 }
 
+const AUTH_TIMEOUT_MS = 15000;
+function authTimeout<T>(promise: Promise<T>): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Request timed out. Please check your connection and try again.')), AUTH_TIMEOUT_MS)
+    ),
+  ]);
+}
+
 async function fetchProfileName(userId: string): Promise<string> {
   try {
-    const { data } = await getSupabase()
-      .from('profiles')
+    const { data } = await Promise.race([
+      getSupabase().from('profiles')
       .select('name')
       .eq('id', userId)
-      .maybeSingle();
+      .maybeSingle(),
+      new Promise<{ data: null }>((r) => setTimeout(() => r({ data: null }), 3000)),
+    ]);
     const name = (data as { name?: string } | null)?.name;
     return name || '';
   } catch {
@@ -139,11 +151,11 @@ async function fetchProfileName(userId: string): Promise<string> {
 export async function signUp(email: string, password: string, name: string): Promise<AuthResult> {
   try {
     const sb = getSupabase();
-    const { data, error } = await sb.auth.signUp({
+    const { data, error } = await authTimeout(sb.auth.signUp({
       email,
       password,
       options: { data: { name } },
-    });
+    }));
     if (error) return { success: false, error: friendlyAuthError(error.message) };
     const user = data.user;
     if (!user) return { success: false, error: 'Sign up failed. Please try again.' };
@@ -166,7 +178,7 @@ export async function signUp(email: string, password: string, name: string): Pro
 export async function signIn(email: string, password: string): Promise<AuthResult> {
   try {
     const sb = getSupabase();
-    const { data, error } = await sb.auth.signInWithPassword({ email, password });
+    const { data, error } = await authTimeout(sb.auth.signInWithPassword({ email, password }));
     if (error) return { success: false, error: friendlyAuthError(error.message) };
     const user = data.user;
     const metaName = typeof user.user_metadata?.name === 'string' ? user.user_metadata.name : '';

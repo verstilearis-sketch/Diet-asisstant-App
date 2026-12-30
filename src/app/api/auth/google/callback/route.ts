@@ -51,6 +51,7 @@ export async function GET(req: Request) {
         redirect_uri: redirectUri,
         grant_type: 'authorization_code',
       }),
+      signal: AbortSignal.timeout(10000),
     });
     if (!tokenRes.ok) {
       const errText = (await tokenRes.text()).slice(0, 200);
