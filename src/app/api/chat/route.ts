@@ -162,7 +162,17 @@ USER PROFILE:
 - Weight: ${kg} kg
 - Age: ${safeNum(userProfile?.age, 0) || 'not specified'}
 - Activity level: ${safeStr(userProfile?.activityLevel, 'moderate')}
-- Dietary restrictions: ${(userProfile?.dietaryRestrictions as string[] | undefined)?.join(', ') || 'none'}
+- Dietary restrictions: ${(userProfile?.dietaryRestrictions as string[] | undefined)?.join(', ') || 'none'}${(() => {
+    const a = userProfile?.bodyAnalysis as { fatDistribution?: string; muscleLevel?: string; frame?: string; summary?: string; focusAreas?: string[] } | undefined;
+    if (!a || typeof a !== 'object') return '';
+    const bits = [
+      a.fatDistribution ? `fat carried mainly: ${String(a.fatDistribution).slice(0, 30)}` : '',
+      a.muscleLevel ? `muscle level: ${String(a.muscleLevel).slice(0, 20)}` : '',
+      a.frame ? `frame: ${String(a.frame).slice(0, 20)}` : '',
+      Array.isArray(a.focusAreas) && a.focusAreas.length ? `plan focus: ${a.focusAreas.slice(0, 3).map((x) => String(x).slice(0, 80)).join('; ')}` : '',
+    ].filter(Boolean).join(', ');
+    return bits ? `\n- Body analysis (rough visual estimate from their onboarding photo): ${bits}. Tailor advice to it — e.g. central fat: gradual deficit, fiber, protein, limit added sugar; low muscle: protein + resistance training; high muscle: enough protein/calories to preserve it. Never present it as a medical measurement.` : '';
+  })()}
 PLAN:
 - Daily calorie target: ${kcal} kcal
 - Hydration goal: ${safeStr(planContext?.hydrationPlan, '2–3 liters/day')}

@@ -29,7 +29,7 @@ import { MicButton } from '@/components/VoiceInput';
 import { RELIGIONS } from '@/lib/occasions';
 import { requestCoarseLocation, deviceTimezone, type CoarseLocation } from '@/lib/local-time';
 import { authedFetch } from '@/lib/api-client';
-import { bodyPhotoPayload, parseBodyTypeEstimate } from '@/lib/body-photo';
+import { bodyPhotoPayload, parseBodyTypeEstimate, parseBodyAnalysis } from '@/lib/body-photo';
 
 const CUISINE_CHIPS = ['Kashmiri', 'North Indian', 'South Indian', 'Punjabi', 'Mughlai', 'Chinese', 'Continental', 'Middle Eastern'];
 
@@ -698,9 +698,11 @@ export default function OnboardingPage() {
       });
       if (seq !== estimateSeq.current) return; // a newer photo superseded this
       if (!res.ok) { setBodyEstimateFailed(true); return; }
-      const t = parseBodyTypeEstimate(await res.json());
+      const data = await res.json();
+      const t = parseBodyTypeEstimate(data);
+      const analysis = parseBodyAnalysis(data);
       if (t) {
-        setProfile((p) => ({ ...p, bodyType: t }));
+        setProfile((p) => ({ ...p, bodyType: t, ...(analysis ? { bodyAnalysis: analysis } : {}) }));
         setAiEstimatedBodyType(true);
       } else {
         setBodyEstimateFailed(true);
@@ -1138,6 +1140,25 @@ export default function OnboardingPage() {
                   </p>
                 )}
               </div>
+
+              {profile.bodyAnalysis && !estimatingBodyType && (
+                <div style={{ background: 'var(--color-surface2)', borderRadius: '0.8rem', padding: '0.9rem 1rem', fontSize: '0.82rem', lineHeight: 1.6 }}>
+                  <div style={{ fontWeight: 700, marginBottom: '0.35rem' }}>Body analysis from your photo</div>
+                  {profile.bodyAnalysis.summary && <p style={{ margin: '0 0 0.5rem' }}>{profile.bodyAnalysis.summary}</p>}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.3rem 1rem' }}>
+                    <span>Fat carried: <strong>{profile.bodyAnalysis.fatDistribution.replace('-', ' ')}</strong></span>
+                    <span>Muscle: <strong>{profile.bodyAnalysis.muscleLevel}</strong></span>
+                    <span>Frame: <strong>{profile.bodyAnalysis.frame}</strong></span>
+                    <span>Waist: <strong>{profile.bodyAnalysis.waistDefinition}</strong></span>
+                  </div>
+                  {profile.bodyAnalysis.focusAreas.length > 0 && (
+                    <p style={{ margin: '0.5rem 0 0' }}>Plan focus: {profile.bodyAnalysis.focusAreas.join(' · ')}</p>
+                  )}
+                  <p style={{ margin: '0.5rem 0 0', color: 'var(--color-muted)', fontSize: '0.75rem' }}>
+                    Rough visual estimate, not a measurement. Your photo was discarded — only this analysis is saved, and your plan and coach use it.
+                  </p>
+                </div>
+              )}
 
               <div>
                 <span className="input-label" style={{ marginBottom: '0.35rem', display: 'block' }}>

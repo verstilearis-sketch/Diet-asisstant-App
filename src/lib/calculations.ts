@@ -73,6 +73,8 @@ export interface UserProfile {
   foodsToAvoid?: string;
   /** Closest body-type figure the user picked (5 options per gender). */
   bodyType?: 'lean' | 'athletic' | 'average' | 'soft' | 'plus';
+  /** Detailed body-photo analysis (photo discarded; only this is saved). */
+  bodyAnalysis?: import('./body-photo').BodyAnalysis;
   /** Self-reported metabolism speed — nudges TDEE. */
   metabolism?: 'very-slow' | 'slow' | 'average' | 'fast' | 'very-fast';
   /** Compressed profile photo (data URL), stored with the plan. */
@@ -271,7 +273,7 @@ export function calculateDailyCalorieGoal(
   }
 }
 
-export function calculateMacros(calories: number, goal: Goal, weightKg: number): { proteinG: number; carbsG: number; fatG: number } {
+export function calculateMacros(calories: number, goal: Goal, weightKg: number, bodyAnalysis?: UserProfile['bodyAnalysis']): { proteinG: number; carbsG: number; fatG: number } {
   let proteinPct: number, carbsPct: number, fatPct: number;
 
   switch (goal) {
@@ -288,6 +290,12 @@ export function calculateMacros(calories: number, goal: Goal, weightKg: number):
 
   // ISSN-aligned ceiling: meta-analyses (Morton et al. 2018) show no added benefit
   // beyond ~2.2 g/kg/day even in a deficit; excess protein just displaces carbs/fat.
+  // Body-photo analysis nudges protein: high muscle to preserve, low muscle
+  // to build, central fat for satiety in a deficit. Small, capped nudges —
+  // the analysis is a rough visual estimate, never a measurement.
+  if (bodyAnalysis?.muscleLevel === 'high') proteinPct += 0.03;
+  if (bodyAnalysis?.muscleLevel === 'low') proteinPct += 0.02;
+  if (bodyAnalysis?.fatDistribution === 'central') proteinPct += 0.02;
   const proteinG = Math.min(Math.round((calories * proteinPct) / 4), Math.round(2.2 * weightKg));
   const remainingCal = Math.max(0, calories - proteinG * 4);
   const carbShare = carbsPct / (carbsPct + fatPct);
@@ -315,7 +323,7 @@ export function computeAll(profile: UserProfile): Calculations {
     * metabolismFactor(profile.metabolism),
   );
   const dailyCalorieGoal = calculateDailyCalorieGoal(tdee, profile.goal, profile);
-  const macros = calculateMacros(dailyCalorieGoal, profile.goal, profile.weightKg);
+  const macros = calculateMacros(dailyCalorieGoal, profile.goal, profile.weightKg, profile.bodyAnalysis);
   const waterLiters = calculateWater(profile.weightKg, profile.activityLevel);
   const weeklyWeightChangeKg = Math.round(((dailyCalorieGoal - tdee) * 7) / 7700 * 100) / 100;
 

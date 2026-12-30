@@ -16,24 +16,26 @@ const MAX_BASE64_LEN = 4_000_000; // ~3MB; client compresses to ≤512px first
 const VALID_TYPES = ['lean', 'athletic', 'average', 'soft', 'plus'] as const;
 type BodyType = (typeof VALID_TYPES)[number];
 
-const PROMPT = `Look at this person's photo and estimate their overall body build. This is a rough visual estimate for a diet app's body-type picker, not a medical measurement.
+const PROMPT = `Examine this person's full-figure photo carefully for a diet app, like a nutrition coach assessing body composition visually. This is a rough visual estimate, not a medical measurement or diagnosis. Be respectful and neutral; describe build, never attractiveness. If you cannot see a person clearly, use "average"/"even"/"moderate" defaults.
 
-Classify into exactly ONE of:
-- "lean": slim build, narrow frame, little visible body fat
-- "athletic": toned, visibly defined muscles, fit build
-- "average": typical balanced build, neither slim nor heavy
-- "soft": rounder midsection, softer less-defined shape
-- "plus": fuller figure throughout, heavier build
+Assess:
+1. bodyType: "lean" (slim, little visible fat), "athletic" (toned, defined muscle), "average" (balanced), "soft" (rounder midsection, less definition), "plus" (fuller throughout)
+2. fatDistribution — where body fat is mainly carried: "central" (mostly midsection/abdomen), "even" (spread evenly), "lower-body" (hips/thighs), "upper-body" (chest/arms/back), "minimal" (very little visible fat)
+3. muscleLevel: "low", "moderate", or "high" visible muscle mass/definition
+4. frame: "narrow", "medium", or "broad" skeletal frame (shoulders/hips width)
+5. waistDefinition: "defined", "moderate", or "soft"
+6. summary: 1-2 respectful sentences describing the build and where fat is carried, e.g. "Balanced build with fat carried mainly around the midsection and moderate muscle definition in the arms."
+7. focusAreas: up to 3 short diet-relevant focus areas, e.g. ["reduce central fat gradually", "preserve muscle with higher protein", "add fiber at breakfast"]
 
-Be respectful and neutral. If you cannot see a person clearly, pick "average".
+Respond with ONLY this JSON, nothing else:
+{"bodyType":"...","analysis":{"fatDistribution":"...","muscleLevel":"...","frame":"...","waistDefinition":"...","summary":"...","focusAreas":["..."]}}`;
 
-Respond with ONLY this JSON, nothing else: {"bodyType": "<one of the five>"}`;
-
-function parseBodyType(raw: string): BodyType | null {
+function parseEstimate(raw: string): { bodyType: BodyType; analysis: unknown } | null {
   const obj = extractJsonObject(raw);
   if (!obj) return null;
   const t = String(obj.bodyType || '').toLowerCase().trim();
-  return (VALID_TYPES as readonly string[]).includes(t) ? (t as BodyType) : null;
+  if (!(VALID_TYPES as readonly string[]).includes(t)) return null;
+  return { bodyType: t as BodyType, analysis: obj.analysis ?? null };
 }
 
 export async function POST(req: Request) {
@@ -63,12 +65,12 @@ export async function POST(req: Request) {
 
   // Gemini first, then OpenRouter — tight budgets, fail over fast.
   try {
-    const r = await tryGeminiVision(base64, mime, PROMPT, { maxTokens: 100, temperature: 0.1 });
+    const r = await tryGeminiVision(base64, mime, PROMPT, { maxTokens: 400, temperature: 0.1 });
     if (!r.ok) {
       failures.push(`gemini (${r.reason})`);
     } else {
-      const t = parseBodyType(r.reply);
-      if (t) return NextResponse.json({ bodyType: t, provider: 'gemini' });
+      const est = parseEstimate(r.reply);
+      if (est) return NextResponse.json(est);
       failures.push('gemini (unparseable reply)');
     }
   } catch (err) {
@@ -76,12 +78,12 @@ export async function POST(req: Request) {
   }
 
   try {
-    const r = await tryOpenRouterVision(base64, mime, PROMPT, { maxTokens: 100, temperature: 0.1 });
+    const r = await tryOpenRouterVision(base64, mime, PROMPT, { maxTokens: 400, temperature: 0.1 });
     if (!r.ok) {
       failures.push(`openrouter (${r.reason})`);
     } else {
-      const t = parseBodyType(r.reply);
-      if (t) return NextResponse.json({ bodyType: t, provider: 'openrouter' });
+      const est = parseEstimate(r.reply);
+      if (est) return NextResponse.json(est);
       failures.push('openrouter (unparseable reply)');
     }
   } catch (err) {
