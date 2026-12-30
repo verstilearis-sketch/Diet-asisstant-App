@@ -11,6 +11,8 @@ import {
   streaks,
 } from '@/lib/milestones';
 import { CalorieGauge, CountUp } from './CalorieGauge';
+import { WaterUnitToggle, useWaterUnit } from './WaterUnit';
+import { formatWater, litersToGlasses } from '@/lib/water';
 import {
   MOOD_PARTS, MOOD_SCALE, moodGrid, moodLabel, moodPartForHour,
   moodScores, type MoodPart, type MoodScore,
@@ -71,6 +73,7 @@ export function DashboardShowcase({
   waterTargetL, meals, onOpenTracker, onOpenMeals, onMoodCheckIn, variant = 'full',
 }: Props) {
   const [scope, setScope] = useState<Scope>('today');
+  const [waterUnit] = useWaterUnit();
   const [lens, setLens] = useState<number | null>(null);
   const [moodPart, setMoodPart] = useState<MoodPart>(() => moodPartForHour(new Date().getHours()));
   const [moodCell, setMoodCell] = useState<string | null>(null);
@@ -123,13 +126,13 @@ export function DashboardShowcase({
     ? [
         { tone: 'tile-sky', label: 'Calories today', value: consumedToday, suffix: '', sub: `of ${calorieGoal.toLocaleString('en-IN')} kcal target` },
         { tone: 'tile-mint', label: 'Protein today', value: Math.round(proteinTodayG), suffix: 'g', sub: `of ${proteinTargetG}g target` },
-        { tone: 'tile-lemon', label: 'Water today', value: todayLog.waterLiters, decimals: 1, suffix: 'L', sub: `of ${waterTargetL}L target${waterReminderOn ? ' · reminders on' : ''}` },
+        { tone: 'tile-lemon', label: 'Water today', value: waterUnit === 'glasses' ? litersToGlasses(todayLog.waterLiters) : todayLog.waterLiters, decimals: 1, suffix: waterUnit === 'glasses' ? ' glasses' : 'L', sub: `of ${formatWater(waterTargetL, waterUnit)} target${waterReminderOn ? ' · reminders on' : ''}` },
         { tone: 'tile-coral', label: 'Day streak', value: currentStreak, suffix: currentStreak === 1 ? ' day' : ' days', sub: bestStreak > currentStreak ? `best so far: ${bestStreak} days` : 'your best run yet — keep it gentle' },
       ]
     : [
         { tone: 'tile-sky', label: scope === 'week' ? 'Days logged this week' : 'Days logged this month', value: windowLogs.length, suffix: '', sub: `out of the last ${scopeDays} days` },
         { tone: 'tile-mint', label: 'Meals logged', value: windowMeals, suffix: '', sub: 'real meals on the record' },
-        { tone: 'tile-lemon', label: 'Water-target days', value: windowWater, suffix: '', sub: `hit ${waterTargetL}L on those days` },
+        { tone: 'tile-lemon', label: 'Water-target days', value: windowWater, suffix: '', sub: `hit ${formatWater(waterTargetL, waterUnit)} on those days` },
         { tone: 'tile-coral', label: 'Best streak', value: bestStreak, suffix: bestStreak === 1 ? ' day' : ' days', sub: currentStreak > 0 ? `current run: ${currentStreak} days` : 'log today to start a new run' },
       ];
 
@@ -152,6 +155,7 @@ export function DashboardShowcase({
             </button>
           ))}
         </div>
+        <WaterUnitToggle />
         {nextMeal && (
           <button type="button" className="btn-ghost" onClick={onOpenMeals} style={{ fontSize: '0.85rem' }}>
             Next up: {nextMeal.label} — {nextMeal.name}

@@ -133,3 +133,31 @@ export function buildWaterIcs(
     '',
   ].join('\r\n');
 }
+
+/* ── Display unit: litres ⇄ glasses (1 glass = 250 ml) ──────────
+   Display only — the stored value never changes when toggling,
+   so conversion is lossless both ways. */
+export type WaterUnit = 'litres' | 'glasses';
+export const WATER_UNIT_STORAGE_KEY = 'zaiq-water-unit';
+export const WATER_UNIT_EVENT = 'zaiq-water-unit-change';
+
+export function parseWaterUnit(raw: string | null | undefined): WaterUnit {
+  return raw === 'glasses' ? 'glasses' : 'litres';
+}
+
+export function litersToGlasses(liters: number): number {
+  return (liters * 1000) / GLASS_ML;
+}
+
+function trimNum(n: number): string {
+  return String(Math.round(n * 100) / 100);
+}
+
+/** "2.5L" or "10 glasses" — same water, either unit. */
+export function formatWater(liters: number, unit: WaterUnit): string {
+  if (unit === 'glasses') {
+    const g = litersToGlasses(liters);
+    return `${trimNum(g)} glass${Math.abs(g - 1) < 0.001 ? '' : 'es'}`;
+  }
+  return `${trimNum(liters)}L`;
+}

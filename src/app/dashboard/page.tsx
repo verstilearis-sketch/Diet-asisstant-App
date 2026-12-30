@@ -16,6 +16,9 @@ import { type FestivalFood } from '@/lib/festivals';
 import type { TasteProfile } from '@/lib/taste';
 import { buildTasteConstraints, hasTasteSignal, recordSwap } from '@/lib/taste';
 import RecipeModal, { prefetchRecipe } from '@/components/RecipeModal';
+import { FoodIcon } from '@/components/FoodIcon';
+import { WaterUnitToggle, useWaterUnit } from '@/components/WaterUnit';
+import { formatWater, litersToGlasses } from '@/lib/water';
 import MiniCalendar from '@/components/MiniCalendar';
 import MoodCalendar from '@/components/MoodCalendar';
 import { LoadingScreen } from '@/components/ZaiqLoader';
@@ -124,6 +127,7 @@ function getTodayString() {
 }
 
 export default function DashboardPage() {
+  const [waterUnit] = useWaterUnit();
   const router = useRouter();
   const [savedPlan, setSavedPlan] = useState<SavedPlan | null>(null);
   const [activeDay, setActiveDay] = useState((new Date().getDay() + 6) % 7);
@@ -1203,7 +1207,7 @@ export default function DashboardPage() {
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontSize: '0.85rem', color: 'var(--color-muted)' }}>Water</span>
-                    <span style={{ fontSize: '0.85rem', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{dailyLog.waterLiters}L / {calcs.waterLiters}L</span>
+                    <span style={{ fontSize: '0.85rem', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{formatWater(dailyLog.waterLiters, waterUnit)} / {formatWater(calcs.waterLiters, waterUnit)}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontSize: '0.85rem', color: 'var(--color-muted)' }}>Exercise</span>
@@ -1365,7 +1369,9 @@ export default function DashboardPage() {
                 </div>
                 <div className="tile tile-coral">
                   <div style={{ fontSize: '1.65rem', fontWeight: 800, letterSpacing: '-0.03em' }}>
-                    <CountUp value={calcs.waterLiters} decimals={1} suffix="L" />
+                    {waterUnit === 'glasses'
+                      ? <CountUp value={litersToGlasses(calcs.waterLiters)} decimals={1} suffix=" glasses" />
+                      : <CountUp value={calcs.waterLiters} decimals={1} suffix="L" />}
                   </div>
                   <div className="metric-label" style={{ marginTop: '0.15rem' }}>Water target</div>
                 </div>
@@ -1735,11 +1741,14 @@ export default function DashboardPage() {
               <div style={{ marginBottom: '1.3rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.5rem' }}>
                   <label className="input-label" style={{ marginBottom: 0 }}>Water intake</label>
-                  <span style={{ fontWeight: 750, color: 'var(--color-accent)', fontVariantNumeric: 'tabular-nums' }}>{draftLog.waterLiters}L</span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem' }}>
+                    <WaterUnitToggle />
+                    <span style={{ fontWeight: 750, color: 'var(--color-accent)', fontVariantNumeric: 'tabular-nums' }}>{formatWater(draftLog.waterLiters, waterUnit)}</span>
+                  </span>
                 </div>
                 <input type="range" min={0} max={6} step={0.25} value={draftLog.waterLiters}
                   onChange={(e) => updateDraft({ waterLiters: +e.target.value })} />
-                <div style={{ fontSize: '0.74rem', color: 'var(--color-faint)', marginTop: '0.3rem', textAlign: 'right' }}>Target: {calcs.waterLiters}L</div>
+                <div style={{ fontSize: '0.74rem', color: 'var(--color-faint)', marginTop: '0.3rem', textAlign: 'right' }}>Target: {formatWater(calcs.waterLiters, waterUnit)}</div>
               </div>
 
               <div style={{ marginBottom: '1.3rem' }}>
@@ -2271,7 +2280,6 @@ function MealCard({
 }) {
   const [open, setOpen] = useState(false);
   const [showAlts, setShowAlts] = useState(false);
-  const Icon = meta.icon;
   const alternatives = useMemo(
     () => (showAlts ? getMealAlternatives(meal, slotType, profile, 3, taste) : []),
     [showAlts, meal, slotType, profile, taste],
@@ -2290,7 +2298,7 @@ function MealCard({
           background: 'var(--color-accent-soft)', color: 'var(--color-accent)',
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         }}>
-          <Icon size={21} />
+          <FoodIcon label={meal.name} size={32} />
         </span>
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: 'block', fontSize: '0.72rem', color: 'var(--color-faint)', fontWeight: 650, letterSpacing: '0.04em', textTransform: 'uppercase', marginBottom: '0.15rem' }}>
@@ -2345,6 +2353,7 @@ function MealCard({
               )}
               {alternatives.map((alt) => (
                 <div key={alt.name} style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', padding: '0.6rem 0.8rem', background: 'var(--color-bg)', border: '1px solid var(--color-border)', borderRadius: '0.7rem' }}>
+                  <FoodIcon label={alt.name} size={28} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 650, fontSize: '0.86rem', color: 'var(--color-text)' }}>{alt.name}</div>
                     <div style={{ fontSize: '0.76rem', color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums' }}>

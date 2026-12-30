@@ -1,9 +1,9 @@
 "use client";
 
+import * as React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ZaiqIcon, HomeIcon, InfoIcon, BlogIcon, ShieldIcon } from '@/components/icons';
-import { useIsMobile } from '@/hooks/use-is-mobile';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 export interface NavLink {
@@ -18,7 +18,6 @@ const DEFAULT_LINKS: NavLink[] = [
   { href: '/privacy', label: 'Privacy Policy' },
 ];
 
-/** Icon for each nav destination — shown as small tabs on phones. */
 const LINK_ICONS: Record<string, (p: { size?: number }) => React.ReactNode> = {
   '/': HomeIcon,
   '/about': InfoIcon,
@@ -27,75 +26,111 @@ const LINK_ICONS: Record<string, (p: { size?: number }) => React.ReactNode> = {
 };
 
 /**
- * Site header — full-width bar: brand + links on the left,
- * Sign in + Get Started on the right; hamburger drawer on phones.
+ * Site header: three-bar menu on the left holding the brand and
+ * page links in a downward list, Get Started + Sign in beside it,
+ * theme switch pushed to the right edge.
  */
 export function SiteNav({ links = DEFAULT_LINKS }: { links?: NavLink[] }) {
   const pathname = usePathname();
   const router = useRouter();
-  const isMobile = useIsMobile();
+  const [open, setOpen] = React.useState(false);
+  const rootRef = React.useRef<HTMLElement>(null);
+  const buttonRef = React.useRef<HTMLButtonElement>(null);
+  const panelRef = React.useRef<HTMLDivElement>(null);
   // Warm the signup chunk on finger-down so the tap feels instant on phones.
   const warmAuth = () => router.prefetch('/auth?mode=signup');
 
-  // Tapping the logo scrolls to top (replaces the old back-to-top button)
-  const onLogoClick = (e: React.MouseEvent) => {
+  const [prevPathname, setPrevPathname] = React.useState(pathname);
+  if (prevPathname !== pathname) {
+    setPrevPathname(pathname);
+    setOpen(false);
+  }
+
+  React.useEffect(() => {
+    if (!open) return;
+    panelRef.current?.querySelector<HTMLElement>('a')?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    };
+    const onPointer = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPointer);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPointer);
+    };
+  }, [open]);
+
+  const onBrandClick = (e: React.MouseEvent) => {
     if (pathname === '/') {
       e.preventDefault();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+    setOpen(false);
   };
 
   return (
-    <nav className="site-nav">
+    <nav className="site-nav" ref={rootRef}>
       <div className="site-nav-inner">
         <div className="nav-left">
-          <Link href="/" className="brand" onClick={onLogoClick} aria-label="Zaiq home">
+          <button
+            ref={buttonRef}
+            type="button"
+            className="nav-menu-btn"
+            aria-expanded={open}
+            aria-controls="site-nav-menu"
+            aria-haspopup="true"
+            aria-label={open ? 'Close menu' : 'Open menu'}
+            onClick={() => setOpen((v) => !v)}
+          >
+            <span className={`nav-bars ${open ? 'nav-bars-open' : ''}`} aria-hidden="true">
+              <span /><span /><span />
+            </span>
+          </button>
+          <Link href="/" className="nav-wordmark" onClick={onBrandClick} aria-label="Zaiq, AI Nutrition Planner, home">
+            <span className="nav-wordmark-name">Zaiq</span>
+            <span className="nav-wordmark-tag">AI Nutrition Planner</span>
+          </Link>
+          <Link href="/auth?mode=signup" prefetch={true} onPointerDown={warmAuth} className="nav-cta-solid">
+            Get Started
+          </Link>
+          <Link href="/auth?mode=signin" className="btn-ghost nav-signin">Sign in</Link>
+        </div>
+        <div className="nav-right">
+          <ThemeToggle />
+        </div>
+      </div>
+
+      {open && (
+        <div id="site-nav-menu" ref={panelRef} className="nav-menu-panel" role="menu" aria-label="Site">
+          <Link href="/" className="brand nav-menu-brand" onClick={onBrandClick} aria-label="Zaiq home">
             <span className="brand-mark"><ZaiqIcon size={26} /></span>
             Zaiq
           </Link>
-          {!isMobile && (
-            <div className="nav-links">
-              {links.map((l) => (
-                <Link key={l.href} href={l.href} className="nav-link">{l.label}</Link>
-              ))}
-            </div>
-          )}
+          {links.map((l) => {
+            const Icon = LINK_ICONS[l.href];
+            const active = pathname === l.href;
+            return (
+              <Link
+                key={l.href}
+                href={l.href}
+                role="menuitem"
+                aria-current={active ? 'page' : undefined}
+                className={`nav-menu-link ${active ? 'nav-menu-link-active' : ''}`}
+                onClick={() => setOpen(false)}
+              >
+                {Icon ? <Icon size={18} /> : null}
+                {l.label}
+              </Link>
+            );
+          })}
         </div>
-        {isMobile ? (
-          <div className="nav-icon-tabs" role="tablist" aria-label="Site sections">
-            {links.map((l) => {
-              const Icon = LINK_ICONS[l.href];
-              const active = pathname === l.href;
-              return (
-                <Link
-                  key={l.href}
-                  href={l.href}
-                  role="tab"
-                  aria-selected={active}
-                  aria-label={l.label}
-                  title={l.label}
-                  className={`nav-icon-tab ${active ? 'nav-icon-tab-active' : ''}`}
-                >
-                  {Icon ? <Icon size={18} /> : null}
-                  <span className="nav-icon-label">{l.label === 'Privacy Policy' ? 'Privacy' : l.label}</span>
-                </Link>
-              );
-            })}
-            <Link href="/auth?mode=signup" prefetch={true} onPointerDown={warmAuth}
-              className="nav-cta-solid nav-cta-compact" aria-label="Get started">
-              Get Started
-            </Link>
-          </div>
-        ) : (
-          <div className="nav-right">
-            <ThemeToggle />
-            <Link href="/auth?mode=signin" className="btn-ghost nav-signin">Sign in</Link>
-            <Link href="/auth?mode=signup" prefetch={true} onPointerDown={warmAuth} className="nav-cta-solid">
-              Get Started
-            </Link>
-          </div>
-        )}
-      </div>
+      )}
     </nav>
   );
 }

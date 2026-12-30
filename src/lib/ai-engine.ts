@@ -2698,61 +2698,61 @@ function getTips(profile: UserProfile, c: Calculations, region: string): string[
     );
   } else if (goal === 'athletic') {
     tips.push(
-      `🎯 ${name}, performance eating means fueling around training: your ${kcal} kcal and ${protein}g protein only work if timed right.`,
-      `⚡ Eat a carb-rich meal 2–3h before intense sessions (rice, oats, banana) — training fasted at your volume leaves 15–20% of performance on the table.`,
-      `🧃 Within 30 min post-workout: fast carbs + 25–30g protein (banana + whey, or chocolate milk). This window is when glycogen replenishes fastest.`,
-      `🛌 Sleep 8–9h on heavy training days — recovery is where the adaptation actually happens.`,
+      `${name}, performance eating means fueling around training: your ${kcal} kcal and ${protein}g protein only work if timed right.`,
+      `Eat a carb-rich meal 2–3h before intense sessions (rice, oats, banana) — training fasted at your volume leaves 15–20% of performance on the table.`,
+      `Within 30 min post-workout: fast carbs + 25–30g protein (banana + whey, or chocolate milk). This window is when glycogen replenishes fastest.`,
+      `Sleep 8–9h on heavy training days — recovery is where the adaptation actually happens.`,
     );
   } else {
     tips.push(
-      `🎯 ${name}, your maintenance target is ${kcal} kcal/day with ${protein}g protein — enough to hold weight while steadily improving body composition.`,
-      `🌈 Eat the rainbow across the week: different colored vegetables (greens, reds, oranges) cover different micronutrients your ${regionName} meals might otherwise miss.`,
-      `🧘 Slow down at meals — putting your fork down between bites and chewing 20–30 times improves satiety signals and digestion more than any supplement.`,
+      `${name}, your maintenance target is ${kcal} kcal/day with ${protein}g protein — enough to hold weight while steadily improving body composition.`,
+      `Eat the rainbow across the week: different colored vegetables (greens, reds, oranges) cover different micronutrients your ${regionName} meals might otherwise miss.`,
+      `Slow down at meals — putting your fork down between bites and chewing 20–30 times improves satiety signals and digestion more than any supplement.`,
     );
   }
 
   // ── Region-aware food guidance ──
   const regionTips: Record<string, string> = {
-    'north-india': `🫓 In ${regionName} cooking, keep your rotis and swap half the white rice for brown rice or dalia — same comfort, steadier blood sugar across your ${kcal} kcal day.`,
-    'south-india': `🥥 Your ${regionName} staples (rice, coconut) are energy-dense — measure oil/coconut to 2 tsp per meal and lean on sambar/rasam volume to stay inside ${kcal} kcal.`,
-    'west-india': `🫘 With ${regionName} thalis, go heavy on dal/sabzi and light on the fried farsan — one extra katori of dal adds ~8g protein for barely 100 kcal.`,
-    'east-india': `🐟 Your ${regionName} fish + rice base is excellent — keep the mustard oil to 2–3 tsp/day and add a second vegetable to dinner for fiber.`,
-    'kashmir': `🍲 Kashmiri staples like haak, nadru and rajma are naturally diet-friendly — the trap is wazwan-style rich gravies and noon chai salt. Keep gravies tomato/yogurt-based and you'll hit ${protein}g protein without trying.`,
+    'north-india': `In ${regionName} cooking, keep your rotis and swap half the white rice for brown rice or dalia — same comfort, steadier blood sugar across your ${kcal} kcal day.`,
+    'south-india': `Your ${regionName} staples (rice, coconut) are energy-dense — measure oil/coconut to 2 tsp per meal and lean on sambar/rasam volume to stay inside ${kcal} kcal.`,
+    'west-india': `With ${regionName} thalis, go heavy on dal/sabzi and light on the fried farsan — one extra katori of dal adds ~8g protein for barely 100 kcal.`,
+    'east-india': `Your ${regionName} fish + rice base is excellent — keep the mustard oil to 2–3 tsp/day and add a second vegetable to dinner for fiber.`,
+    'kashmir': `Kashmiri staples like haak, nadru and rajma are naturally diet-friendly — the trap is wazwan-style rich gravies and noon chai salt. Keep gravies tomato/yogurt-based and you'll hit ${protein}g protein without trying.`,
   };
   const rKey = region.toLowerCase().replace(/[^a-z-]/g, '');
   if (regionTips[rKey]) tips.push(regionTips[rKey]);
   else if (region && region !== 'global')
-    tips.push(`🍱 Lean on ${regionName} home cooking over restaurant versions — you control the oil, and restaurant portions run 30–50% larger than your ${kcal} kcal plan assumes.`);
+    tips.push(`Lean on ${regionName} home cooking over restaurant versions — you control the oil, and restaurant portions run 30–50% larger than your ${kcal} kcal plan assumes.`);
 
   // ── Work & lifestyle ──
   if (profile.workType === 'desk' || profile.workMix === 'mostly_desk')
-    tips.push(`💺 Desk work silently erases calorie burn — stand or walk 5 min every hour. That NEAT movement can add 200–300 kcal/day, worth more than a workout for ${goal === 'lose_weight' ? 'fat loss' : 'staying lean'}.`);
+    tips.push(`Desk work silently erases calorie burn — stand or walk 5 min every hour. That NEAT movement can add 200–300 kcal/day, worth more than a workout for ${goal === 'lose_weight' ? 'fat loss' : 'staying lean'}.`);
   else if (profile.workType === 'physical' || profile.workMix === 'mostly_physical')
-    tips.push(`🏗️ Physical work days demand extra fuel and electrolytes — add 300–500 ml water per hour of heavy work plus a pinch of salt, or fatigue will masquerade as hunger.`);
+    tips.push(`Physical work days demand extra fuel and electrolytes — add 300–500 ml water per hour of heavy work plus a pinch of salt, or fatigue will masquerade as hunger.`);
   if ((profile.stressLevel ?? 0) >= 4)
-    tips.push(`🧠 High stress drives cortisol, which drives belly fat and cravings. A 10-min evening walk or 5 min of slow breathing protects your ${kcal} kcal target more than skipping dessert does.`);
+    tips.push(`High stress drives cortisol, which drives belly fat and cravings. A 10-min evening walk or 5 min of slow breathing protects your ${kcal} kcal target more than skipping dessert does.`);
 
   // ── Diet & budget ──
   const restrictions = (profile.dietaryRestrictions || []).map((r) => r.toLowerCase());
   if (restrictions.includes('vegetarian') || restrictions.includes('vegan'))
-    tips.push(`🌱 Hitting ${protein}g protein on a vegetarian diet needs intention: combine dal + rice/roti at the same meal (complete aminos), and anchor each day with 200g curd/paneer or soy — that's 25–35g before you even try.`);
+    tips.push(`Hitting ${protein}g protein on a vegetarian diet needs intention: combine dal + rice/roti at the same meal (complete aminos), and anchor each day with 200g curd/paneer or soy — that's 25–35g before you even try.`);
   if (profile.budget === 'budget')
-    tips.push(`💰 Budget proteins that punch above their price: eggs (~₹7 for 6g), peanuts (~₹15 for 8g), soya chunks (~₹20 for 26g) and whole masoor dal. Your ${protein}g target is absolutely doable without expensive supplements.`);
+    tips.push(`Budget proteins that punch above their price: eggs (~₹7 for 6g), peanuts (~₹15 for 8g), soya chunks (~₹20 for 26g) and whole masoor dal. Your ${protein}g target is absolutely doable without expensive supplements.`);
   for (const line of medicalSummaryLines(profile)) {
-    tips.push(`🩺 ${line}`);
+    tips.push(`${line}`);
   }
   if ((profile.allergies || []).length)
-    tips.push(`⚠️ Cooking around ${profile.allergies!.join(', ')}: read labels on packaged masalas and protein powders — cross-contamination warnings are common and easy to miss.`);
+    tips.push(`Cooking around ${profile.allergies!.join(', ')}: read labels on packaged masalas and protein powders — cross-contamination warnings are common and easy to miss.`);
 
   // ── Universal closers ──
   tips.push(
-    `📝 Log everything for the first 2 weeks — people who track double their success rate, because the diary catches the "invisible" 300–400 kcal (oils, nibbles, sugary chai) that stall ${goal === 'lose_weight' ? 'fat loss' : 'progress'}.`,
-    `📊 Weigh yourself 3x/week (morning, after bathroom) and watch the weekly average, not daily noise — water alone swings 1–2 kg and means nothing.`,
+    `Log everything for the first 2 weeks — people who track double their success rate, because the diary catches the "invisible" 300–400 kcal (oils, nibbles, sugary chai) that stall ${goal === 'lose_weight' ? 'fat loss' : 'progress'}.`,
+    `Weigh yourself 3x/week (morning, after bathroom) and watch the weekly average, not daily noise — water alone swings 1–2 kg and means nothing.`,
   );
   const timelineMonths = profile.timelineMonths
     ?? (profile.timeline ? Math.max(1, Math.round(profile.timeline / 4.345)) : undefined);
   if (timelineMonths && (goal === 'lose_weight' || goal === 'gain_weight'))
-    tips.push(`📅 Your ${timelineMonths}-month timeline plans ~${Math.abs(c.weeklyWeightChangeKg).toFixed(1)} kg/week — faster than ~0.5 kg/week usually costs muscle, not just fat.`);
+    tips.push(`Your ${timelineMonths}-month timeline plans ~${Math.abs(c.weeklyWeightChangeKg).toFixed(1)} kg/week — faster than ~0.5 kg/week usually costs muscle, not just fat.`);
 
   return tips;
 }
@@ -2776,38 +2776,38 @@ function regionLabel(region: string): string {
 
 function generateShoppingList(region: string, profile: UserProfile): string[] {
   const base = [
-    '🥚 Eggs (12–18 pack)',
-    '🥛 Low-fat milk or plant milk (2L)',
-    '🥣 Rolled oats (500g)',
-    '🥜 Mixed nuts & seeds (300g)',
-    '🫒 Olive oil or cooking oil (500ml)',
-    '🧄 Garlic and ginger (fresh)',
-    '🍅 Tomatoes, onions (1kg each)',
-    '🥦 Mixed vegetables — broccoli, spinach, capsicum (fresh or frozen)',
-    '🍌 Bananas (6–8)',
-    '🍎 Seasonal fruit (6 pieces)',
-    '🫐 Frozen berries (400g)',
-    '💧 Drinking water (6L) or filter',
+    'Eggs (12–18 pack)',
+    'Low-fat milk or plant milk (2L)',
+    'Rolled oats (500g)',
+    'Mixed nuts & seeds (300g)',
+    'Olive oil or cooking oil (500ml)',
+    'Garlic and ginger (fresh)',
+    'Tomatoes, onions (1kg each)',
+    'Mixed vegetables — broccoli, spinach, capsicum (fresh or frozen)',
+    'Bananas (6–8)',
+    'Seasonal fruit (6 pieces)',
+    'Frozen berries (400g)',
+    'Drinking water (6L) or filter',
   ];
 
   const regional: Record<string, string[]> = {
-    'north-india': ['🌶️ Spice set: cumin, turmeric, coriander, garam masala, hing', '🫓 Whole wheat atta (2kg)', '🧊 Paneer (250g)', '🫘 Mixed dal (500g)', '🍚 Basmati rice (1kg)', '🥛 Full-fat dahi/curd (500g)'],
-    'south-india': ['🫘 Toor dal & urad dal (500g each)', '🍚 Idli rice & regular rice (1kg each)', '🥥 Fresh coconut or coconut milk (2)', '🍃 Curry leaves & coriander (fresh)', '🌶️ South Indian spice mix: mustard seeds, curry leaves, dried chili', '🐟 Fresh fish (500g) if non-veg'],
-    'west-india': ['🫘 Chana dal & moong dal (500g)', '🌾 Bajra or jowar flour (1kg)', '🥜 Groundnuts (200g)', '🍋 Lemons (6)', '🌿 Fresh fenugreek (methi) leaves'],
-    'east-india': ['🐟 Fresh fish — rohu or catla (500g)', '🌿 Mustard oil (500ml)', '🫘 Yellow mustard seeds (50g)', '🍚 Fine rice — govind bhog (500g)', '🥬 Mustard leaves (fresh or frozen)'],
-    'pakistan': ['🫘 Whole masoor & chana (500g each)', '🍖 Mutton or chicken (750g)', '🌶️ Pakistani spice blends: biryani masala, nihari masala', '🫓 All-purpose atta (2kg)', '🥛 Dahi (500g) & cream'],
-    'gulf': ['🌴 Medjool dates (250g)', '🫘 Chickpeas & fava beans (500g each)', '🍚 Long grain basmati rice (2kg)', '🐟 Hammour or sea bream (500g)', '🌶️ Baharat, saffron, dried limes (loomi)', '🫙 Tahini (200g)'],
-    'japan': ['🍚 Japanese short-grain rice (1kg)', '🫘 Tofu (firm, 400g)', '🌿 Nori sheets & furikake', '🥢 Soy sauce, mirin, sake (small bottles)', '🐟 Fresh salmon or tuna (300g)', '🫛 Edamame (frozen, 400g)'],
-    'korea': ['🥬 Napa cabbage for kimchi (1 head)', '🌶️ Gochujang & doenjang (small jars)', '🍜 Japchae noodles (sweet potato, 200g)', '🍚 Short-grain rice (1kg)', '🥩 Pork belly (300g)'],
-    'greece': ['🫙 Greek yogurt (500g)', '🧀 Feta cheese (200g)', '🫒 Kalamata olives (150g)', '🌿 Fresh herbs: oregano, dill, parsley', '🐟 Sea bream or sea bass (400g)', '🫒 Extra virgin olive oil (500ml)'],
-    'italy': ['🍝 Whole wheat pasta (500g)', '🥫 San Marzano tomatoes (2 cans)', '🧀 Parmesan & mozzarella (200g each)', '🌿 Fresh basil & rosemary', '🐟 Branzino or cod (400g)'],
-    'mexico': ['🌽 Corn tortillas (pack of 30)', '🥑 Avocados (4–6)', '🫘 Black & pinto beans (500g each)', '🌶️ Dried chilies: ancho, guajillo', '🍅 Tomatillos (400g canned)', '🌿 Fresh cilantro (bunch)'],
-    'usa': ['🥑 Avocados (4)', '🐟 Salmon fillets (500g)', '🍗 Chicken breast (1kg)', '🧁 Protein powder (1 serving pack)', '🫘 Canned chickpeas & black beans', '🥬 Baby spinach & mixed greens (200g)'],
+    'north-india': ['Spice set: cumin, turmeric, coriander, garam masala, hing', 'Whole wheat atta (2kg)', 'Paneer (250g)', 'Mixed dal (500g)', 'Basmati rice (1kg)', 'Full-fat dahi/curd (500g)'],
+    'south-india': ['Toor dal & urad dal (500g each)', 'Idli rice & regular rice (1kg each)', 'Fresh coconut or coconut milk (2)', 'Curry leaves & coriander (fresh)', 'South Indian spice mix: mustard seeds, curry leaves, dried chili', 'Fresh fish (500g) if non-veg'],
+    'west-india': ['Chana dal & moong dal (500g)', 'Bajra or jowar flour (1kg)', 'Groundnuts (200g)', 'Lemons (6)', 'Fresh fenugreek (methi) leaves'],
+    'east-india': ['Fresh fish — rohu or catla (500g)', 'Mustard oil (500ml)', 'Yellow mustard seeds (50g)', 'Fine rice — govind bhog (500g)', 'Mustard leaves (fresh or frozen)'],
+    'pakistan': ['Whole masoor & chana (500g each)', 'Mutton or chicken (750g)', 'Pakistani spice blends: biryani masala, nihari masala', 'All-purpose atta (2kg)', 'Dahi (500g) & cream'],
+    'gulf': ['Medjool dates (250g)', 'Chickpeas & fava beans (500g each)', 'Long grain basmati rice (2kg)', 'Hammour or sea bream (500g)', 'Baharat, saffron, dried limes (loomi)', 'Tahini (200g)'],
+    'japan': ['Japanese short-grain rice (1kg)', 'Tofu (firm, 400g)', 'Nori sheets & furikake', 'Soy sauce, mirin, sake (small bottles)', 'Fresh salmon or tuna (300g)', 'Edamame (frozen, 400g)'],
+    'korea': ['Napa cabbage for kimchi (1 head)', 'Gochujang & doenjang (small jars)', 'Japchae noodles (sweet potato, 200g)', 'Short-grain rice (1kg)', 'Pork belly (300g)'],
+    'greece': ['Greek yogurt (500g)', 'Feta cheese (200g)', 'Kalamata olives (150g)', 'Fresh herbs: oregano, dill, parsley', 'Sea bream or sea bass (400g)', 'Extra virgin olive oil (500ml)'],
+    'italy': ['Whole wheat pasta (500g)', 'San Marzano tomatoes (2 cans)', 'Parmesan & mozzarella (200g each)', 'Fresh basil & rosemary', 'Branzino or cod (400g)'],
+    'mexico': ['Corn tortillas (pack of 30)', 'Avocados (4–6)', 'Black & pinto beans (500g each)', 'Dried chilies: ancho, guajillo', 'Tomatillos (400g canned)', 'Fresh cilantro (bunch)'],
+    'usa': ['Avocados (4)', 'Salmon fillets (500g)', 'Chicken breast (1kg)', 'Protein powder (1 serving pack)', 'Canned chickpeas & black beans', 'Baby spinach & mixed greens (200g)'],
   };
 
   const extras = regional[region] || [];
   if (!profile.dietaryRestrictions?.includes('vegan') && !extras.some(e => e.includes('chicken') || e.includes('fish'))) {
-    base.push('🍗 Lean protein: chicken breast or fish (750g)');
+    base.push('Lean protein: chicken breast or fish (750g)');
   }
 
   return [...extras, ...base];
