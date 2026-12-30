@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   suggestHealthyAdditions, groupedHealthyAdditions,
-  defaultHealthyAdditionIds, healthyAdditionBoost,
+  defaultHealthyAdditionIds, healthyAdditionBoost, drinkRegionForLocation,
 } from '../src/lib/healthy-additions.ts';
 import {
   waterGap, reminderTimes, googleCalendarWaterLink, buildWaterIcs,
@@ -67,6 +67,54 @@ test('healthy addition boost respects stale selections', () => {
   const vegNow = { ...profile, dietaryRestrictions: ['Vegetarian'] };
   assert.equal(healthyAdditionBoost(vegNow, 'Grilled chicken bowl'), 0);
   assert.equal(healthyAdditionBoost(vegNow, 'Paneer tikka'), 0.25);
+});
+
+test('drinks: nun chai only for Kashmir, general drinks everywhere', () => {
+  const drinksFor = (location, goal = 'maintain') =>
+    groupedHealthyAdditions({ ...base, goal, location })
+      .find((g) => g.group === 'Drinks').additions.map((a) => a.id);
+  const kashmir = drinksFor('Jammu and Kashmir, India');
+  assert.ok(kashmir.includes('nun-chai') && kashmir.includes('kahwa'));
+  assert.ok(kashmir.indexOf('nun-chai') < kashmir.indexOf('green-tea')); // local first
+  for (const loc of [undefined, '', 'Delhi, India', 'London, United Kingdom', 'Somewhere']) {
+    const ids = drinksFor(loc);
+    assert.ok(!ids.includes('nun-chai'), String(loc));
+    assert.ok(ids.includes('green-tea') && ids.includes('herbal-tea') && ids.includes('kahwa'));
+  }
+  assert.deepEqual(drinkRegionForLocation('Srinagar'), { region: 'north-india', locality: 'kashmir' });
+  assert.equal(drinkRegionForLocation('').region, 'global');
+});
+
+test('drinks: regional sets follow the selected region', () => {
+  const drinksFor = (location) =>
+    groupedHealthyAdditions({ ...base, goal: 'maintain', location })
+      .find((g) => g.group === 'Drinks').additions.map((a) => a.id);
+  const punjab = drinksFor('Punjab, India');
+  assert.ok(punjab.includes('chaas') && punjab.includes('lassi') && punjab.includes('masala-chai'));
+  assert.ok(!punjab.includes('coconut-water') && !punjab.includes('matcha'));
+  const kerala = drinksFor('Kerala, India');
+  assert.ok(kerala.includes('coconut-water') && kerala.includes('chaas'));
+  assert.ok(!kerala.includes('lassi') && !kerala.includes('nun-chai'));
+  assert.ok(drinksFor('Tokyo, Japan').includes('matcha'));
+  assert.ok(drinksFor('Istanbul, Turkey').includes('ayran'));
+  const global = drinksFor(undefined);
+  for (const id of ['chaas', 'lassi', 'masala-chai', 'coconut-water', 'matcha', 'ayran'])
+    assert.ok(!global.includes(id), id);
+  // caffeine moderation copy preserved on caffeinated regional drinks
+  const chai = groupedHealthyAdditions({ ...base, goal: 'maintain', location: 'Punjab, India' })
+    .flatMap((g) => g.additions).find((a) => a.id === 'masala-chai');
+  assert.match(chai.benefit, /caffeine earlier|sleep/i);
+});
+
+test('drinks: saved choice honoured after moving, allergies still win', () => {
+  const moved = { ...base, goal: 'maintain', location: 'London, United Kingdom', healthyAdditions: ['nun-chai'] };
+  assert.equal(healthyAdditionBoost(moved, 'Nun chai with girda'), 0.25);
+  const allergic = { ...moved, allergies: ['Milk'] };
+  assert.equal(healthyAdditionBoost(allergic, 'Nun chai with girda'), 0);
+  const kashmirNoDairy = groupedHealthyAdditions({
+    ...base, goal: 'maintain', location: 'Kashmir', allergies: ['Dairy'],
+  }).flatMap((g) => g.additions.map((a) => a.id));
+  assert.ok(!kashmirNoDairy.includes('nun-chai') && kashmirNoDairy.includes('kahwa'));
 });
 
 test('water gap is kind and concrete', () => {

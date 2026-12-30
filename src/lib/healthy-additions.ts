@@ -8,6 +8,15 @@ import type { Goal, UserProfile } from './calculations';
  * else gets a balanced set. Vegetarians never see chicken or egg,
  * vegans see no dairy or egg, and allergy/avoid terms always win.
  * Copy stays warm and general — no medical claims.
+ *
+ * Drinks are region-aware: general drinks (milk, green tea, herbal
+ * tea, kahwa, coffee, infused water) show everywhere, while local
+ * drinks (nun chai in Kashmir, chaas/lassi/masala chai in South
+ * Asia, coconut water where coconuts grow, matcha, ayran) only
+ * show for a matching selected location and lead the drinks group.
+ * Unknown/global location gets the general set only. A drink the
+ * user already saved stays honoured by the plan even if their
+ * location later changes — explicit choice wins, allergies aside.
  */
 
 export type HealthyAdditionGroup =
@@ -27,6 +36,12 @@ export interface HealthyAddition {
   matchTerms: string[];
   /** Allergy/avoid terms that remove this card. */
   blockedBy: string[];
+  /** Cuisine regions this drink belongs to; absent = general, everywhere. */
+  regions?: string[];
+  /** Finer localities (e.g. 'kashmir') inside a region. */
+  localities?: string[];
+  /** Regions where a general drink is a local favourite — shown first. */
+  priorityRegions?: string[];
 }
 
 export const HEALTHY_ADDITIONS: HealthyAddition[] = [
@@ -44,12 +59,16 @@ export const HEALTHY_ADDITIONS: HealthyAddition[] = [
   { id: 'chicken', group: 'Protein', question: 'Want to have chicken?', benefit: 'Lean, filling protein that fits most home cooking.', kind: 'meat', goals: ['gain_weight', 'athletic', 'lose_weight'], matchTerms: ['chicken'], blockedBy: ['chicken', 'meat', 'non-veg', 'non veg'] },
   { id: 'green-tea', group: 'Drinks', question: 'Want green tea?', benefit: 'A light, unsweetened pause between meals. Keep caffeine earlier in the day so sleep stays easy.', kind: 'veg', goals: ['lose_weight', 'improve_health'], matchTerms: ['green tea'], blockedBy: ['caffeine', 'tea'] },
   { id: 'coffee', group: 'Drinks', question: 'Want coffee, kept sensible?', benefit: 'Enjoy it in the morning or early afternoon; late-evening caffeine can disturb sleep, and sugary versions add up fast.', kind: 'veg', goals: ['athletic', 'maintain'], matchTerms: ['coffee', 'filter coffee'], blockedBy: ['caffeine', 'coffee'] },
-  { id: 'kahwa', group: 'Drinks', question: 'Want kahwa?', benefit: 'Warm saffron tea, lovely after meals — go easy on added sugar.', kind: 'veg', goals: ['improve_health', 'maintain', 'lose_weight'], matchTerms: ['kahwa', 'kehwa'], blockedBy: ['caffeine', 'tea'] },
-  { id: 'nun-chai', group: 'Drinks', question: 'Want nun chai?', benefit: 'The Kashmiri salt tea ritual, kept in your plan — watch the salt and butter if you have it daily.', kind: 'dairy', goals: ['maintain', 'gain_weight'], matchTerms: ['nun chai', 'noon chai'], blockedBy: ['dairy', 'milk', 'lactose', 'caffeine', 'tea'] },
+  { id: 'kahwa', group: 'Drinks', question: 'Want kahwa?', benefit: 'Warm saffron tea, lovely after meals — go easy on added sugar.', kind: 'veg', goals: ['improve_health', 'maintain', 'lose_weight'], matchTerms: ['kahwa', 'kehwa'], blockedBy: ['caffeine', 'tea'], priorityRegions: ['kashmir', 'north-india', 'pakistan'] },
+  { id: 'nun-chai', group: 'Drinks', question: 'Want nun chai?', benefit: 'The Kashmiri salt tea ritual, kept in your plan — watch the salt and butter if you have it daily.', kind: 'dairy', goals: ['maintain', 'gain_weight'], matchTerms: ['nun chai', 'noon chai'], blockedBy: ['dairy', 'milk', 'lactose', 'caffeine', 'tea'], localities: ['kashmir'] },
   { id: 'herbal-tea', group: 'Drinks', question: 'Want herbal teas?', benefit: 'Caffeine-free warmth for the evening wind-down.', kind: 'veg', goals: ['improve_health', 'lose_weight', 'maintain'], matchTerms: ['herbal tea', 'chamomile', 'mint tea'], blockedBy: ['tea'] },
   { id: 'infused-water', group: 'Drinks', question: 'Want infused water?', benefit: 'Mint, lemon or cucumber in the bottle makes plain water easier to finish.', kind: 'veg', goals: ['lose_weight', 'improve_health'], matchTerms: ['infused water', 'lemon water'], blockedBy: [] },
-  { id: 'chaas', group: 'Drinks', question: 'Want buttermilk / chaas?', benefit: 'Cool, light and salty-sour — a classic with lunch.', kind: 'dairy', goals: ['lose_weight', 'improve_health', 'maintain'], matchTerms: ['chaas', 'buttermilk', 'lassi'], blockedBy: ['dairy', 'milk', 'lactose'] },
-  { id: 'coconut-water', group: 'Drinks', question: 'Want coconut water?', benefit: 'Naturally sweet hydration, great after a walk or workout.', kind: 'veg', goals: ['athletic', 'improve_health'], matchTerms: ['coconut water'], blockedBy: ['coconut'] },
+  { id: 'chaas', group: 'Drinks', question: 'Want buttermilk / chaas?', benefit: 'Cool, light and salty-sour — a classic with lunch.', kind: 'dairy', goals: ['lose_weight', 'improve_health', 'maintain'], matchTerms: ['chaas', 'buttermilk'], blockedBy: ['dairy', 'milk', 'lactose'], regions: ['north-india', 'west-india', 'south-india', 'east-india', 'pakistan', 'bangladesh', 'nepal'] },
+  { id: 'coconut-water', group: 'Drinks', question: 'Want coconut water?', benefit: 'Naturally sweet hydration, great after a walk or workout.', kind: 'veg', goals: ['athletic', 'improve_health'], matchTerms: ['coconut water'], blockedBy: ['coconut'], regions: ['south-india', 'west-india', 'east-india', 'sri-lanka', 'thailand', 'vietnam', 'indonesia', 'malaysia-singapore', 'philippines', 'brazil'] },
+  { id: 'masala-chai', group: 'Drinks', question: 'Want masala chai, kept sensible?', benefit: 'The everyday spiced cup — go easy on sugar, and keep caffeine earlier in the day so sleep stays easy.', kind: 'dairy', goals: ['maintain', 'improve_health'], matchTerms: ['masala chai', 'chai'], blockedBy: ['dairy', 'milk', 'lactose', 'caffeine', 'tea'], regions: ['north-india', 'west-india', 'south-india', 'east-india', 'pakistan', 'bangladesh', 'nepal'] },
+  { id: 'lassi', group: 'Drinks', question: 'Want lassi?', benefit: 'Thick, cool and filling — salted keeps it light, sweet counts more like dessert.', kind: 'dairy', goals: ['gain_weight', 'maintain', 'athletic'], matchTerms: ['lassi'], blockedBy: ['dairy', 'milk', 'lactose'], regions: ['north-india', 'west-india', 'pakistan'] },
+  { id: 'matcha', group: 'Drinks', question: 'Want matcha?', benefit: 'Whisked green tea, unsweetened — caffeine included, so earlier in the day suits sleep better.', kind: 'veg', goals: ['improve_health', 'lose_weight'], matchTerms: ['matcha'], blockedBy: ['caffeine', 'tea'], regions: ['japan'] },
+  { id: 'ayran', group: 'Drinks', question: 'Want ayran / doogh?', benefit: 'Salty, frothy yogurt drink that loves grilled food and hot afternoons.', kind: 'dairy', goals: ['improve_health', 'maintain', 'lose_weight'], matchTerms: ['ayran', 'doogh'], blockedBy: ['dairy', 'milk', 'lactose'], regions: ['turkey', 'levant', 'gulf', 'iran'] },
   { id: 'soups', group: 'Fibre & volume', question: 'Want soups to start meals?', benefit: 'A warm bowl first takes the edge off hunger, gently.', kind: 'veg', goals: ['lose_weight', 'improve_health'], matchTerms: ['soup', 'shorba'], blockedBy: [] },
   { id: 'seeds', group: 'Healthy fats', question: 'Want seeds on salads and curd?', benefit: 'Flax, chia or pumpkin seeds — tiny spoonfuls, real staying power.', kind: 'veg', goals: ['improve_health', 'maintain', 'gain_weight'], matchTerms: ['seeds', 'flax', 'chia'], blockedBy: ['seeds', 'seed'] },
   { id: 'fish', group: 'Protein', question: 'Want fish in your week?', benefit: 'Light protein that grills and curries beautifully.', kind: 'meat', goals: ['athletic', 'lose_weight', 'improve_health'], matchTerms: ['fish'], blockedBy: ['fish', 'meat', 'non-veg', 'non veg', 'seafood'] },
@@ -57,7 +76,7 @@ export const HEALTHY_ADDITIONS: HealthyAddition[] = [
 ];
 
 type AdditionProfile = Pick<
-  UserProfile, 'goal' | 'dietaryRestrictions' | 'allergies' | 'foodsToAvoid'
+  UserProfile, 'goal' | 'dietaryRestrictions' | 'allergies' | 'foodsToAvoid' | 'location'
 >;
 
 function dietFlags(profile: AdditionProfile): { vegetarian: boolean; vegan: boolean } {
@@ -73,7 +92,60 @@ function blockedTerms(profile: AdditionProfile): string[] {
   ].map((x) => x.trim().toLowerCase()).filter(Boolean);
 }
 
-function isAllowed(addition: HealthyAddition, profile: AdditionProfile): boolean {
+/** Lightweight location → drink region (full engine stays lazy). */
+export function drinkRegionForLocation(location?: string): { region: string; locality?: string } {
+  const loc = (location || '').toLowerCase();
+  if (!loc.trim()) return { region: 'global' };
+  if (/kashmir|srinagar|anantnag|baramulla|kupwara|pulwama|ganderbal|bandipora|shopian|kulgam/.test(loc))
+    return { region: 'north-india', locality: 'kashmir' };
+  const rules: [RegExp, string][] = [
+    [/chennai|tamil|kerala|bangalore|bengaluru|karnataka|andhra|telangana|hyderabad|kochi|mysore|mysuru|puducherry/, 'south-india'],
+    [/mumbai|maharashtra|goa|gujarat|pune|surat|ahmedabad|nashik/, 'west-india'],
+    [/kolkata|bengal|odisha|bihar|jharkhand|assam|guwahati|bhubaneswar|patna|ranchi|meghalaya|manipur|mizoram|nagaland|tripura|sikkim/, 'east-india'],
+    [/pakistan|karachi|lahore|islamabad|rawalpindi|faisalabad|peshawar|multan/, 'pakistan'],
+    [/bangladesh|dhaka|chattogram|chittagong|khulna|sylhet/, 'bangladesh'],
+    [/nepal|kathmandu|pokhara/, 'nepal'],
+    [/sri lanka|srilanka|colombo|kandy/, 'sri-lanka'],
+    [/saudi|riyadh|jeddah|uae|emirates|dubai|abu dhabi|sharjah|qatar|doha|kuwait|oman|muscat|bahrain|gulf/, 'gulf'],
+    [/iran|tehran|isfahan|shiraz/, 'iran'],
+    [/turkey|türkiye|istanbul|ankara|izmir/, 'turkey'],
+    [/egypt|cairo|alexandria/, 'egypt'],
+    [/lebanon|beirut|jordan|amman|syria|damascus|palestine/, 'levant'],
+    [/japan|tokyo|osaka|kyoto|nagoya|fukuoka/, 'japan'],
+    [/korea|seoul|busan/, 'korea'],
+    [/taiwan|taipei/, 'taiwan'],
+    [/china|beijing|shanghai|guangzhou|shenzhen|chengdu/, 'china'],
+    [/thailand|bangkok|chiang mai|phuket/, 'thailand'],
+    [/vietnam|hanoi|ho chi minh|da nang/, 'vietnam'],
+    [/indonesia|jakarta|bali|surabaya/, 'indonesia'],
+    [/malaysia|kuala lumpur|singapore|penang/, 'malaysia-singapore'],
+    [/philippines|manila|cebu|davao/, 'philippines'],
+    [/brazil|sao paulo|são paulo|rio de janeiro/, 'brazil'],
+    [/india|delhi|punjab|haryana|uttar pradesh|rajasthan|himachal|chandigarh|lucknow|jaipur|amritsar|madhya pradesh|chhattisgarh|bhopal|indore|nagpur|jammu|ladakh|leh|uttarakhand/, 'north-india'],
+  ];
+  for (const [re, region] of rules) if (re.test(loc)) return { region };
+  return { region: 'global' };
+}
+
+function regionMatches(addition: HealthyAddition, profile: AdditionProfile): boolean {
+  if (!addition.regions && !addition.localities) return true;
+  const { region, locality } = drinkRegionForLocation(profile.location);
+  if (addition.localities) return !!locality && addition.localities.includes(locality);
+  return addition.regions!.includes(region);
+}
+
+function isRegionalDrink(addition: HealthyAddition, profile: AdditionProfile): boolean {
+  if (addition.regions || addition.localities) return regionMatches(addition, profile);
+  const { region, locality } = drinkRegionForLocation(profile.location);
+  return !!addition.priorityRegions?.some((r) => r === region || r === locality);
+}
+
+function isAllowed(
+  addition: HealthyAddition,
+  profile: AdditionProfile,
+  opts: { ignoreRegion?: boolean } = {},
+): boolean {
+  if (!opts.ignoreRegion && !regionMatches(addition, profile)) return false;
   const { vegetarian, vegan } = dietFlags(profile);
   if (vegetarian && (addition.kind === 'meat' || addition.kind === 'egg')) return false;
   if (vegan && addition.kind === 'dairy') return false;
@@ -92,7 +164,8 @@ export function suggestHealthyAdditions(
 ): HealthyAddition[] {
   const allowed = HEALTHY_ADDITIONS.filter((a) => isAllowed(a, profile));
   const score = (a: HealthyAddition) =>
-    a.goals.includes(profile.goal) ? 0 : a.goals.length === 0 ? 1 : 2;
+    (a.goals.includes(profile.goal) ? 0 : a.goals.length === 0 ? 1 : 2)
+    - (a.group === 'Drinks' && isRegionalDrink(a, profile) ? 0.5 : 0);
   return [...allowed].sort((a, b) => score(a) - score(b)).slice(0, limit);
 }
 
@@ -106,7 +179,10 @@ export function groupedHealthyAdditions(
   const allowed = HEALTHY_ADDITIONS.filter((a) => isAllowed(a, profile));
   return order
     .map((group) => {
-      const additions = allowed.filter((a) => a.group === group);
+      const additions = allowed
+        .filter((a) => a.group === group)
+        .sort((a, b) =>
+          Number(isRegionalDrink(b, profile)) - Number(isRegionalDrink(a, profile)));
       return {
         group,
         additions,
@@ -138,7 +214,7 @@ export function healthyAdditionBoost(
   if (!chosen.size) return 0;
   const dish = dishNameAndDescription.toLowerCase();
   for (const addition of HEALTHY_ADDITIONS) {
-    if (!chosen.has(addition.id) || !isAllowed(addition, profile)) continue;
+    if (!chosen.has(addition.id) || !isAllowed(addition, profile, { ignoreRegion: true })) continue;
     if (addition.matchTerms.some((t) => dish.includes(t))) return 0.25;
   }
   return 0;
