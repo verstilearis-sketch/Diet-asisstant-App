@@ -13,7 +13,7 @@ interface Recipe {
 }
 
 function cacheKey(name: string) {
-  return `dietai_recipe:${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  return `dietai_recipe_v2:${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 }
 
 function readCache(name: string): Recipe | null {
