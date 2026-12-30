@@ -1641,7 +1641,7 @@ export default function DashboardPage() {
                             </span>
                           )}
                           {m.offline && (
-                            <span className="badge badge-grey" style={{ fontSize: '0.64rem', padding: '0.12rem 0.45rem', flexShrink: 0 }} title="Estimated on your device — the AI service was unreachable">
+                            <span className="badge badge-grey" style={{ fontSize: '0.64rem', padding: '0.12rem 0.45rem', flexShrink: 0 }} title="Estimate from standard MET values, your weight and duration — actual burn varies">
                               offline estimate
                             </span>
                           )}
@@ -1785,13 +1785,13 @@ export default function DashboardPage() {
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
                             <span style={{ fontWeight: 650, fontSize: '0.86rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</span>
                             {e.offline && (
-                              <span className="badge badge-grey" style={{ fontSize: '0.64rem', padding: '0.12rem 0.45rem', flexShrink: 0 }} title="Estimated on your device — the AI service was unreachable">
-                                offline estimate
+                              <span className="badge badge-grey" style={{ fontSize: '0.64rem', padding: '0.12rem 0.45rem', flexShrink: 0 }} title="Estimate from standard MET values, your weight and duration — actual burn varies">
+                                estimate
                               </span>
                             )}
                           </div>
                           <div style={{ fontSize: '0.74rem', color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums' }}>
-                            {e.durationMin ? `${e.durationMin} min · ` : ''}−{e.caloriesBurned} kcal
+                            {e.durationMin ? `${e.durationMin} min · ` : 'assumed 30 min · '}~−{e.caloriesBurned} kcal est.
                           </div>
                         </div>
                         <button type="button" className="btn-ghost" onClick={() => removeExercise(e.id)}
@@ -1804,6 +1804,9 @@ export default function DashboardPage() {
                 ) : (
                   <p style={{ fontSize: '0.8rem', color: 'var(--color-faint)' }}>No workouts logged yet today.</p>
                 )}
+                <p style={{ fontSize: '0.72rem', color: 'var(--color-faint)', marginTop: '0.55rem', lineHeight: 1.45 }}>
+                  Burn is an estimate from standard MET values, your weight and duration — actual burn varies with intensity and fitness. Add minutes (e.g. “walking 20 min”) for a closer estimate.
+                </p>
               </div>
 
               <div style={{ marginBottom: '1.3rem' }}>

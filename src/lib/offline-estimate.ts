@@ -361,20 +361,20 @@ const ACTIVITIES: Activity[] = [
   { keys: ['rowing', 'rower'], name: 'Rowing', met: 6 },
   { keys: ['kabaddi'], name: 'Kabaddi', met: 7 },
   // Gym exercises (Dec 30, 2026, Salik-approved)
-  { keys: ['bench press', 'incline bench', 'decline bench', 'chest press'], name: 'Bench press', met: 6 },
-  { keys: ['deadlift', 'deadlifts', 'romanian deadlift', 'rdl'], name: 'Deadlift', met: 6.5 },
-  { keys: ['barbell squat', 'back squat', 'front squat', 'goblet squat'], name: 'Barbell squat', met: 6.5 },
-  { keys: ['leg press'], name: 'Leg press', met: 6 },
+  { keys: ['bench press', 'incline bench', 'decline bench', 'chest press'], name: 'Bench press', met: 5 },
+  { keys: ['deadlift', 'deadlifts', 'romanian deadlift', 'rdl'], name: 'Deadlift', met: 5.5 },
+  { keys: ['barbell squat', 'back squat', 'front squat', 'goblet squat'], name: 'Barbell squat', met: 5.5 },
+  { keys: ['leg press'], name: 'Leg press', met: 5 },
   { keys: ['leg extension', 'leg curl', 'hamstring curl', 'calf raise', 'calf raises'], name: 'Leg machine', met: 5 },
   { keys: ['lat pulldown', 'pulldown'], name: 'Lat pulldown', met: 5.5 },
-  { keys: ['barbell row', 'bent over row', 'cable row', 'seated row', 'dumbbell row', 't-bar row'], name: 'Rows', met: 6 },
+  { keys: ['barbell row', 'bent over row', 'cable row', 'seated row', 'dumbbell row', 't-bar row'], name: 'Rows', met: 5 },
   { keys: ['shoulder press', 'overhead press', 'military press', 'arnold press'], name: 'Shoulder press', met: 5.5 },
   { keys: ['lateral raise', 'lateral raises', 'front raise', 'face pull'], name: 'Shoulder raises', met: 4.5 },
   { keys: ['bicep curl', 'bicep curls', 'hammer curl', 'preacher curl', 'cable curl', 'curls'], name: 'Bicep curls', met: 4.5 },
   { keys: ['tricep pushdown', 'tricep extension', 'skull crusher', 'kickback'], name: 'Tricep work', met: 4.5 },
-  { keys: ['dips', 'dip'], name: 'Dips', met: 6 },
+  { keys: ['dips', 'dip'], name: 'Dips', met: 5 },
   { keys: ['chest fly', 'pec deck', 'cable fly', 'flyes'], name: 'Chest fly', met: 5 },
-  { keys: ['hip thrust', 'glute bridge'], name: 'Hip thrust', met: 6 },
+  { keys: ['hip thrust', 'glute bridge'], name: 'Hip thrust', met: 5 },
   { keys: ['kettlebell swing', 'kettlebell'], name: 'Kettlebell work', met: 8 },
   { keys: ['battle ropes', 'battle rope'], name: 'Battle ropes', met: 10 },
   { keys: ['box jump', 'box jumps'], name: 'Box jumps', met: 9 },
@@ -383,9 +383,9 @@ const ACTIVITIES: Activity[] = [
   { keys: ['ab workout', 'abs workout', 'core workout', 'crunches', 'leg raises', 'russian twist'], name: 'Core workout', met: 5 },
   { keys: ['cardio'], name: 'Cardio', met: 7 },
   { keys: ['weight training', 'weights session', 'lifting weights', 'gymming', 'gym session', 'workout session'], name: 'Gym workout', met: 5.5 },
-  { keys: ['push day', 'pull day', 'upper body', 'lower body', 'full body workout', 'full body'], name: 'Strength training', met: 6 },
+  { keys: ['push day', 'pull day', 'upper body', 'lower body', 'full body workout', 'full body'], name: 'Strength training', met: 5 },
   { keys: ['smith machine'], name: 'Smith machine', met: 5.5 },
-  { keys: ['hack squat', 'bulgarian split squat', 'split squat'], name: 'Squat variation', met: 6.5 },
+  { keys: ['hack squat', 'bulgarian split squat', 'split squat'], name: 'Squat variation', met: 5.5 },
   { keys: ['incline walk', 'incline treadmill'], name: 'Incline walking', met: 6 },
   { keys: ['stairmaster', 'stair master', 'stepper'], name: 'Stairmaster', met: 8 },
   { keys: ['assault bike', 'air bike'], name: 'Assault bike', met: 10 },
@@ -398,7 +398,7 @@ const ACTIVITIES: Activity[] = [
   { keys: ['rowing machine'], name: 'Rowing machine', met: 7 },
   { keys: ['hiit', 'interval training'], name: 'HIIT', met: 10 },
   { keys: ['calisthenics'], name: 'Calisthenics', met: 8 },
-  { keys: ['deadlift', 'bench press', 'leg day', 'chest day', 'back day', 'arm day', 'shoulder day'], name: 'Strength training', met: 6 },
+  { keys: ['deadlift', 'bench press', 'leg day', 'chest day', 'back day', 'arm day', 'shoulder day'], name: 'Strength training', met: 5 },
   { keys: ['boxing', 'kickboxing', 'mma'], name: 'Boxing', met: 9 },
   { keys: ['wrestling', 'kushti'], name: 'Wrestling', met: 10 },
   { keys: ['basketball'], name: 'Basketball', met: 8 },
@@ -473,7 +473,7 @@ export function estimateExerciseOffline(text: string, weightKg: number): Offline
       if (move && reps > 0 && reps <= 1000) {
         return {
           name: move.name,
-          caloriesBurned: Math.max(1, Math.round(move.kcalPerRep70kg * (kg / 70) * reps)),
+          caloriesBurned: Math.max(5, Math.round((move.kcalPerRep70kg * (kg / 70) * reps) / 5) * 5),
           durationMin: Math.max(1, Math.round((reps * 3) / 60)),
         };
       }
@@ -488,7 +488,7 @@ export function estimateExerciseOffline(text: string, weightKg: number): Offline
   );
   if (!found) return null;
 
-  const caloriesBurned = Math.round(found.met * kg * (minutes / 60));
+  const caloriesBurned = Math.max(10, Math.round((found.met * kg * (minutes / 60)) / 10) * 10);
   return {
     name: found.name,
     caloriesBurned: Math.min(2000, caloriesBurned),
