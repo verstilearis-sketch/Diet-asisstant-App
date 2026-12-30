@@ -108,7 +108,7 @@ export const HealthAgentChat = memo(function HealthAgentChat({ plan, userName }:
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
         body: JSON.stringify({
-          messages: history,
+          messages: history.slice(-12),
           userProfile: plan.profile,
           planContext: {
             region: plan.plan.region,

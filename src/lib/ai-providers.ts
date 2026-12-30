@@ -72,7 +72,7 @@ async function fetchWithBackoff(url: string, init: RequestInit, maxRetries = 3):
     if (!retryable || attempt >= maxRetries) return res;
     const retryAfter = Number(res.headers.get('retry-after'));
     const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
-      ? Math.min(30000, retryAfter * 1000)
+      ? Math.min(5000, retryAfter * 1000)
       : Math.min(8000, 1000 * 2 ** attempt);
     await res.arrayBuffer().catch(() => {});
     await sleep(waitMs);
@@ -388,7 +388,7 @@ export async function tryPollinations(
         stream: false,
       }),
       // Roomy timeout: long generations (recipes) can take 45s+.
-      signal: AbortSignal.timeout(opts.timeoutMs ?? 60000),
+      signal: AbortSignal.timeout(opts.timeoutMs ?? 25000),
     }, 1);
     if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` };
     const data = await res.json();
@@ -458,7 +458,7 @@ export async function tryOpenRouterVision(
 }
 
 /** Wrap a Gemini SDK call with backoff for 429s and transient 5xx. */
-async function withSdkBackoff<T>(fn: () => Promise<T>, maxRetries = 3, timeoutMs = 25000): Promise<T> {
+async function withSdkBackoff<T>(fn: () => Promise<T>, maxRetries = 1, timeoutMs = 15000): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
       // Cap each SDK call so a hanging provider fails fast.

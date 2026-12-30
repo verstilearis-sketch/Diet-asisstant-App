@@ -147,7 +147,7 @@ export async function POST(req: Request) {
   const safeStr = (v: unknown, fallback: string) =>
     typeof v === 'string' && v.trim() ? v.slice(0, 200) : fallback;
 
-  const typedMessages = messages as IncomingMessage[];
+  const typedMessages = (messages as IncomingMessage[]).slice(-12).map((m) => ({ role: m.role, content: String(m.content).slice(0, 2000) }));
   const goal = safeStr(userProfile?.goal, 'general_health').replace(/_/g, ' ');
   const kcal = safeNum(planContext?.calorieGoal, 2000);
   const kg = safeNum(userProfile?.weightKg, 70);
@@ -203,7 +203,7 @@ If a question is completely off-topic (coding, politics, etc.), briefly redirect
 
   const failures: string[] = [];
   try {
-    const { provider, stream } = await raceProviders(order, typedMessages, systemPromptWithFacts, failures);
+    const { provider, stream } = await sequentialProviders(order, typedMessages, systemPromptWithFacts, failures);
     return new Response(stream, {
       headers: {
         'Content-Type': 'text/plain; charset=utf-8',
@@ -246,87 +246,43 @@ If a question is completely off-topic (coding, politics, etc.), briefly redirect
 // A tight timeout on the first token keeps a hanging provider from
 // stalling the whole conversation.
 
-const FIRST_TOKEN_TIMEOUT_MS = 3000;
+const FIRST_TOKEN_TIMEOUT_MS = 12000;
 
-/** Race providers with a head start for the first one (Gemini): it starts
- *  immediately, the rest join HEAD_START_MS later unless it already won
- *  or failed fast. First real token wins, losers get aborted. */
-const HEAD_START_MS = 1000;
-
-async function raceProviders(
+/** Sequential providers (Dec 30, 2026 reliability rework): Gemini first,
+ *  Groq/OpenRouter only after a real failure. The old 1s-head-start race
+ *  burned every provider's quota on almost every message, tripped rate
+ *  limits, and a 3s first-token cap failed healthy-but-slow replies —
+ *  the coach then fell to offline again and again. One provider at a
+ *  time, generous first-token budget, quota spent only when needed. */
+async function sequentialProviders(
   providers: ProviderName[],
   messages: IncomingMessage[],
   systemPrompt: string,
   failures: string[],
 ): Promise<{ provider: ProviderName; stream: ReadableStream<Uint8Array> }> {
-  return await new Promise((resolve, reject) => {
-    if (providers.length === 0) {
-      reject(new Error('no providers available'));
-      return;
-    }
-    const controllers = new Map<ProviderName, AbortController>();
-    let settled = 0;
-    let won = false;
-    let restStarted = false;
-    let restTimer: ReturnType<typeof setTimeout> | undefined;
-
-    const startProvider = (provider: ProviderName) => {
-      const controller = new AbortController();
-      controllers.set(provider, controller);
-      (async () => {
-        const rawStream =
-          provider === 'groq'
-            ? await streamGroq(messages, systemPrompt, controller.signal)
-            : provider === 'gemini'
-              ? await streamGemini(messages, systemPrompt)
-              : await streamOpenRouter(messages, systemPrompt, controller.signal);
-        // Never hand the client an empty stream — fail over instead.
-        const stream = await ensureFirstToken(rawStream, provider);
-        return { stream, controller };
-      })().then(({ stream, controller }) => {
-        if (won) {
-          controller.abort();
-          stream.cancel().catch(() => {});
-          return;
-        }
-        won = true;
-        if (restTimer) clearTimeout(restTimer);
-        for (const [p, c] of controllers) {
-          if (p !== provider) c.abort();
-        }
-        resolve({ provider, stream });
-      }).catch((err) => fail(provider, err));
-    };
-
-    const startRest = () => {
-      if (restStarted || won) return;
-      restStarted = true;
-      if (restTimer) clearTimeout(restTimer);
-      for (const p of providers.slice(1)) startProvider(p);
-    };
-
-    const fail = (provider: ProviderName, err: unknown) => {
+  for (const provider of providers) {
+    const controller = new AbortController();
+    try {
+      const rawStream =
+        provider === 'groq'
+          ? await streamGroq(messages, systemPrompt, controller.signal)
+          : provider === 'gemini'
+            ? await streamGemini(messages, systemPrompt)
+            : await streamOpenRouter(messages, systemPrompt, controller.signal);
+      const stream = await ensureFirstToken(rawStream, provider);
+      return { provider, stream };
+    } catch (err) {
+      controller.abort();
       const reason = String(
         err && typeof err === 'object' && 'message' in err ? (err as Error).message : err,
-      ).slice(0, 120);
-      // Aborted losers are expected — don't log them as failures.
-      if (!/abort/i.test(reason)) {
-        failures.push(`${provider} (${reason})`);
-        if (/429|rate.?limit|quota|resource.?exhausted/i.test(reason)) {
-          markCooldown(provider);
-        }
+      ).slice(0, 160);
+      failures.push(`${provider} (${reason})`);
+      if (/429|rate.?limit|quota|resource.?exhausted/i.test(reason)) {
+        markCooldown(provider);
       }
-      // The head-start provider failed fast — bring the rest in at once.
-      if (!restStarted) startRest();
-      settled++;
-      if (settled === providers.length && !won) {
-        reject(new Error('all providers failed'));
-      }
-    };
-
-    startProvider(providers[0]);
-    restTimer = setTimeout(startRest, HEAD_START_MS);
-  });
+    }
+  }
+  throw new Error('all providers failed');
 }
 
 async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
