@@ -4,6 +4,7 @@ import { requireUser } from '@/lib/api-auth';
 import { runAiChain, extractJsonObject } from '@/lib/ai-providers';
 import { findDatasetRecipe, recipeCacheKey } from '@/lib/recipe-lookup';
 import { readSharedRecipeCache, writeSharedRecipeCache } from '@/lib/recipe-cache';
+import { templateRecipe } from '@/lib/recipe-template';
 
 // ── Recipe generation ─────────────────────────────────────────
 // POST /api/recipe  { name, description, calories, protein, prepTime, servings?, restrictions?, region? }
@@ -86,6 +87,9 @@ export async function POST(req: Request) {
     const cached = await readSharedRecipeCache(token, cacheKey);
     if (cached) return NextResponse.json({ recipe: cached, source: 'cache' });
   }
+
+  const templated = cacheable ? templateRecipe(name, servings, restrictions ?? []) : null;
+  if (templated) return NextResponse.json({ recipe: templated, source: 'template' });
 
   const systemPrompt = `You are a professional recipe developer. You write practical, home-kitchen recipes with exact quantities.
 Always respond with STRICT JSON only — no markdown, no code fences, no commentary. Shape:

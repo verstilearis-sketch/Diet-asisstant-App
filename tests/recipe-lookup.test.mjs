@@ -57,3 +57,16 @@ test('cache key separates constraints, ignores targets', () => {
   assert.equal(a, b);
   assert.notEqual(a, c);
 });
+
+import { templateRecipe } from '../src/lib/recipe-template.ts';
+
+test('template engine builds no-AI recipes by pattern', () => {
+  const dal = templateRecipe('Dal Tadka', 2, []);
+  assert.ok(dal && dal.steps.length >= 4 && dal.ingredients.some((i) => i.includes('dal')));
+  const grill = templateRecipe('Paneer Tikka', 4, ['Vegetarian']);
+  assert.ok(grill && grill.ingredients.some((i) => i.startsWith('300 g paneer')));
+  assert.equal(templateRecipe('Chicken Tikka', 2, ['Vegetarian']), null);
+  const vegan = templateRecipe('Palak Paneer', 2, ['Vegan']);
+  assert.ok(vegan && !vegan.ingredients.some((i) => /curd|ghee/.test(i)));
+  assert.equal(templateRecipe('Mystery Dish Xyz', 2, []), null);
+});
