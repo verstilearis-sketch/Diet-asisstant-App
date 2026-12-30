@@ -4,6 +4,7 @@ import { requireUser } from '@/lib/api-auth';
 import { GoogleGenAI } from '@google/genai';
 import { tryPollinations } from '@/lib/ai-providers';
 import { lookupCuisineDishes } from '@/lib/food-db';
+import { medicalCoachContext } from '@/lib/medical';
 
 // 60s execution budget: the failover chain below is tuned to always resolve
 // (or fail over to the instant offline reply) well inside it.
@@ -172,7 +173,7 @@ USER PROFILE:
       Array.isArray(a.focusAreas) && a.focusAreas.length ? `plan focus: ${a.focusAreas.slice(0, 3).map((x) => String(x).slice(0, 80)).join('; ')}` : '',
     ].filter(Boolean).join(', ');
     return bits ? `\n- Body analysis (rough visual estimate from their onboarding photo): ${bits}. Tailor advice to it — e.g. central fat: gradual deficit, fiber, protein, limit added sugar; low muscle: protein + resistance training; high muscle: enough protein/calories to preserve it. Never present it as a medical measurement.` : '';
-  })()}
+  })()}${medicalCoachContext((userProfile ?? {}) as Record<string, unknown>)}
 PLAN:
 - Daily calorie target: ${kcal} kcal
 - Hydration goal: ${safeStr(planContext?.hydrationPlan, '2–3 liters/day')}

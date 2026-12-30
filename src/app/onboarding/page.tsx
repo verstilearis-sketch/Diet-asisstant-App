@@ -30,6 +30,7 @@ import { RELIGIONS } from '@/lib/occasions';
 import { requestCoarseLocation, deviceTimezone, type CoarseLocation } from '@/lib/local-time';
 import { authedFetch } from '@/lib/api-client';
 import { bodyPhotoPayload, parseBodyTypeEstimate, parseBodyAnalysis } from '@/lib/body-photo';
+import { MedicalHealth } from '@/components/MedicalHealth';
 
 const CUISINE_CHIPS = ['Kashmiri', 'North Indian', 'South Indian', 'Punjabi', 'Mughlai', 'Chinese', 'Continental', 'Middle Eastern'];
 
@@ -597,7 +598,8 @@ const STEPS = [
   { id: 2, label: 'Goals', icon: TargetIcon },
   { id: 3, label: 'Lifestyle', icon: ActivityIcon },
   { id: 4, label: 'Preferences', icon: GlobeIcon },
-  { id: 5, label: 'Your plan', icon: SparklesIcon },
+  { id: 5, label: 'Health', icon: LeafIcon },
+  { id: 6, label: 'Your plan', icon: SparklesIcon },
 ];
 
 const GOALS: { value: Goal; label: string; desc: string; icon: typeof FlameIcon }[] = [
@@ -805,7 +807,7 @@ export default function OnboardingPage() {
   }, [profile, userId, router]);
 
   useEffect(() => {
-    if (step === 5) handleGenerate();
+    if (step === 6) handleGenerate();
   }, [step, handleGenerate]);
 
   // Reset scroll when the step changes — otherwise the new step's heading
@@ -1512,7 +1514,21 @@ export default function OnboardingPage() {
         )}
 
         {step === 5 && (
-          <div className="fade-in-up" key="s5" style={{ textAlign: 'center', padding: '2.5rem 1rem' }}>
+          <div className="fade-in-up" key="s5">
+            <h2 style={{ fontSize: '1.7rem', marginBottom: '0.4rem' }}>Health, if you want to share it</h2>
+            <p style={{ color: 'var(--color-muted)', marginBottom: '1.75rem', fontSize: '0.95rem' }}>
+              Optional — skip anything. It only helps Zaiq encourage the
+              right foods and limit the wrong ones for you.
+            </p>
+            <MedicalHealth
+              value={profile}
+              onChange={(patch) => setProfile((p) => ({ ...p, ...patch }))}
+            />
+          </div>
+        )}
+
+        {step === 6 && (
+          <div className="fade-in-up" key="s6" style={{ textAlign: 'center', padding: '2.5rem 1rem' }}>
             <div style={{
               width: 84, height: 84, borderRadius: '50%',
               background: 'var(--color-accent-soft)', color: 'var(--color-accent)',
@@ -1557,7 +1573,7 @@ export default function OnboardingPage() {
         )}
 
         {/* ── Nav ──────────────────────────────────────────── */}
-        {step < 5 && (
+        {step < 6 && (
           <div style={{
             display: 'flex', justifyContent: 'space-between', alignItems: 'center',
             marginTop: '2.25rem', paddingTop: '1.4rem',
@@ -1571,7 +1587,7 @@ export default function OnboardingPage() {
             <button type="button" className="btn-primary" id="onboarding-next"
               onClick={goNext} aria-disabled={!canProceed()}
               style={{ padding: '0.7rem 1.6rem' }}>
-              {step === 4 ? <><SparklesIcon size={16} /> Generate my plan</> : <>Continue <ArrowRightIcon size={16} /></>}
+              {step === 5 ? <><SparklesIcon size={16} /> Generate my plan</> : <>Continue <ArrowRightIcon size={16} /></>}
             </button>
           </div>
         )}

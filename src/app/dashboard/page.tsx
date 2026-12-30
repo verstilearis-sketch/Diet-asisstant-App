@@ -36,6 +36,7 @@ import { appendSession, buildDataExport, exportRangeStart, type SessionRecord } 
 import { MicButton } from '@/components/VoiceInput';
 import { MealHero } from '@/components/MealHero';
 import { FoodCapture } from '@/components/FoodCapture';
+import { MedicalHealth, type MedicalValue } from '@/components/MedicalHealth';
 import { slotNow, barcodePortion, rotateToSlot, type MealSlot } from '@/lib/meal-hero';
 import { BodyEnergyFlow } from '@/components/BodyEnergyFlow';
 import { InventoryTab } from '@/components/InventoryTab';
@@ -1003,6 +1004,15 @@ export default function DashboardPage() {
       await updatePlanProfile(savedPlan.id, updatedProfile);
     } catch (e) {
       console.error('Failed to save religion:', e);
+    }
+  };
+  const setMedical = async (patch: MedicalValue) => {
+    const updatedProfile = { ...profile, ...patch };
+    setSavedPlan({ ...savedPlan, profile: updatedProfile });
+    try {
+      await updatePlanProfile(savedPlan.id, updatedProfile);
+    } catch (e) {
+      console.error('Failed to save medical details:', e);
     }
   };
   const mealsLeft = Math.max(0, 5 - mealsDoneCount);
@@ -1994,6 +2004,16 @@ export default function DashboardPage() {
                 Your profile, consents, data and security — in one place.
               </p>
             </div>
+
+            <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Health conditions and lab values">
+              <h3 style={{ fontSize: '1rem', marginBottom: '0.4rem' }}>Health conditions &amp; lab values</h3>
+              <p style={{ fontSize: '0.9rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '1rem' }}>
+                Optional and editable anytime. Shapes food guidance only —
+                never a diagnosis. Included in your export, deleted with
+                Delete Data. Regenerate your plan to apply changes to meals.
+              </p>
+              <MedicalHealth value={profile} onChange={(patch) => void setMedical(patch)} />
+            </section>
 
             <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Subscription">
               <h3 style={{ fontSize: '1rem', marginBottom: '0.4rem' }}>Subscription</h3>
