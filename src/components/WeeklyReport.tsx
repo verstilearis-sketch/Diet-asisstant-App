@@ -136,8 +136,8 @@ export function WeeklyReport({
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '0.7rem', marginBottom: '1.2rem' }}>
-        {tiles.map((t) => (
-          <div key={t.label} style={{ background: 'var(--color-bg)', border: '1px solid var(--color-border)', borderRadius: '0.75rem', padding: '0.8rem 0.9rem' }}>
+        {tiles.map((t, i) => (
+          <div key={t.label} className={`tile ${['tile-sky', 'tile-mint', 'tile-lemon', 'tile-coral'][i % 4]}`} style={{ borderRadius: '0.9rem', padding: '0.8rem 0.9rem' }}>
             <div style={{ fontSize: '1.25rem', fontWeight: 800, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>{t.value}</div>
             <div style={{ fontSize: '0.72rem', fontWeight: 700, marginTop: '0.15rem' }}>{t.label}</div>
             <div style={{ fontSize: '0.7rem', color: 'var(--color-muted)' }}>{t.sub}</div>

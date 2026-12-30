@@ -2504,7 +2504,7 @@ export async function generateDietPlan(
       ...(profile.allergies || []).map((a) => `${a} allergy`),
     ].join(', ');
     const relaxNote = relaxedReasons.size ? ` (relaxed: ${[...relaxedReasons].join(', ')})` : '';
-    tips.unshift(`⚠️ ${fallbackCount} meal${fallbackCount > 1 ? 's' : ''} had no dish that fits all your choices${rules ? ` (${rules})` : ''}, so closest-match dishes were used${relaxNote}. Loosening one choice will open up much more variety.`);
+    tips.unshift(`${fallbackCount} meal${fallbackCount > 1 ? 's' : ''} had no dish that fits all your choices${rules ? ` (${rules})` : ''}, so closest-match dishes were used${relaxNote}. Loosening one choice will open up much more variety.`);
   }
 
   // Honest protein-gap coaching: if the week's food can't fully reach a very high
@@ -2514,7 +2514,7 @@ export async function generateDietPlan(
       .reduce((x, m) => x + m.protein, 0), 0) / weeklyPlan.length;
   if (avgProtein < calculations.proteinG * 0.85) {
     const gap = Math.round(calculations.proteinG - avgProtein);
-    tips.unshift(`🥛 Your meals average ~${Math.round(avgProtein)}g protein vs the ${calculations.proteinG}g target — close the ${gap}g gap with 200g Greek yogurt (+20g) or a whey shake (+25g).`);
+    tips.unshift(`Your meals average ~${Math.round(avgProtein)}g protein vs the ${calculations.proteinG}g target — close the ${gap}g gap with 200g Greek yogurt (+20g) or a whey shake (+25g).`);
   }
   const hydrationPlan = `Drink ${calculations.waterLiters}L (${Math.round(calculations.waterLiters * 33.8)} oz) of water daily. Start morning with 500ml warm water. Carry a 750ml bottle and refill ${Math.ceil(calculations.waterLiters / 0.75)} times. Add electrolytes if you exercise over 60 minutes.`;
 
@@ -2680,21 +2680,21 @@ function getTips(profile: UserProfile, c: Calculations, region: string): string[
       ? ` — that's about ${(profile.weightKg - profile.targetWeightKg).toFixed(1)} kg to go`
       : '';
     tips.push(
-      `🎯 ${name}, your plan targets ${kcal} kcal/day${loss}. The single biggest lever is consistency, not perfection — hitting your target 5–6 days a week beats a perfect 3 days followed by a blowout weekend.`,
-      `🥤 Drink 500 ml of water 20–30 min before lunch and dinner. For your ${water} L daily goal, front-load hydration: 1 L before noon makes the afternoon far easier.`,
-      `🍽️ Use a smaller plate or katori for rice/roti — portion perception alone can cut 20–30% of intake without hunger. Serve seconds only after a 10-minute pause.`,
-      `🚶 A 15–20 min walk after your heaviest meal improves insulin sensitivity and digestion. With your ${activityLabel(profile.activityLevel)} routine, this walk is the highest-ROI habit you can add.`,
+      `${name}, your plan targets ${kcal} kcal/day${loss}. The single biggest lever is consistency, not perfection — hitting your target 5–6 days a week beats a perfect 3 days followed by a blowout weekend.`,
+      `Drink 500 ml of water 20–30 min before lunch and dinner. For your ${water} L daily goal, front-load hydration: 1 L before noon makes the afternoon far easier.`,
+      `Use a smaller plate or katori for rice/roti — portion perception alone can cut 20–30% of intake without hunger. Serve seconds only after a 10-minute pause.`,
+      `A 15–20 min walk after your heaviest meal improves insulin sensitivity and digestion. With your ${activityLabel(profile.activityLevel)} routine, this walk is the highest-ROI habit you can add.`,
     );
     if ((profile.sleepHours ?? 8) < 7)
-      tips.push(`😴 You report ~${profile.sleepHours}h of sleep — under 7h raises ghrelin (hunger hormone) ~28% and tanks willpower. Fixing sleep will make the ${kcal} kcal target feel dramatically easier.`);
+      tips.push(`You report ~${profile.sleepHours}h of sleep — under 7h raises ghrelin (hunger hormone) ~28% and tanks willpower. Fixing sleep will make the ${kcal} kcal target feel dramatically easier.`);
     else
-      tips.push(`😴 Guard your 7–9h sleep window — poor sleep raises ghrelin (hunger hormone) ~28%, which quietly sabotages even a perfect meal plan.`);
+      tips.push(`Guard your 7–9h sleep window — poor sleep raises ghrelin (hunger hormone) ~28%, which quietly sabotages even a perfect meal plan.`);
   } else if (goal === 'gain_weight') {
     tips.push(
-      `🎯 ${name}, your surplus target is ${kcal} kcal/day with ${protein}g protein. The hard part isn't training — it's eating enough, every single day. Set phone reminders if meals slip.`,
-      `🕐 Eat every 3–4 hours across your day — with a ${kcal} kcal target, missing even one meal makes the surplus nearly impossible to recover.`,
-      `🧈 Make every meal calorie-dense: an extra spoon of ghee, a handful of peanuts, or a glass of whole milk adds 150–250 kcal without extra volume.`,
-      `💪 Train with compound lifts (squats, deadlifts, presses) 3–4x/week — without progressive overload, surplus calories become fat, not muscle.`,
+      `${name}, your surplus target is ${kcal} kcal/day with ${protein}g protein. The hard part isn't training — it's eating enough, every single day. Set phone reminders if meals slip.`,
+      `Eat every 3–4 hours across your day — with a ${kcal} kcal target, missing even one meal makes the surplus nearly impossible to recover.`,
+      `Make every meal calorie-dense: an extra spoon of ghee, a handful of peanuts, or a glass of whole milk adds 150–250 kcal without extra volume.`,
+      `Train with compound lifts (squats, deadlifts, presses) 3–4x/week — without progressive overload, surplus calories become fat, not muscle.`,
     );
   } else if (goal === 'athletic') {
     tips.push(

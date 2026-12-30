@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import type { Meal } from '@/lib/ai-engine';
-import { XIcon, ClockIcon, CheckIcon } from '@/components/icons';
+import { XIcon, ClockIcon } from '@/components/icons';
 import { authedFetch } from '@/lib/api-client';
+import { FoodIcon } from '@/components/FoodIcon';
 
 interface Recipe {
   ingredients: string[];
@@ -176,7 +177,8 @@ export default function RecipeModal({
         style={{ width: '100%', maxWidth: 560, maxHeight: '88vh', overflowY: 'auto', padding: '1.6rem' }}
       >
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem', marginBottom: '0.4rem' }}>
-          <div>
+          <span className="meal-option-icon" style={{ marginBottom: 0 }} aria-hidden="true"><FoodIcon label={meal.name} size={36} /></span>
+          <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: '0.72rem', color: 'var(--color-faint)', fontWeight: 650, letterSpacing: '0.04em', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
               Recipe
             </div>
@@ -245,9 +247,7 @@ export default function RecipeModal({
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
               {recipe.ingredients.map((ing, i) => (
                 <li key={i} style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start', fontSize: '0.88rem', color: 'var(--color-text)', lineHeight: 1.55 }}>
-                  <span style={{ color: 'var(--color-accent)', flexShrink: 0, marginTop: '0.1rem' }}>
-                    <CheckIcon size={14} />
-                  </span>
+                  <FoodIcon label={ing} size={22} />
                   {ing}
                 </li>
               ))}

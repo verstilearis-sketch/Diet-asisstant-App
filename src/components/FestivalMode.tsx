@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { FESTIVALS, getFestival, CUSTOM_FEAST_TIPS, CUSTOM_FAST_TIPS, type FestivalFood } from '@/lib/festivals';
 import { SparklesIcon } from '@/components/icons';
 import { MicButton } from '@/components/VoiceInput';
+import { FoodIcon } from '@/components/FoodIcon';
 
 export interface FestivalModeValue {
   festivalId: string;
@@ -89,8 +90,9 @@ export function FestivalMode({ festivalMode: fm, onActivate, onClear, onLogFood 
             <p style={{ fontSize: '0.82rem', fontWeight: 700, margin: '0 0 0.6rem' }}>Festive picks — log as you eat</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
               {foods.map((food, i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.8rem', background: 'var(--color-surface2)', borderRadius: '0.7rem', padding: '0.6rem 0.85rem' }}>
-                  <div style={{ minWidth: 0 }}>
+                <div key={i} className="inset-pane" style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', padding: '0.6rem 0.85rem' }}>
+                  <FoodIcon label={food.name} size={34} />
+                  <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ fontSize: '0.86rem', fontWeight: 650 }}>{food.name}</div>
                     <div style={{ fontSize: '0.74rem', color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums' }}>
                       {food.portion} · {food.calories} kcal · {food.proteinG}g protein
