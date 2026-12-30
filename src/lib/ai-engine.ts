@@ -4,7 +4,7 @@ import { usualMealAnchorBoost } from './usual-meals';
 import { healthyAdditionBoost } from './healthy-additions';
 import type { TasteProfile } from './taste';
 import { USER_DISHES } from './user-dishes';
-import { LOCAL_DISHES, INDIAN_DAILY_DISHES } from './local-dishes';
+import { LOCAL_DISHES, INDIAN_DAILY_DISHES, WORLD_DISHES } from './local-dishes';
 
 export interface Meal {
   name: string;
@@ -1953,7 +1953,7 @@ function buildMealPools(region: string): PoolSet {
       regional: [...(db[mt] || []), ...(USER_DISHES[region]?.[mt] || []), ...(region === 'kashmir' ? LOCAL_DISHES[mt] || [] : []), ...(INDIAN_DAILY_DISHES[region]?.[mt] || [])],
       // No more random foreign regions — the "international" pool is only the
       // universal global foods (eggs, oats, salads…). Place of the user first.
-      international: [...(globalDb[mt] || [])],
+      international: [...(globalDb[mt] || []), ...(WORLD_DISHES[mt] || [])],
     };
   });
   return pools;
