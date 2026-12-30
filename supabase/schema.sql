@@ -72,3 +72,24 @@ create policy "Users manage own plans" on public.plans
 drop policy if exists "Users manage own logs" on public.daily_logs;
 create policy "Users manage own logs" on public.daily_logs
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- ── recipe_cache: shared instant recipes ──────────────────────
+-- A dish generated once is served instantly to everyone after.
+-- Written only by the recipe API after a successful generation;
+-- signed-in users can read. Safe to re-run.
+create table if not exists public.recipe_cache (
+  cache_key text primary key,
+  dish_name text not null,
+  recipe jsonb not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.recipe_cache enable row level security;
+
+drop policy if exists "Signed-in users read recipe cache" on public.recipe_cache;
+create policy "Signed-in users read recipe cache" on public.recipe_cache
+  for select using (auth.role() = 'authenticated');
+
+drop policy if exists "Signed-in users add recipe cache" on public.recipe_cache;
+create policy "Signed-in users add recipe cache" on public.recipe_cache
+  for insert with check (auth.role() = 'authenticated');

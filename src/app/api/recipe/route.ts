@@ -2,12 +2,16 @@ import { NextResponse } from 'next/server';
 import { checkRateLimit, userKey } from '@/lib/api-guard';
 import { requireUser } from '@/lib/api-auth';
 import { runAiChain, extractJsonObject } from '@/lib/ai-providers';
+import { findDatasetRecipe, recipeCacheKey } from '@/lib/recipe-lookup';
+import { readSharedRecipeCache, writeSharedRecipeCache } from '@/lib/recipe-cache';
 
 // ── Recipe generation ─────────────────────────────────────────
 // POST /api/recipe  { name, description, calories, protein, prepTime, servings?, restrictions?, region? }
 // Returns { ingredients: string[], steps: string[], servings: number, prepTime: string }
-// Tries Groq → Gemini → OpenRouter. If all fail it returns 503 — the UI shows
-// a retry instead of a made-up recipe.
+// Instant first: dataset recipes (200 Kashmiri dishes) and the shared
+// cache answer immediately; AI only generates a dish nobody has asked
+// for before, then it joins the cache. If AI fails it returns 503 —
+// the UI shows a retry instead of a made-up recipe.
 
 // Give the AI chain room to finish: recipes are long generations.
 export const maxDuration = 60;
@@ -71,6 +75,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'description must be under 500 characters' }, { status: 400 });
   }
 
+  const token = (req.headers.get('authorization') || '').replace(/^Bearer /, '');
+  const cacheable = available.length === 0;
+  const cacheKey = recipeCacheKey({ name, servings, restrictions, region, calories, protein });
+
+  const dataset = findDatasetRecipe(name, servings, restrictions ?? []);
+  if (dataset) return NextResponse.json({ recipe: dataset, source: 'dataset' });
+
+  if (cacheable) {
+    const cached = await readSharedRecipeCache(token, cacheKey);
+    if (cached) return NextResponse.json({ recipe: cached, source: 'cache' });
+  }
+
   const systemPrompt = `You are a professional recipe developer. You write practical, home-kitchen recipes with exact quantities.
 Always respond with STRICT JSON only — no markdown, no code fences, no commentary. Shape:
 {"ingredients": ["1 cup ...", ...], "steps": ["...", ...], "servings": 2, "prepTime": "25 min"}
@@ -94,7 +110,8 @@ ${available.length ? `This is a ${slot || 'meal'} designed from what is availabl
   if (result.ok) {
     // validate() already confirmed this parses.
     const recipe = parseRecipeJson(result.reply)!;
-    return NextResponse.json({ recipe, provider: result.provider });
+    if (cacheable) await writeSharedRecipeCache(token, cacheKey, name, recipe);
+    return NextResponse.json({ recipe, source: 'ai' });
   }
   console.error('Recipe API: all providers failed —', result.failures.join('; '));
 
