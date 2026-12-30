@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 const LINKS = [
   { href: '/how-it-works', label: 'How it works' },
@@ -18,6 +19,9 @@ export function SiteFooter() {
           <Link key={l.href} href={l.href}>{l.label}</Link>
         ))}
       </nav>
+      <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1.25rem' }}>
+        <ThemeToggle />
+      </div>
       <p style={{ color: 'var(--color-faint)', fontSize: '0.75rem', marginTop: '1rem' }}>
         For informational purposes only — not medical advice. © 2026 Zaiq.
       </p>

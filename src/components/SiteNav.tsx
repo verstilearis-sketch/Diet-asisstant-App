@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ZaiqIcon, HomeIcon, InfoIcon, BlogIcon, ShieldIcon } from '@/components/icons';
 import { useIsMobile } from '@/hooks/use-is-mobile';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 export interface NavLink {
   href: string;
@@ -87,6 +88,7 @@ export function SiteNav({ links = DEFAULT_LINKS }: { links?: NavLink[] }) {
           </div>
         ) : (
           <div className="nav-right">
+            <ThemeToggle />
             <Link href="/auth?mode=signin" className="btn-ghost nav-signin">Sign in</Link>
             <Link href="/auth?mode=signup" prefetch={true} onPointerDown={warmAuth} className="nav-cta-solid">
               Get Started

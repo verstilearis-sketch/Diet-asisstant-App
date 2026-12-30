@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ZaiqIcon } from '@/components/icons';
 import { PointerSpotlight } from './PointerSpotlight';
+import { ThemeToggle } from './ThemeToggle';
 
 export interface DashNavItem {
   id: string;
@@ -127,6 +128,7 @@ export function DashboardShell({
         )}
 
         <div className="dash-sidebar-foot">
+          <div className="dash-theme-row"><span>Theme</span><ThemeToggle /></div>
           {bottomActions.map((a) => (
             <button
               key={a.label}
@@ -165,6 +167,7 @@ export function DashboardShell({
             )}
           </span>
           <span className="dash-date">{today}</span>
+          <ThemeToggle className="dash-topbar-theme" />
         </header>
         <main className="dash-content">{children}</main>
       </div>

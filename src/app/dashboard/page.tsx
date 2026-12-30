@@ -57,11 +57,11 @@ const MacroDonut = dynamic(
 import { ChatErrorBoundary } from '@/components/ChatErrorBoundary';
 const BarcodeScanner = dynamic(() => import('@/components/BarcodeScanner'), { ssr: false });
 import {
-  ZaiqIcon, DashboardIcon, UtensilsIcon, ClipboardIcon, CartIcon,
+  DashboardIcon, UtensilsIcon, ClipboardIcon, CartIcon,
   BulbIcon, DumbbellIcon, CoffeeIcon, AppleIcon,
   SunIcon, MoonIcon, CookieIcon, ChevronDownIcon, CheckIcon,
   LogoutIcon, RefreshIcon, LaughIcon, SmileIcon, MehIcon, FrownIcon,
-  FlameIcon, TrashIcon, PlusIcon, BarcodeIcon, CameraIcon, SparklesIcon, ActivityIcon, TargetIcon, PartyIcon,
+  FlameIcon, TrashIcon, PlusIcon, BarcodeIcon, CameraIcon, ActivityIcon, TargetIcon, PartyIcon,
 } from '@/components/icons';
 
 // ── Estimate caches: avoid repeat AI calls for the same text ──────
@@ -825,7 +825,6 @@ export default function DashboardPage() {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedPlan]);
 
   // Prefetch today's recipes in the background (one at a time, after a
@@ -2165,7 +2164,7 @@ export default function DashboardPage() {
                 </p>
               </div>
             </div>
-            <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end' }}>
+            <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
               <button className="btn-secondary" onClick={() => setShowNewPlanConfirm(false)} style={{ padding: '0.65rem 1.3rem' }}>
                 Keep my plan
               </button>
@@ -2194,7 +2193,7 @@ export default function DashboardPage() {
                 </p>
               </div>
             </div>
-            <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end' }}>
+            <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
               <button className="btn-secondary" onClick={() => setShowResetConfirm(false)} style={{ padding: '0.65rem 1.3rem' }}>
                 Cancel
               </button>
@@ -2223,7 +2222,7 @@ export default function DashboardPage() {
                 </p>
               </div>
             </div>
-            <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end' }}>
+            <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
               <button className="btn-secondary" onClick={() => setShowSignOutConfirm(false)} style={{ padding: '0.65rem 1.3rem' }}>
                 Stay signed in
               </button>
