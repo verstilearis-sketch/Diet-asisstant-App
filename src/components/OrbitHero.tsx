@@ -35,7 +35,7 @@ export function OrbitHero({ children }: { children: React.ReactNode }) {
   return (
     <section className="orbit-hero" aria-label="Zaiq — food that fits your body">
       <div className="orbit-copy">
-        <p className="hero-badge orbit-in" style={{ animationDelay: '0ms' }}>AI nutrition planner</p>
+        <p className="hero-badge orbit-in" style={{ animationDelay: '0ms' }}>Nutrition planner</p>
         <h1 className="orbit-title orbit-in" style={{ animationDelay: '90ms' }}>
           Food that fits <em>your body</em>
         </h1>
