@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=Urbanist:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap');
-
 @import "tailwindcss";
 
 /* =====================================================   Zaiq — Design System
@@ -11,8 +9,8 @@
    ============================================================ */
 
 :root {
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-display: 'Urbanist', 'Avenir Next', 'Segoe UI', var(--font-sans);
+  --font-sans: var(--font-instrument), 'Avenir Next', 'Segoe UI', sans-serif;
+  --font-display: var(--font-fraunces), 'Iowan Old Style', Georgia, serif;
   color-scheme: light;
 
   /* Surfaces — warm white (whiter than the old cream, Nov 13, 2026) */
@@ -22,9 +20,11 @@
   --mesh-a: #cfe3c8;
   --mesh-b: #e6e2c6;
   --mesh-c: #c9e2d6;
-  --glass: rgba(255, 255, 255, 0.52);
-  --glass-2: rgba(255, 255, 255, 0.68);
-  --glass-3: rgba(255, 255, 255, 0.88);
+  /* Tinted glass: sage-tinted material with real body, so
+     overlays separate cleanly instead of washing clear. */
+  --glass: rgba(246, 249, 240, 0.74);
+  --glass-2: rgba(248, 250, 243, 0.87);
+  --glass-3: rgba(250, 251, 246, 0.95);
   --rim: rgba(255, 255, 255, 0.85);
   --tile-sky: #bfe0c4;
   --tile-mint: #a9dcc6;
@@ -103,9 +103,10 @@
   --mesh-a: rgba(80, 160, 110, 0.28);
   --mesh-b: rgba(200, 180, 90, 0.14);
   --mesh-c: rgba(60, 150, 130, 0.20);
-  --glass: rgba(255, 255, 255, 0.05);
-  --glass-2: rgba(255, 255, 255, 0.085);
-  --glass-3: #1d2a22;
+  /* Dark tinted glass: saturated green body, never clear. */
+  --glass: rgba(24, 40, 30, 0.78);
+  --glass-2: rgba(30, 50, 38, 0.88);
+  --glass-3: rgba(36, 58, 44, 0.96);
   --rim: rgba(255, 255, 255, 0.08);
   /* Tinted glass in the dark: deep saturated tiles, never grey */
   --tile-sky: #174e4a;
@@ -161,6 +162,8 @@ body {
   background: var(--color-bg);
   color: var(--color-text);
   font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  letter-spacing: -0.011em;
   line-height: 1.6;
   min-height: 100vh;
   overflow-x: hidden;
@@ -170,16 +173,16 @@ body {
 
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-sans);
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-weight: 650;
+  letter-spacing: -0.018em;
   line-height: 1.25;
   margin: 0;
   color: var(--color-text);
 }
 h1, h2 {
   font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-weight: 600;
+  letter-spacing: -0.012em;
   line-height: 1.08;
 }
 /* Drifting sage mesh behind every glass pane. Fixed, inert, and
@@ -344,7 +347,7 @@ a { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 /* ── Modal ──────────────────────────────────────────────────── */
 .modal-overlay {
   position: fixed; inset: 0; z-index: 200;
-  background: rgba(24, 24, 22, 0.45);
+  background: rgba(18, 30, 22, 0.58);
   display: flex; align-items: center; justify-content: center;
   padding: 1.25rem;
   animation: fadeInUp 160ms var(--ease-out) both;
@@ -1473,7 +1476,7 @@ thead.sticky-header th {
   position: sticky; top: 0; z-index: 60;
   display: flex; align-items: center; gap: 1rem;
   padding: 0.65rem 1.4rem;
-  background: color-mix(in srgb, var(--color-bg) 62%, transparent);
+  background: color-mix(in srgb, var(--color-bg) 86%, transparent);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   backdrop-filter: blur(24px) saturate(180%);
   border-bottom: 1px solid var(--color-border);
@@ -1965,7 +1968,7 @@ thead.sticky-header th {
    material with layered light so phones stay smooth.
    ============================================================ */
 :root {
-  --font-serif: 'Fraunces', 'Iowan Old Style', Georgia, serif;
+  --font-serif: var(--font-fraunces), 'Iowan Old Style', Georgia, serif;
   --lg-blur: blur(20px) saturate(1.7);
   --lg-blur-soft: blur(14px) saturate(1.55);
   --lg-edge: inset 0 1px 0 rgba(255,255,255,.95),
@@ -1974,7 +1977,7 @@ thead.sticky-header th {
              inset 0 -1px 0 rgba(24,38,29,.10);
   --lg-glow: inset 0 0 24px rgba(255,255,255,.38);
   --lg-float: 0 24px 48px -24px rgba(35,74,58,.38), 0 4px 14px -6px rgba(35,74,58,.18);
-  --lg-sheen: linear-gradient(155deg, rgba(255,255,255,.62) 0%, rgba(255,255,255,.14) 42%, rgba(255,255,255,0) 68%);
+  --lg-sheen: linear-gradient(155deg, rgba(255,255,255,.42) 0%, rgba(255,255,255,.10) 42%, rgba(255,255,255,0) 68%);
   --ease-spring: cubic-bezier(0.34, 1.3, 0.4, 1);
 }
 [data-theme="dark"] {
@@ -2017,14 +2020,14 @@ thead.sticky-header th {
 
 /* Floating chrome: real refraction. */
 .site-nav, .desk-topbar, .dash-topbar, .sticky-header {
-  background: var(--lg-sheen), color-mix(in srgb, var(--color-bg) 58%, transparent);
+  background: var(--lg-sheen), color-mix(in srgb, var(--color-bg) 84%, transparent);
   backdrop-filter: var(--lg-blur);
   -webkit-backdrop-filter: var(--lg-blur);
   border-bottom: 1px solid color-mix(in srgb, var(--rim) 60%, transparent);
   box-shadow: inset 0 -1px 0 rgba(24,38,29,.05);
 }
 .dash-sidebar {
-  background: var(--lg-sheen), color-mix(in srgb, var(--glass-2) 72%, transparent);
+  background: var(--lg-sheen), color-mix(in srgb, var(--glass-2) 94%, transparent);
   backdrop-filter: var(--lg-blur);
   -webkit-backdrop-filter: var(--lg-blur);
   border-right: 1px solid color-mix(in srgb, var(--rim) 60%, transparent);
@@ -2046,7 +2049,7 @@ thead.sticky-header th {
   }
 }
 .nav-menu-panel {
-  background: var(--lg-sheen), color-mix(in srgb, var(--glass-3) 82%, transparent);
+  background: var(--lg-sheen), color-mix(in srgb, var(--glass-3) 96%, transparent);
   backdrop-filter: var(--lg-blur);
   -webkit-backdrop-filter: var(--lg-blur);
 }
@@ -2062,14 +2065,14 @@ thead.sticky-header th {
   -webkit-backdrop-filter: blur(10px) saturate(1.4);
 }
 .capture-sheet, .hac-panel {
-  background: var(--lg-sheen), color-mix(in srgb, var(--glass-3) 88%, transparent);
+  background: var(--lg-sheen), color-mix(in srgb, var(--glass-3) 97%, transparent);
   backdrop-filter: var(--lg-blur);
   -webkit-backdrop-filter: var(--lg-blur);
   border: 1px solid color-mix(in srgb, var(--rim) 60%, var(--color-border));
   box-shadow: var(--lg-edge), var(--lg-glow), 0 32px 64px -28px rgba(24,38,29,.5);
 }
 .hac-header, .hac-input-row, .hac-suggestions { background: transparent; }
-.hac-messages { background: color-mix(in srgb, var(--color-bg) 55%, transparent); }
+.hac-messages { background: color-mix(in srgb, var(--color-bg) 80%, transparent); }
 .hac-msg-agent {
   background: var(--lg-sheen), var(--glass-2);
   border: 1px solid color-mix(in srgb, var(--rim) 50%, var(--color-border));
@@ -2180,7 +2183,7 @@ thead.sticky-header th {
 
 /* Nav pills sit in a glass track; the active one is solid ink. */
 .desk-nav {
-  background: color-mix(in srgb, var(--glass) 65%, transparent);
+  background: color-mix(in srgb, var(--glass) 88%, transparent);
   border: 1px solid color-mix(in srgb, var(--rim) 55%, transparent);
   border-radius: 999px;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 2px 8px rgba(24,38,29,.05);
@@ -2465,7 +2468,7 @@ thead.sticky-header th {
   margin: 0 auto 0.8rem; padding: 0.35rem 0.9rem 0.35rem 0.4rem;
   border-radius: 999px; cursor: pointer; font: inherit; text-align: left;
   color: var(--color-text);
-  background: var(--lg-sheen), color-mix(in srgb, var(--glass-2) 78%, transparent);
+  background: var(--lg-sheen), color-mix(in srgb, var(--glass-2) 92%, transparent);
   border: 1px solid color-mix(in srgb, var(--rim) 60%, var(--color-border));
   box-shadow: var(--lg-edge), 0 10px 24px -14px rgba(24,38,29,.4);
   transition: transform 260ms var(--ease-spring);
@@ -2496,7 +2499,7 @@ thead.sticky-header th {
   max-width: 520px; width: 100%;
   padding: clamp(2rem, 6vw, 3.2rem) clamp(1.4rem, 5vw, 2.6rem);
   border-radius: 2rem;
-  background: var(--lg-sheen), color-mix(in srgb, var(--glass-2) 72%, transparent);
+  background: var(--lg-sheen), color-mix(in srgb, var(--glass-2) 92%, transparent);
   backdrop-filter: var(--lg-blur);
   -webkit-backdrop-filter: var(--lg-blur);
   border: 1px solid color-mix(in srgb, var(--rim) 65%, var(--color-border));
@@ -2683,8 +2686,23 @@ thead.sticky-header th {
 [data-theme="dark"] .auth-panel-sub { color: rgba(234,246,238,.88); }
 [data-theme="dark"] .auth-panel-btn { background: #f2f8ef; color: #173324; border-color: transparent; }
 [data-theme="dark"] .auth-panel-btn:hover { background: #ffffff; color: #12301f; }
-/* Food visuals in chips and meal cards */
+/* Food visuals in chips and meal cards: real 3D renders seated
+   in a tinted glass well, no white box in either theme. */
 .chip { display: inline-flex; align-items: center; gap: .45rem; }
+.food-icon-well {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0; border-radius: 30%;
+  background: var(--lg-sheen), color-mix(in srgb, var(--tile-mint) 30%, var(--glass-2));
+  border: 1px solid color-mix(in srgb, var(--rim) 55%, var(--color-border));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 8px 18px -12px rgba(35,74,58,.45);
+  overflow: hidden;
+}
+[data-theme="dark"] .food-icon-well {
+  background: var(--lg-sheen), color-mix(in srgb, var(--tile-mint) 42%, rgba(10,18,14,.8));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 16px rgba(20,92,58,.35),
+              0 10px 20px -12px rgba(0,0,0,.8);
+}
+.food-icon-well img { object-fit: contain; display: block; }
 .meal-option-icon {
   display: inline-flex; align-items: center; justify-content: center;
   width: 52px; height: 52px; border-radius: 16px; margin-bottom: .55rem;
