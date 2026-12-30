@@ -90,7 +90,7 @@ export async function POST(req: Request) {
   const systemPrompt = `You are a professional recipe developer. You write practical, home-kitchen recipes with exact quantities.
 Always respond with STRICT JSON only — no markdown, no code fences, no commentary. Shape:
 {"ingredients": ["1 cup ...", ...], "steps": ["...", ...], "servings": 2, "prepTime": "25 min"}
-Rules: 6–12 ingredients with real quantities; 4–8 clear steps a home cook can follow; keep it achievable with common equipment.`;
+Rules: 6–10 ingredients with real quantities; 4–6 short steps a home cook can follow; keep it achievable with common equipment. Be concise — speed matters.`;
 
   const userPrompt = `Write the recipe for "${name}"${description ? ` (${description})` : ''}.
 Target per serving: ~${Math.round(Number(calories) || 400)} kcal, ~${Math.round(Number(protein) || 15)}g protein.
@@ -104,7 +104,7 @@ ${available.length ? `This is a ${slot || 'meal'} designed from what is availabl
     // 1200 leaves room without needing the slow keyless path to grind
     // through 2000 tokens (which timed out and returned 503 instead).
     // If a provider still truncates, runAiChain retries it with double.
-    maxTokens: 1200,
+    maxTokens: 800,
     validate: (reply) => parseRecipeJson(reply) !== null,
   });
   if (result.ok) {

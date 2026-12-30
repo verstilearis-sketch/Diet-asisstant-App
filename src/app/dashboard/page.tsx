@@ -15,7 +15,7 @@ import { buildWeeklyReview } from '@/lib/weekly-review';
 import { type FestivalFood } from '@/lib/festivals';
 import type { TasteProfile } from '@/lib/taste';
 import { buildTasteConstraints, hasTasteSignal, recordSwap } from '@/lib/taste';
-import RecipeModal from '@/components/RecipeModal';
+import RecipeModal, { prefetchRecipe } from '@/components/RecipeModal';
 import MiniCalendar from '@/components/MiniCalendar';
 import MoodCalendar from '@/components/MoodCalendar';
 import { LoadingScreen } from '@/components/ZaiqLoader';
@@ -858,6 +858,30 @@ export default function DashboardPage() {
     return { dislikes, likes: [], proteinBoostSlots: [], learnings: [], updatedAt: '' };
   })();
   const selectedDayPlan = plan.weeklyPlan[activeDay];
+
+  // Prefetch today's recipes in the background (one at a time, after a
+  // short idle delay) so tapping Recipe opens instantly.
+  useEffect(() => {
+    const meals = MEAL_META.map((m) => selectedDayPlan?.[m.key]).filter(Boolean) as Meal[];
+    if (!meals.length) return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      for (const meal of meals) {
+        if (cancelled) return;
+        prefetchRecipe(
+          meal,
+          (plan.region || 'global').replace(/-/g, ' '),
+          [...(profile.dietaryRestrictions ?? []), ...(profile.allergies ?? [])],
+        );
+        await new Promise((r) => window.setTimeout(r, 1200));
+      }
+    }, 1500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeDay, savedPlan?.id]);
   const userTimezone = profile.coarseLocation?.timezone || deviceTimezone();
   const heroSlot: MealSlot = slotNow(userTimezone);
   const heroPlanned = heroSlot === 'snack'
@@ -2092,7 +2116,7 @@ export default function DashboardPage() {
         <RecipeModal
           meal={recipeMeal}
           region={(savedPlan.plan.region || 'global').replace(/-/g, ' ')}
-          restrictions={savedPlan.profile.dietaryRestrictions}
+          restrictions={[...(savedPlan.profile.dietaryRestrictions ?? []), ...(savedPlan.profile.allergies ?? [])]}
           onClose={() => setRecipeMeal(null)}
         />
       )}

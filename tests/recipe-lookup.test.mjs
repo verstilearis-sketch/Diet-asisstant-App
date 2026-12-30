@@ -30,9 +30,13 @@ test('unknown dish falls through to cache/AI', () => {
 test('restrictions are honoured: veg-only and exact-match rules', () => {
   assert.equal(findDatasetRecipe('Rogan Josh', 2, ['Vegetarian']), null);
   assert.ok(findDatasetRecipe('Dum Aloo', 2, ['Vegetarian']));
-  // Any other restriction skips the dataset so AI can honour it exactly.
+  // Ingredient-checked: Dum Aloo has curd, so vegan misses; halal veg hits.
   assert.equal(findDatasetRecipe('Dum Aloo', 2, ['Vegan']), null);
-  assert.equal(findDatasetRecipe('Dum Aloo', 2, ['Halal']), null);
+  assert.ok(findDatasetRecipe('Dum Aloo', 2, ['Halal']));
+  assert.equal(findDatasetRecipe('Rogan Josh', 2, ['Halal']), null);
+  // Goal-style preferences never skip the instant path.
+  assert.ok(findDatasetRecipe('Rogan Josh', 2, ['High-protein']));
+  assert.ok(findDatasetRecipe('Dum Aloo', 2, ['Gluten-free']));
 });
 
 test('ingredient scaling handles fractions and plain lines', () => {
@@ -41,9 +45,14 @@ test('ingredient scaling handles fractions and plain lines', () => {
   assert.equal(scaleIngredient('2 cups water', 1), '2 cups water');
 });
 
-test('cache key separates constraints, buckets targets', () => {
-  const a = recipeCacheKey({ name: 'Dal Makhani', servings: 2, calories: 512, protein: 18 });
-  const b = recipeCacheKey({ name: 'dal makhani', servings: 2, calories: 518, protein: 19 });
+test('fuzzy plan names match the dataset', () => {
+  assert.ok(findDatasetRecipe('Rogan Josh & Rice', 2, []));
+  assert.ok(findDatasetRecipe('Dum Aloo (Light)', 2, []));
+});
+
+test('cache key separates constraints, ignores targets', () => {
+  const a = recipeCacheKey({ name: 'Dal Makhani', servings: 2, calories: 400, protein: 10, region: 'Punjab' });
+  const b = recipeCacheKey({ name: 'dal makhani', servings: 2, calories: 700, protein: 40, region: 'Kashmir' });
   const c = recipeCacheKey({ name: 'Dal Makhani', servings: 2, restrictions: ['Vegan'] });
   assert.equal(a, b);
   assert.notEqual(a, c);

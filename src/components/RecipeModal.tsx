@@ -28,6 +28,41 @@ function readCache(name: string): Recipe | null {
   }
 }
 
+const prefetching = new Set<string>();
+
+/** Warm the on-device + shared recipe cache in the background so the
+ *  Recipe tap itself is instant. Fire-and-forget, once per dish. */
+export function prefetchRecipe(meal: Meal, region?: string, restrictions?: string[]) {
+  if (readCache(meal.name) || prefetching.has(meal.name)) return;
+  prefetching.add(meal.name);
+  authedFetch('/api/recipe', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: meal.name,
+      description: meal.description,
+      calories: meal.calories,
+      protein: meal.protein,
+      prepTime: meal.prepTime,
+      servings: 2,
+      restrictions: restrictions ?? [],
+      region: region ?? '',
+    }),
+  })
+    .then(async (res) => {
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.recipe) {
+        try {
+          localStorage.setItem(cacheKey(meal.name), JSON.stringify(data.recipe));
+        } catch {
+          // cache is best-effort
+        }
+      }
+    })
+    .catch(() => {})
+    .finally(() => prefetching.delete(meal.name));
+}
+
 export default function RecipeModal({
   meal,
   region,
