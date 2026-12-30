@@ -53,6 +53,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Please keep the description under 300 characters' }, { status: 400 });
   }
 
+  // Instant local MET estimate first (Dec 30, 2026) — AI chain was
+  // first and made simple logs like "walking" hang. AI is last fallback
+  // for workouts the local table does not recognise.
+  const local = estimateExerciseOffline(text, typeof weightKg === 'number' && weightKg > 0 ? weightKg : 70);
+  if (local) {
+    return NextResponse.json({ exercise: local, provider: 'offline' });
+  }
+
   const systemPrompt = `You are a fitness data estimator. Given a free-text workout description and the person's body weight, estimate calories burned.
 Always respond with STRICT JSON only — no markdown, no code fences, no commentary. Shape:
 {"name": "short workout name", "caloriesBurned": 180, "durationMin": 30}
