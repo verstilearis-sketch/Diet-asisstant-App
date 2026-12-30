@@ -360,6 +360,37 @@ const ACTIVITIES: Activity[] = [
   { keys: ['aerobics', 'step aerobics'], name: 'Aerobics', met: 6.5 },
   { keys: ['rowing', 'rower'], name: 'Rowing', met: 6 },
   { keys: ['kabaddi'], name: 'Kabaddi', met: 7 },
+  // Gym exercises (Dec 30, 2026, Salik-approved)
+  { keys: ['bench press', 'incline bench', 'decline bench', 'chest press'], name: 'Bench press', met: 6 },
+  { keys: ['deadlift', 'deadlifts', 'romanian deadlift', 'rdl'], name: 'Deadlift', met: 6.5 },
+  { keys: ['barbell squat', 'back squat', 'front squat', 'goblet squat'], name: 'Barbell squat', met: 6.5 },
+  { keys: ['leg press'], name: 'Leg press', met: 6 },
+  { keys: ['leg extension', 'leg curl', 'hamstring curl', 'calf raise', 'calf raises'], name: 'Leg machine', met: 5 },
+  { keys: ['lat pulldown', 'pulldown'], name: 'Lat pulldown', met: 5.5 },
+  { keys: ['barbell row', 'bent over row', 'cable row', 'seated row', 'dumbbell row', 't-bar row'], name: 'Rows', met: 6 },
+  { keys: ['shoulder press', 'overhead press', 'military press', 'arnold press'], name: 'Shoulder press', met: 5.5 },
+  { keys: ['lateral raise', 'lateral raises', 'front raise', 'face pull'], name: 'Shoulder raises', met: 4.5 },
+  { keys: ['bicep curl', 'bicep curls', 'hammer curl', 'preacher curl', 'cable curl', 'curls'], name: 'Bicep curls', met: 4.5 },
+  { keys: ['tricep pushdown', 'tricep extension', 'skull crusher', 'kickback'], name: 'Tricep work', met: 4.5 },
+  { keys: ['dips', 'dip'], name: 'Dips', met: 6 },
+  { keys: ['chest fly', 'pec deck', 'cable fly', 'flyes'], name: 'Chest fly', met: 5 },
+  { keys: ['hip thrust', 'glute bridge'], name: 'Hip thrust', met: 6 },
+  { keys: ['kettlebell swing', 'kettlebell'], name: 'Kettlebell work', met: 8 },
+  { keys: ['battle ropes', 'battle rope'], name: 'Battle ropes', met: 10 },
+  { keys: ['box jump', 'box jumps'], name: 'Box jumps', met: 9 },
+  { keys: ['farmers walk', "farmer's walk", 'farmer walk'], name: "Farmer's walk", met: 7 },
+  { keys: ['plank'], name: 'Plank', met: 4 },
+  { keys: ['ab workout', 'abs workout', 'core workout', 'crunches', 'leg raises', 'russian twist'], name: 'Core workout', met: 5 },
+  { keys: ['cardio'], name: 'Cardio', met: 7 },
+  { keys: ['weight training', 'weights session', 'lifting weights', 'gymming', 'gym session', 'workout session'], name: 'Gym workout', met: 5.5 },
+  { keys: ['push day', 'pull day', 'upper body', 'lower body', 'full body workout', 'full body'], name: 'Strength training', met: 6 },
+  { keys: ['smith machine'], name: 'Smith machine', met: 5.5 },
+  { keys: ['hack squat', 'bulgarian split squat', 'split squat'], name: 'Squat variation', met: 6.5 },
+  { keys: ['incline walk', 'incline treadmill'], name: 'Incline walking', met: 6 },
+  { keys: ['stairmaster', 'stair master', 'stepper'], name: 'Stairmaster', met: 8 },
+  { keys: ['assault bike', 'air bike'], name: 'Assault bike', met: 10 },
+  { keys: ['sled push', 'prowler'], name: 'Sled push', met: 9 },
+  { keys: ['muscle up', 'muscle ups'], name: 'Muscle-ups', met: 9 },
   { keys: ['stretching', 'stretch'], name: 'Stretching', met: 2.5 },
   { keys: ['treadmill'], name: 'Treadmill', met: 7 },
   { keys: ['elliptical', 'cross trainer'], name: 'Elliptical', met: 5 },
@@ -403,6 +434,18 @@ const REP_MOVES: { keys: string[]; name: string; kcalPerRep70kg: number }[] = [
   { keys: ['situp', 'sit-up', 'situps', 'sit-ups', 'crunch', 'crunches'], name: 'Sit-ups', kcalPerRep70kg: 0.3 },
   { keys: ['lunge', 'lunges'], name: 'Lunges', kcalPerRep70kg: 0.3 },
   { keys: ['burpee', 'burpees'], name: 'Burpees', kcalPerRep70kg: 0.8 },
+  { keys: ['dip', 'dips'], name: 'Dips', kcalPerRep70kg: 0.5 },
+  { keys: ['bench press reps', 'bench reps'], name: 'Bench press', kcalPerRep70kg: 0.6 },
+  { keys: ['deadlift reps', 'deadlifts'], name: 'Deadlifts', kcalPerRep70kg: 0.7 },
+  { keys: ['kettlebell swings', 'kettlebell swing'], name: 'Kettlebell swings', kcalPerRep70kg: 0.6 },
+  { keys: ['box jumps', 'box jump'], name: 'Box jumps', kcalPerRep70kg: 0.7 },
+  { keys: ['muscle ups', 'muscle up'], name: 'Muscle-ups', kcalPerRep70kg: 0.9 },
+  { keys: ['jumping jacks', 'jumping jack'], name: 'Jumping jacks', kcalPerRep70kg: 0.2 },
+  { keys: ['mountain climbers', 'mountain climber'], name: 'Mountain climbers', kcalPerRep70kg: 0.3 },
+  { keys: ['leg raises', 'leg raise'], name: 'Leg raises', kcalPerRep70kg: 0.3 },
+  { keys: ['russian twists', 'russian twist'], name: 'Russian twists', kcalPerRep70kg: 0.25 },
+  { keys: ['bicep curls', 'curls'], name: 'Bicep curls', kcalPerRep70kg: 0.25 },
+  { keys: ['calf raises', 'calf raise'], name: 'Calf raises', kcalPerRep70kg: 0.2 },
 ];
 
 /** Estimate workout burn from MET values. Returns null if no known activity matched. */
@@ -422,7 +465,8 @@ export function estimateExerciseOffline(text: string, weightKg: number): Offline
   const kg = weightKg > 0 ? weightKg : 70;
 
   if (!hasDuration) {
-    const rm = lower.match(/(\d+)\s*(pushups?|push-ups?|pullups?|pull-ups?|chinups?|chin-ups?|squats?|situps?|sit-ups?|crunches?|lunges?|burpees?)\b/);
+    const repKeys = REP_MOVES.flatMap((m) => m.keys).sort((a, b) => b.length - a.length);
+    const rm = lower.match(new RegExp(`(\\d+)\\s*(${repKeys.map(escapeRegExp).join('|')})s?\\b`));
     if (rm) {
       const reps = parseInt(rm[1], 10);
       const move = REP_MOVES.find((m) => m.keys.some((k) => new RegExp(`^${escapeRegExp(k)}s?$`).test(rm[2])));
