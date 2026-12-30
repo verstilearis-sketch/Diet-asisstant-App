@@ -92,9 +92,9 @@ export function SiteNav({ links = DEFAULT_LINKS }: { links?: NavLink[] }) {
               <span /><span /><span />
             </span>
           </button>
-          <Link href="/" className="nav-wordmark" onClick={onBrandClick} aria-label="Zaiq, AI Nutrition Planner, home">
+          <Link href="/" className="nav-wordmark" onClick={onBrandClick} aria-label="Zaiq, Nutrition Planner, home">
             <span className="nav-wordmark-name">Zaiq</span>
-            <span className="nav-wordmark-tag">AI Nutrition Planner</span>
+            <span className="nav-wordmark-tag">Nutrition Planner</span>
           </Link>
           <Link href="/auth?mode=signup" prefetch={true} onPointerDown={warmAuth} className="nav-cta-solid">
             Get Started

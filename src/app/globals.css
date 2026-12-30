@@ -2307,11 +2307,13 @@ thead.sticky-header th {
   margin-top: -72px;
   padding: 1rem 1.05rem 1.1rem;
   border-radius: 1.35rem;
-  background: var(--lg-sheen), color-mix(in srgb, var(--orbit-tint) 34%, var(--glass-2));
-  border: 1px solid color-mix(in srgb, var(--rim) 65%, var(--color-border));
+  /* Solid body, glass finish: the sheen, rim and glow keep the
+     liquid-glass look, but the fill is fully opaque so a card
+     swinging in front of the wordmark hides the letters behind
+     it completely instead of letting them show through. */
+  background: var(--lg-sheen), color-mix(in srgb, var(--orbit-tint) 34%, var(--color-surface));
+  border: 1px solid color-mix(in srgb, var(--orbit-tint) 55%, var(--color-surface));
   box-shadow: var(--lg-edge), var(--lg-glow), 0 30px 50px -26px rgba(35,74,58,.5);
-  backdrop-filter: var(--lg-blur-soft);
-  -webkit-backdrop-filter: var(--lg-blur-soft);
   display: flex; flex-direction: column; gap: .3rem;
   text-align: left; color: var(--color-text);
   animation: orbit-face 46s linear infinite;
@@ -2324,8 +2326,8 @@ thead.sticky-header th {
 .orbit-card-icon {
   width: 38px; height: 38px; border-radius: 12px;
   display: inline-flex; align-items: center; justify-content: center;
-  background: var(--lg-sheen), var(--glass-3);
-  border: 1px solid color-mix(in srgb, var(--rim) 60%, var(--color-border));
+  background: var(--lg-sheen), color-mix(in srgb, var(--orbit-tint) 30%, var(--color-surface));
+  border: 1px solid color-mix(in srgb, var(--orbit-tint) 50%, var(--color-surface));
   box-shadow: inset 0 1px 0 rgba(255,255,255,.85);
   color: var(--color-accent-ink);
   margin-bottom: .35rem;
@@ -2349,21 +2351,20 @@ thead.sticky-header th {
 }
 /* Dark glass keeps its colour: stronger tint, coloured glow. */
 [data-theme="dark"] .orbit-card {
-  background: var(--lg-sheen), color-mix(in srgb, var(--orbit-tint) 68%, rgba(10,18,14,.72));
-  border-color: color-mix(in srgb, var(--orbit-tint) 55%, rgba(255,255,255,.22));
+  background: var(--lg-sheen), color-mix(in srgb, var(--orbit-tint) 68%, #0a120e);
+  border-color: color-mix(in srgb, var(--orbit-tint) 65%, var(--color-surface));
   box-shadow: var(--lg-edge), inset 0 0 26px color-mix(in srgb, var(--orbit-tint) 45%, transparent),
               0 30px 54px -24px color-mix(in srgb, var(--orbit-tint) 65%, #000);
 }
 [data-theme="dark"] .orbit-card-icon {
-  background: var(--lg-sheen), color-mix(in srgb, var(--orbit-tint) 55%, rgba(255,255,255,.10));
+  background: var(--lg-sheen), color-mix(in srgb, var(--orbit-tint) 55%, #101a14);
   color: #eaf6ee;
 }
 [data-theme="dark"] .orbit-card span:last-child { color: #c9d4cb; }
 @media (max-width: 720px) {
   .orbit-hero { padding-top: 1rem; }
   .orbit-stage { --orbit-r: clamp(132px, 40vw, 200px); --orbit-card-w: 116px; height: 315px; }
-  .orbit-card { margin-top: -60px; padding: .8rem .85rem .9rem; border-radius: 1.1rem;
-    backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .orbit-card { margin-top: -60px; padding: .8rem .85rem .9rem; border-radius: 1.1rem; }
   .orbit-card strong { font-size: .85rem; }
   .orbit-card span:last-child { font-size: .72rem; }
   .orbit-card-icon { width: 32px; height: 32px; border-radius: 10px; }
