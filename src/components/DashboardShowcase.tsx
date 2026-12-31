@@ -18,6 +18,7 @@ import {
   moodScores, type MoodPart, type MoodScore,
 } from '@/lib/mood';
 import type { MealChangeOption } from '@/lib/usual-meals';
+import { buildDailySchedule, type ScheduleProfile } from '@/lib/daily-schedule';
 
 const EXPO = [0.16, 1, 0.3, 1] as const;
 type Scope = 'today' | 'week' | 'tomorrow';
@@ -27,6 +28,7 @@ export interface ShowcaseMeal {
   name: string;
   calories: number;
   protein?: number;
+  description?: string;
   time?: string;
   done: boolean;
 }
@@ -51,6 +53,7 @@ interface Props {
   onOwnSuggestion?: (index: number, text: string) => string | null;
   onShowRecipe?: (index: number) => void;
   tomorrowMeals?: ShowcaseMeal[];
+  scheduleProfile?: ScheduleProfile;
   /** home = compact dashboard + Wrapped entry; insights = maps,
    *  milestones and Wrapped; full = everything (default). */
   variant?: 'home' | 'insights' | 'mood' | 'wrapped' | 'full';
@@ -82,7 +85,7 @@ function Tile({
 export function DashboardShowcase({
   logs, today, todayLog, calorieGoal, proteinTargetG, proteinTodayG,
   waterTargetL, meals, onOpenTracker, onOpenMeals, onMoodCheckIn, onLogMeal,
-  changeOptions, onChangeMeal, onOwnSuggestion, onShowRecipe, tomorrowMeals = [], variant = 'full',
+  changeOptions, onChangeMeal, onOwnSuggestion, onShowRecipe, tomorrowMeals = [], scheduleProfile, variant = 'full',
 }: Props) {
   const [scope, setScope] = useState<Scope>('today');
   const [changeOpen, setChangeOpen] = useState<number | null>(null);
@@ -183,12 +186,28 @@ export function DashboardShowcase({
       <div className="showcase-grid">
         {variant === 'home' && (<>
         {/* Generated meal plan first: log only */}
-        <section className="glass-card" style={{ padding: '1.4rem' }} aria-label="Your meal plan for this week">
+        <section className="glass-card" style={{ padding: '1.4rem' }} aria-label="Daily meal schedule">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <h3 style={{ fontSize: 'var(--fs-body)' }}>Your meal plan for this week</h3>
+            <h3 style={{ fontSize: 'var(--fs-body)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>Daily meal schedule</h3>
             <button type="button" className="btn-ghost" onClick={onOpenMeals} style={{ fontSize: 'var(--fs-caption)', padding: '0.35rem 0.8rem' }}>
               Full week
             </button>
+          </div>
+          <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', marginTop: '0.4rem' }}>
+            {meals.reduce((n, m) => n + m.calories, 0).toLocaleString('en-IN')} / {calorieGoal.toLocaleString('en-IN')} kcal · {Math.round(meals.reduce((n, m) => n + (m.protein ?? 0), 0))} / {proteinTargetG}g protein
+          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.8rem' }}>
+            {buildDailySchedule(meals, scheduleProfile ?? {}, [
+              ...(changeOptions?.[2]?.usual ?? []).map((o) => o.name),
+              ...(changeOptions?.[2]?.inventory ?? []).map((o) => o.name),
+            ]).map((row) => (
+              <div key={row.label} className="inset-pane" style={{ display: 'grid', gridTemplateColumns: 'minmax(96px, 28%) 1fr', gap: '0.8rem', padding: '0.75rem 0.9rem' }}>
+                <strong style={{ fontSize: 'var(--fs-caption)' }}>{row.label}</strong>
+                <span style={{ fontSize: 'var(--fs-caption)', lineHeight: 1.65 }}>
+                  {row.lines.map((line) => <span key={line} style={{ display: 'block' }}>{line}</span>)}
+                </span>
+              </div>
+            ))}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', marginTop: '0.6rem' }}>
             {meals.map((m, i) => {
@@ -298,7 +317,7 @@ export function DashboardShowcase({
             })}
           </div>
           <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6, marginTop: '0.8rem' }}>
-            Your usual home food, portion by portion. Log each meal and calories count themselves.
+            Built from your usual and loved foods. Log each meal and calories count themselves.
           </p>
           <button type="button" className="btn-ghost" style={{ fontSize: 'var(--fs-caption)', padding: '0.4rem 0.9rem', marginTop: '0.4rem' }}
             onClick={async () => {
