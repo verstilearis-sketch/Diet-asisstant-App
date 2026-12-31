@@ -32,7 +32,7 @@ const FOOD_DECK = {
 const DRINK_DECK = {
   milk: 'milk', 'green tea': 'green-tea', coffee: 'coffee', kahwa: 'kahwa',
   'nun chai': 'nun-chai', 'herbal tea': 'herbal-tea',
-  'infused water': 'infused-water', chaas: 'chaas',
+  water: 'water', chaas: 'chaas',
   'coconut water': 'coconut-water', 'masala chai': 'masala-chai',
   lassi: 'lassi', matcha: 'matcha', ayran: 'ayran',
 };

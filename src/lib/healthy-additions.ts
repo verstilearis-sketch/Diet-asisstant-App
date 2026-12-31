@@ -11,7 +11,7 @@ import type { Goal, UserProfile } from './calculations.ts';
  * Copy stays warm and general — no medical claims.
  *
  * Drinks are region-aware: general drinks (milk, green tea, herbal
- * tea, kahwa, coffee, infused water) show everywhere, while local
+ * tea, kahwa, coffee) show everywhere, while local
  * drinks (nun chai in Kashmir, chaas/lassi/masala chai in South
  * Asia, coconut water where coconuts grow, matcha, ayran) only
  * show for a matching selected location and lead the drinks group.
@@ -63,7 +63,6 @@ export const HEALTHY_ADDITIONS: HealthyAddition[] = [
   { id: 'kahwa', group: 'Drinks', question: 'Want kahwa?', benefit: 'Warm saffron tea, lovely after meals — go easy on added sugar.', kind: 'veg', goals: ['improve_health', 'maintain', 'lose_weight'], matchTerms: ['kahwa', 'kehwa'], blockedBy: ['caffeine', 'tea'], priorityRegions: ['kashmir', 'north-india', 'pakistan'] },
   { id: 'nun-chai', group: 'Drinks', question: 'Want nun chai?', benefit: 'The Kashmiri salt tea ritual, kept in your plan — watch the salt and butter if you have it daily.', kind: 'dairy', goals: ['maintain', 'gain_weight'], matchTerms: ['nun chai', 'noon chai'], blockedBy: ['dairy', 'milk', 'lactose', 'caffeine', 'tea'], localities: ['kashmir'] },
   { id: 'herbal-tea', group: 'Drinks', question: 'Want herbal teas?', benefit: 'Caffeine-free warmth for the evening wind-down.', kind: 'veg', goals: ['improve_health', 'lose_weight', 'maintain'], matchTerms: ['herbal tea', 'chamomile', 'mint tea'], blockedBy: ['tea'] },
-  { id: 'infused-water', group: 'Drinks', question: 'Want infused water?', benefit: 'Mint, lemon or cucumber in the bottle makes plain water easier to finish.', kind: 'veg', goals: ['lose_weight', 'improve_health'], matchTerms: ['infused water', 'lemon water'], blockedBy: [] },
   { id: 'chaas', group: 'Drinks', question: 'Want buttermilk / chaas?', benefit: 'Cool, light and salty-sour — a classic with lunch.', kind: 'dairy', goals: ['lose_weight', 'improve_health', 'maintain'], matchTerms: ['chaas', 'buttermilk'], blockedBy: ['dairy', 'milk', 'lactose'], regions: ['north-india', 'west-india', 'south-india', 'east-india', 'pakistan', 'bangladesh', 'nepal'] },
   { id: 'coconut-water', group: 'Drinks', question: 'Want coconut water?', benefit: 'Naturally sweet hydration, great after a walk or workout.', kind: 'veg', goals: ['athletic', 'improve_health'], matchTerms: ['coconut water'], blockedBy: ['coconut'], regions: ['south-india', 'west-india', 'east-india', 'sri-lanka', 'thailand', 'vietnam', 'indonesia', 'malaysia-singapore', 'philippines', 'brazil'] },
   { id: 'masala-chai', group: 'Drinks', question: 'Want masala chai, kept sensible?', benefit: 'The everyday spiced cup — go easy on sugar, and keep caffeine earlier in the day so sleep stays easy.', kind: 'dairy', goals: ['maintain', 'improve_health'], matchTerms: ['masala chai', 'chai'], blockedBy: ['dairy', 'milk', 'lactose', 'caffeine', 'tea'], regions: ['north-india', 'west-india', 'south-india', 'east-india', 'pakistan', 'bangladesh', 'nepal'] },

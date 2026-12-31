@@ -48,9 +48,7 @@ export function buildDailySchedule(
 
   const early = chosen.has('seeds') || /seed|flax|chia/.test(loved)
     ? 'Seed water: soak 1 tsp pumpkin seeds and 1 tsp flaxseeds overnight. Have with 1 glass of water.'
-    : chosen.has('infused-water')
-      ? 'Infused water: 1 glass with mint, lemon or cucumber.'
-      : '1 glass of water.';
+    : '1 glass of water.';
   if (!blocked(early, profile)) rows.push({ label: 'Early morning', lines: [early] });
 
   rows.push({ label: 'Movement', lines: ['5 to 10 minutes of active walking, as tolerated.'] });
@@ -77,9 +75,7 @@ export function buildDailySchedule(
     ? '1 cup herbal tea before sleeping.'
     : chosen.has('milk')
       ? '1 glass of warm milk before sleeping.'
-      : chosen.has('infused-water')
-        ? '1 glass infused water before sleeping.'
-        : '1 glass of water before sleeping.';
+      : '1 glass of water before sleeping.';
   if (!blocked(bedtime, profile)) rows.push({ label: 'Before bed', lines: [bedtime] });
 
   return rows;
