@@ -10,6 +10,7 @@ import type { UserProfile } from '@/lib/calculations';
 import type { SavedPlan, ExtraMeal, ExerciseEntry } from '@/lib/storage';
 import type { Meal } from '@/lib/ai-engine';
 import { getMealAlternatives, generateDietPlan, mealWhy, detectRegion, type MealType } from '@/lib/ai-engine';
+import { portionGuide } from '@/lib/portions';
 import { checkAdaptation, type AdaptationCheck } from '@/lib/adaptive';
 import { buildWeeklyReview } from '@/lib/weekly-review';
 import { type FestivalFood } from '@/lib/festivals';
@@ -2320,6 +2321,9 @@ function MealCard({
       {open && (
         <div className="fade-in-up" style={{ marginTop: '0.9rem', paddingTop: '0.9rem', borderTop: '1px solid var(--color-border)', fontSize: '0.87rem', color: 'var(--color-muted)', lineHeight: 1.65 }}>
           {meal.description}
+          <div style={{ fontSize: '0.85rem', marginTop: '0.6rem', color: 'var(--color-text)', fontWeight: 600 }}>
+            🍽️ {portionGuide(meal.name, meal.calories)}
+          </div>
           <div style={{
             fontSize: '0.8rem', lineHeight: 1.55, marginTop: '0.6rem',
             borderLeft: '2px solid var(--color-accent)', paddingLeft: '0.6rem',
