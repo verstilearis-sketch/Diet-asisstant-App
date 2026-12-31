@@ -114,7 +114,7 @@ export default function MiniCalendar({ userId }: { userId: string }) {
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.9rem' }}>
-        <h3 style={{ fontSize: '0.98rem' }}>Tracking days</h3>
+        <h3 style={{ fontSize: 'var(--fs-body)' }}>Tracking days</h3>
         {streak > 1 && (
           <span className="badge badge-green">
             <FlameIcon size={12} /> {streak}-day streak
@@ -188,7 +188,7 @@ export default function MiniCalendar({ userId }: { userId: string }) {
             <button
               type="button" className="btn-ghost"
               onClick={() => { setViewY(curY); setViewM(curM); }}
-              style={{ fontSize: '0.78rem', marginTop: '0.6rem', padding: '0.35rem 0.8rem' }}
+              style={{ fontSize: 'var(--fs-caption)', marginTop: 'var(--sp-1)', padding: '0.35rem 0.8rem' }}
             >
               Back to this month
             </button>
@@ -202,8 +202,8 @@ export default function MiniCalendar({ userId }: { userId: string }) {
             </div>
           ) : detail === null ? (
             <div>
-              <div style={{ fontWeight: 700, fontSize: '0.92rem', marginBottom: '0.4rem' }}>{prettyDate(selected)}</div>
-              <p style={{ fontSize: '0.85rem', color: 'var(--color-muted)', lineHeight: 1.6 }}>
+              <div style={{ fontWeight: 700, fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>{prettyDate(selected)}</div>
+              <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6 }}>
                 {selected === todayKey
                   ? 'Nothing saved yet today — log your progress in the Daily tracker.'
                   : 'This day was not tracked.'}
@@ -211,8 +211,8 @@ export default function MiniCalendar({ userId }: { userId: string }) {
             </div>
           ) : (
             <div>
-              <div style={{ fontWeight: 700, fontSize: '0.92rem', marginBottom: '0.7rem' }}>{prettyDate(selected)}</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', fontSize: '0.85rem' }}>
+              <div style={{ fontWeight: 700, fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>{prettyDate(selected)}</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', fontSize: 'var(--fs-caption)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span style={{ color: 'var(--color-muted)' }}>Meals logged</span>
                   <strong style={{ fontVariantNumeric: 'tabular-nums' }}>
@@ -235,7 +235,7 @@ export default function MiniCalendar({ userId }: { userId: string }) {
                   <span style={{ color: 'var(--color-muted)' }}>Exercise</span>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
                     {(detail.exercises || []).length > 0 && (
-                      <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--color-accent)', fontVariantNumeric: 'tabular-nums' }}>
+                      <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, color: 'var(--color-accent)', fontVariantNumeric: 'tabular-nums' }}>
                         −{(detail.exercises || []).reduce((a, e) => a + e.caloriesBurned, 0)} kcal
                       </span>
                     )}

@@ -66,40 +66,40 @@ export function FestivalMode({ festivalMode: fm, onActivate, onClear, onLogFood 
     return (
       <div className="glass-card fade-in-up" style={{ padding: '1.4rem', borderLeft: '4px solid var(--color-accent)' }}>
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.4rem' }}>
-          <h3 style={{ fontSize: '0.98rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <h3 style={{ fontSize: 'var(--fs-body)', display: 'flex', alignItems: 'center', gap: 'var(--sp-1)' }}>
             <span style={{ color: 'var(--color-accent)' }}><SparklesIcon size={17} /></span>
             {fm.name} mode
           </h3>
-          <button type="button" className="btn-ghost" onClick={onClear} style={{ padding: '0.3rem 0.8rem', fontSize: '0.78rem' }}>
+          <button type="button" className="btn-ghost" onClick={onClear} style={{ padding: '0.3rem 0.8rem', fontSize: 'var(--fs-caption)' }}>
             End
           </button>
         </div>
-        <p style={{ fontSize: '0.86rem', color: 'var(--color-muted)', lineHeight: 1.65, margin: '0.4rem 0 0.9rem' }}>
+        <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, margin: '0.4rem 0 0.9rem' }}>
           {blurb}
-          <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--color-faint)', marginTop: '0.25rem' }}>
+          <span style={{ display: 'block', fontSize: 'var(--fs-caption)', color: 'var(--color-faint)', marginTop: 'var(--sp-1)' }}>
             {new Date(fm.date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
             {fm.type === 'fast' ? ' · fasting' : ' · feasting'}
           </span>
         </p>
-        <p style={{ fontSize: '0.82rem', fontWeight: 700, margin: '0 0 0.5rem' }}>How to enjoy it</p>
-        <ul style={{ margin: '0 0 1rem', paddingLeft: '1.1rem', fontSize: '0.84rem', color: 'var(--color-muted)', lineHeight: 1.7 }}>
+        <p style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, margin: '0 0 0.5rem' }}>How to enjoy it</p>
+        <ul style={{ margin: '0 0 1rem', paddingLeft: '1.1rem', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.7 }}>
           {tips.map((t, i) => <li key={i}>{t}</li>)}
         </ul>
         {foods.length > 0 ? (
           <>
-            <p style={{ fontSize: '0.82rem', fontWeight: 700, margin: '0 0 0.6rem' }}>Festive picks — log as you eat</p>
+            <p style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, margin: '0 0 0.6rem' }}>Festive picks — log as you eat</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
               {foods.map((food, i) => (
                 <div key={i} className="inset-pane" style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', padding: '0.6rem 0.85rem' }}>
                   <FoodIcon label={food.name} size={34} />
                   <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ fontSize: '0.86rem', fontWeight: 650 }}>{food.name}</div>
-                    <div style={{ fontSize: '0.74rem', color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                    <div style={{ fontSize: 'var(--fs-caption)', fontWeight: 650 }}>{food.name}</div>
+                    <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums' }}>
                       {food.portion} · {food.calories} kcal · {food.proteinG}g protein
                       {food.tip && <span style={{ display: 'block', fontStyle: 'italic' }}>{food.tip}</span>}
                     </div>
                   </div>
-                  <button type="button" className="btn-primary" onClick={() => onLogFood(food)} style={{ padding: '0.4rem 0.9rem', fontSize: '0.78rem', flexShrink: 0 }}>
+                  <button type="button" className="btn-primary" onClick={() => onLogFood(food)} style={{ padding: '0.4rem 0.9rem', fontSize: 'var(--fs-caption)', flexShrink: 0 }}>
                     Log
                   </button>
                 </div>
@@ -107,7 +107,7 @@ export function FestivalMode({ festivalMode: fm, onActivate, onClear, onLogFood 
             </div>
           </>
         ) : (
-          <p style={{ fontSize: '0.82rem', color: 'var(--color-muted)', fontStyle: 'italic', margin: 0 }}>
+          <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', fontStyle: 'italic', margin: 0 }}>
             Log what you eat from the tracker below — the coach will keep your targets in view.
           </p>
         )}
@@ -117,17 +117,17 @@ export function FestivalMode({ festivalMode: fm, onActivate, onClear, onLogFood 
 
   return (
     <div className="glass-card fade-in-up" style={{ padding: '1.4rem' }}>
-      <h3 style={{ fontSize: '0.98rem', display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
+      <h3 style={{ fontSize: 'var(--fs-body)', display: 'flex', alignItems: 'center', gap: 'var(--sp-1)', marginBottom: '0.4rem' }}>
         <span style={{ color: 'var(--color-accent)' }}><SparklesIcon size={17} /></span>
         Festival mode
       </h3>
-      <p style={{ fontSize: '0.86rem', color: 'var(--color-muted)', lineHeight: 1.65, margin: '0 0 1rem' }}>
+      <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, margin: '0 0 1rem' }}>
         Celebrating something? Turn it on and the plan adapts — feast guidance, fasting windows, and festive foods to log.
       </p>
       <button
         type="button" className="btn-ghost"
         onClick={() => setOpen((v) => !v)}
-        style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', fontSize: '0.88rem', fontWeight: 650, padding: '0.6rem' }}
+        style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', fontSize: 'var(--fs-caption)', fontWeight: 650, padding: 'var(--sp-1)' }}
         aria-expanded={open}
       >
         {open ? 'Hide setup' : 'Set up festival mode'}

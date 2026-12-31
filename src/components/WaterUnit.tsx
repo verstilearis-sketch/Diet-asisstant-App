@@ -39,7 +39,7 @@ export function WaterUnitToggle() {
           type="button"
           aria-pressed={unit === u}
           className={`tab-btn ${unit === u ? 'tab-btn-active' : 'tab-btn-inactive'}`}
-          style={{ padding: '0.3rem 0.75rem', fontSize: '0.78rem' }}
+          style={{ padding: '0.3rem 0.75rem', fontSize: 'var(--fs-caption)' }}
           onClick={() => setUnit(u)}
         >
           {u === 'litres' ? 'Litres' : 'Glasses'}

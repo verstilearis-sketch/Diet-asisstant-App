@@ -61,7 +61,7 @@ function ProgressRing({ pct }: { pct: number }) {
       </svg>
       <span style={{
         position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-        fontSize: '0.78rem', fontWeight: 750, fontVariantNumeric: 'tabular-nums',
+        fontSize: 'var(--fs-caption)', fontWeight: 750, fontVariantNumeric: 'tabular-nums',
       }}>
         {Math.round(pct * 100)}%
       </span>
@@ -125,10 +125,10 @@ export function InventoryTab({ items }: { items: string[] }) {
             {allDone ? <TrophyIcon size={22} /> : <CartIcon size={22} />}
           </span>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <h3 style={{ fontSize: '1.1rem', marginBottom: '0.15rem' }}>
+            <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>
               {allDone ? 'All stocked!' : 'Weekly inventory'}
             </h3>
-            <p style={{ color: 'var(--color-muted)', fontSize: '0.84rem', margin: 0 }}>
+            <p style={{ color: 'var(--color-muted)', fontSize: 'var(--fs-caption)', margin: 0 }}>
               {allDone
                 ? 'Your kitchen is ready for the week.'
                 : `${stocked} of ${total} stocked — tick off what you already have`}
@@ -150,7 +150,7 @@ export function InventoryTab({ items }: { items: string[] }) {
           </div>
           <MicButton value={query} onValue={setQuery} label="Dictate your inventory search" />
           {stocked > 0 && (
-            <button type="button" className="btn-ghost" onClick={() => setChecked(new Set())} style={{ padding: '0.55rem 0.9rem', fontSize: '0.8rem', flexShrink: 0 }}>
+            <button type="button" className="btn-ghost" onClick={() => setChecked(new Set())} style={{ padding: '0.55rem 0.9rem', fontSize: 'var(--fs-caption)', flexShrink: 0 }}>
               Clear
             </button>
           )}
@@ -159,7 +159,7 @@ export function InventoryTab({ items }: { items: string[] }) {
 
       {/* Groups */}
       {groups.length === 0 ? (
-        <div className="glass-card" style={{ padding: '2rem', textAlign: 'center', color: 'var(--color-muted)', fontSize: '0.88rem' }}>
+        <div className="glass-card" style={{ padding: '2rem', textAlign: 'center', color: 'var(--color-muted)', fontSize: 'var(--fs-caption)' }}>
           No items match “{query}”.
         </div>
       ) : (
@@ -170,8 +170,8 @@ export function InventoryTab({ items }: { items: string[] }) {
             <section key={g.id} style={{ marginBottom: '1.1rem' }} aria-label={g.label}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginBottom: '0.55rem', padding: '0 0.2rem' }}>
                 <span style={{ color: 'var(--color-accent)', display: 'inline-flex' }}><Icon size={16} /></span>
-                <h4 style={{ fontSize: '0.85rem', fontWeight: 700, letterSpacing: '0.02em', margin: 0 }}>{g.label}</h4>
-                <span style={{ fontSize: '0.72rem', color: 'var(--color-faint)', fontVariantNumeric: 'tabular-nums' }}>
+                <h4 style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, letterSpacing: '0.02em', margin: 0 }}>{g.label}</h4>
+                <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)', fontVariantNumeric: 'tabular-nums' }}>
                   {doneInGroup}/{g.items.length}
                 </span>
                 <span style={{ flex: 1, height: 1, background: 'var(--color-border)', opacity: 0.6 }} />
@@ -202,7 +202,7 @@ export function InventoryTab({ items }: { items: string[] }) {
                         {isChecked && <CheckIcon size={13} />}
                       </span>
                       <span style={{
-                        fontSize: '0.88rem', flex: 1,
+                        fontSize: 'var(--fs-caption)', flex: 1,
                         textDecoration: isChecked ? 'line-through' : 'none',
                         color: isChecked ? 'var(--color-faint)' : 'var(--color-text)',
                         transition: 'color 160ms ease',

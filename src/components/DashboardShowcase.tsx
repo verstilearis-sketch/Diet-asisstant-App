@@ -62,10 +62,10 @@ function Tile({
       transition={{ duration: 0.9, ease: EXPO, delay }}
     >
       <div className="metric-label">{label}</div>
-      <div style={{ fontSize: 'clamp(1.7rem, 3vw, 2.3rem)', fontWeight: 800, letterSpacing: '-0.035em', lineHeight: 1.15, marginTop: '0.3rem' }}>
+      <div style={{ fontSize: 'var(--fs-display)', fontWeight: 800, letterSpacing: '-0.035em', lineHeight: 1.15, marginTop: '0.3rem' }}>
         <CountUp value={value} decimals={decimals} suffix={suffix} />
       </div>
-      <div style={{ fontSize: '0.8rem', color: 'var(--color-muted)', marginTop: '0.25rem', lineHeight: 1.5 }}>{sub}</div>
+      <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', marginTop: 'var(--sp-1)', lineHeight: 1.5 }}>{sub}</div>
     </motion.div>
   );
 }
@@ -159,7 +159,7 @@ export function DashboardShowcase({
         </div>
         <WaterUnitToggle />
         {nextMeal && (
-          <button type="button" className="btn-ghost" onClick={onOpenMeals} style={{ fontSize: '0.85rem' }}>
+          <button type="button" className="btn-ghost" onClick={onOpenMeals} style={{ fontSize: 'var(--fs-caption)' }}>
             Next up: {nextMeal.label} — {nextMeal.name}
           </button>
         )}
@@ -174,7 +174,7 @@ export function DashboardShowcase({
         {variant !== 'insights' && (<>
         {/* Gauge */}
         <section className="glass-card" style={{ padding: '1.4rem' }} aria-label="Today's calorie progress">
-          <h3 style={{ fontSize: '0.98rem', marginBottom: '0.4rem' }}>Today&apos;s plate</h3>
+          <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>Today&apos;s plate</h3>
           <CalorieGauge consumed={consumedToday} goal={calorieGoal} />
           <button type="button" className="btn-primary" onClick={onOpenTracker} style={{ width: '100%', marginTop: '1rem' }}>
             Update today&apos;s progress
@@ -186,8 +186,8 @@ export function DashboardShowcase({
         {/* Adherence bars with travelling lens */}
         <section className="glass-card" style={{ padding: '1.4rem' }} aria-label="Calorie adherence, last 14 days">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '1rem', flexWrap: 'wrap' }}>
-            <h3 style={{ fontSize: '0.98rem' }}>Showing up, day by day</h3>
-            <span style={{ fontSize: '0.8rem', color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums' }}>
+            <h3 style={{ fontSize: 'var(--fs-body)' }}>Showing up, day by day</h3>
+            <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums' }}>
               {lens != null && bars[lens]?.kcal != null
                 ? `${bars[lens].date}: ${bars[lens].kcal!.toLocaleString('en-IN')} kcal`
                 : 'last 14 days vs target'}
@@ -216,14 +216,14 @@ export function DashboardShowcase({
               </button>
             ))}
           </div>
-          <p style={{ fontSize: '0.8rem', color: 'var(--color-muted)', lineHeight: 1.6, marginTop: '0.8rem' }}>
+          <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6, marginTop: '0.8rem' }}>
             Bars are logged intake against your daily target. A quiet day is just a quiet day — the next one counts the same.
           </p>
         </section>
 
         {/* Consistency heatmap: 7 days × 5 meal slots */}
         <section className="glass-card" style={{ padding: '1.4rem' }} aria-label="Meal consistency, last 7 days">
-          <h3 style={{ fontSize: '0.98rem', marginBottom: '0.9rem' }}>Consistency map</h3>
+          <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>Consistency map</h3>
           <div className="heat-grid" role="img" aria-label={`Meals logged on ${windowLogs.length} of the last ${scopeDays} days`}>
             {heatDays.map((d) => {
               const log = byDate.get(d.date);
@@ -241,7 +241,7 @@ export function DashboardShowcase({
               );
             })}
           </div>
-          <p style={{ fontSize: '0.8rem', color: 'var(--color-muted)', lineHeight: 1.6, marginTop: '0.8rem' }}>
+          <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6, marginTop: '0.8rem' }}>
             Each column is a day, each cell a meal slot. Green means you logged it — that is the whole game.
           </p>
         </section>
@@ -250,12 +250,12 @@ export function DashboardShowcase({
         {/* Mood check-in + mood map */}
         <section className="glass-card" style={{ padding: '1.4rem' }} aria-label="Mood check-in and mood map">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '0.5rem' }}>
-            <h3 style={{ fontSize: '0.98rem' }}>How&apos;s your mood?</h3>
+            <h3 style={{ fontSize: 'var(--fs-body)' }}>How&apos;s your mood?</h3>
             <span className="segmented" role="group" aria-label="Time of day" style={{ padding: '0.2rem' }}>
               {MOOD_PARTS.map(({ part, label }) => (
                 <button key={part} type="button" aria-pressed={moodPart === part}
                   className={`tab-btn ${moodPart === part ? 'tab-btn-active' : 'tab-btn-inactive'}`}
-                  style={{ padding: '0.35rem 0.8rem', fontSize: '0.78rem' }}
+                  style={{ padding: '0.35rem 0.8rem', fontSize: 'var(--fs-caption)' }}
                   onClick={() => setMoodPart(part)}>
                   {label}
                 </button>
@@ -271,18 +271,18 @@ export function DashboardShowcase({
                   className={`option-card ${selected ? 'selected' : ''}`}
                   style={{ flex: 1, padding: '0.55rem 0', justifyContent: 'center', alignItems: 'center', flexDirection: 'column', gap: '0.15rem' }}
                   onClick={() => onMoodCheckIn?.(moodPart, score)}>
-                  <span style={{ fontSize: '1.45rem', lineHeight: 1 }} aria-hidden="true">{emoji}</span>
-                  <span style={{ fontSize: '0.66rem', fontWeight: 600 }}>{label}</span>
+                  <span style={{ fontSize: 'var(--fs-title)', lineHeight: 1 }} aria-hidden="true">{emoji}</span>
+                  <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 600 }}>{label}</span>
                 </button>
               );
             })}
           </div>
-          <p style={{ fontSize: '0.8rem', color: 'var(--color-muted)', lineHeight: 1.6, marginTop: '0.7rem' }}>
+          <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6, marginTop: '0.7rem' }}>
             One tap, three times a day — morning, day and night. Tap again any time to change it.
           </p>
 
           {variant !== 'home' && (<>
-          <h4 style={{ fontSize: '0.9rem', margin: '1.2rem 0 0.7rem' }}>Mood map</h4>
+          <h4 style={{ fontSize: 'var(--fs-caption)', margin: '1.2rem 0 0.7rem' }}>Mood map</h4>
           {(() => {
             const cells = moodGrid(allLogs, today, scope === 'month' ? 35 : 7);
             const active = cells.find((c) => c.date === moodCell);
@@ -304,7 +304,7 @@ export function DashboardShowcase({
                     </button>
                   ))}
                 </div>
-                <p style={{ fontSize: '0.8rem', color: 'var(--color-muted)', lineHeight: 1.6, marginTop: '0.7rem' }} aria-live="polite">
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6, marginTop: '0.7rem' }} aria-live="polite">
                   {active
                     ? active.average == null
                       ? `${active.date} — nothing logged, and that is fine.`
@@ -313,7 +313,7 @@ export function DashboardShowcase({
                         ).join(' · ')}`
                     : 'Each cell is a day, showing its average mood. Blank means nothing logged — never guessed.'}
                 </p>
-                <p style={{ fontSize: '0.78rem', color: 'var(--color-faint)', marginTop: '0.4rem' }} aria-label="Mood legend">
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)', marginTop: 'var(--sp-1)' }} aria-label="Mood legend">
                   {MOOD_SCALE.map(({ emoji, label }) => `${emoji} ${label}`).join('   ')}
                 </p>
               </>
@@ -326,8 +326,8 @@ export function DashboardShowcase({
         {/* Today's meals queue */}
         <section className="glass-card" style={{ padding: '1.4rem' }} aria-label="Today's meals">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <h3 style={{ fontSize: '0.98rem' }}>Today&apos;s meals</h3>
-            <button type="button" className="btn-ghost" onClick={onOpenMeals} style={{ fontSize: '0.82rem', padding: '0.35rem 0.8rem' }}>
+            <h3 style={{ fontSize: 'var(--fs-body)' }}>Today&apos;s meals</h3>
+            <button type="button" className="btn-ghost" onClick={onOpenMeals} style={{ fontSize: 'var(--fs-caption)', padding: '0.35rem 0.8rem' }}>
               Full plan
             </button>
           </div>
@@ -339,8 +339,8 @@ export function DashboardShowcase({
                   <span className={`meal-queue-dot ${m.done ? 'is-done' : isNext ? 'is-next' : ''}`} aria-hidden="true" />
                   <FoodIcon label={m.name} size={30} />
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontWeight: 650, fontSize: '0.9rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.name}</span>
-                    <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--color-muted)' }}>{m.label} · {m.calories} kcal</span>
+                    <span style={{ display: 'block', fontWeight: 650, fontSize: 'var(--fs-caption)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.name}</span>
+                    <span style={{ display: 'block', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>{m.label} · {m.calories} kcal</span>
                   </span>
                   <span className={`badge ${m.done ? 'badge-green' : isNext ? 'badge-amber' : 'badge-grey'}`}>
                     {m.done ? 'Logged' : isNext ? 'Next up' : 'Later'}
@@ -357,13 +357,13 @@ export function DashboardShowcase({
       {/* Milestones */}
       <section className="glass-card" style={{ padding: '1.4rem' }} aria-label="Your milestones">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '0.5rem' }}>
-          <h3 style={{ fontSize: '0.98rem' }}>Milestones</h3>
-          <span style={{ fontSize: '0.8rem', color: 'var(--color-muted)' }}>
+          <h3 style={{ fontSize: 'var(--fs-body)' }}>Milestones</h3>
+          <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>
             {earned.length} earned{nextMilestone ? ` · next: ${nextMilestone.label}` : ' · every badge earned'}
           </span>
         </div>
         {earned.length === 0 ? (
-          <p style={{ fontSize: '0.88rem', color: 'var(--color-muted)', lineHeight: 1.65, marginTop: '0.7rem' }}>
+          <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginTop: '0.7rem' }}>
             Your first badge is one honest log away. Log a meal, water, or a weigh-in today and it is yours.
           </p>
         ) : (
@@ -377,8 +377,8 @@ export function DashboardShowcase({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.8, ease: EXPO, delay: i * 0.05 }}
               >
-                <div style={{ fontWeight: 800, fontSize: '0.92rem' }}>{m.label}</div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--color-muted)', lineHeight: 1.55, marginTop: '0.2rem' }}>{m.detail}</div>
+                <div style={{ fontWeight: 800, fontSize: 'var(--fs-body)' }}>{m.label}</div>
+                <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.55, marginTop: '0.2rem' }}>{m.detail}</div>
               </motion.div>
             ))}
           </div>
@@ -389,14 +389,14 @@ export function DashboardShowcase({
       {/* Monthly Wrapped — exclusive reveal */}
       <section className="wrapped-card" aria-label="Your monthly wrapped">
         <div className="eyebrow" style={{ color: 'var(--tile-lemon)' }}>Your month, wrapped</div>
-        <h3 style={{ fontSize: 'clamp(1.4rem, 3vw, 2rem)', color: '#f7faf5', marginBottom: '0.6rem' }}>
+        <h3 style={{ fontSize: 'var(--fs-display)', color: '#f7faf5', marginBottom: 'var(--sp-1)' }}>
           {wrapped.daysLogged === 0
             ? 'Your story starts with one log.'
             : wrapped.daysLogged <= 2
               ? 'You showed up. That is the achievement.'
               : `${wrapped.daysLogged} days of showing up for yourself.`}
         </h3>
-        <p style={{ color: 'rgba(242,246,240,0.85)', lineHeight: 1.7, fontSize: '0.94rem', maxWidth: 620, marginBottom: '1.1rem' }}>
+        <p style={{ color: 'rgba(242,246,240,0.85)', lineHeight: 1.7, fontSize: 'var(--fs-body)', maxWidth: 620, marginBottom: 'var(--sp-2)' }}>
           {wrapped.daysLogged === 0
             ? 'Log today — a meal, a glass of water, a mood tap — and your first reveal unlocks.'
             : 'Your last 30 days, told back to you: the days, the meals, the moods, the milestones. Only what you really logged.'}
@@ -489,8 +489,8 @@ export function DashboardShowcase({
                         initial={reduce ? false : { opacity: 0, y: 16 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.6, ease: EXPO, delay: reduce ? 0 : i * 0.12 }}>
-                        <div style={{ fontWeight: 800, fontSize: '0.92rem' }}>{m.label}</div>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--color-muted)', lineHeight: 1.55, marginTop: '0.2rem' }}>{m.detail}</div>
+                        <div style={{ fontWeight: 800, fontSize: 'var(--fs-body)' }}>{m.label}</div>
+                        <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.55, marginTop: '0.2rem' }}>{m.detail}</div>
                       </motion.div>
                     ))}
                   </div>

@@ -179,11 +179,11 @@ export default function RecipeModal({
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem', marginBottom: '0.4rem' }}>
           <span className="meal-option-icon" style={{ marginBottom: 0 }} aria-hidden="true"><FoodIcon label={meal.name} size={36} /></span>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: '0.72rem', color: 'var(--color-faint)', fontWeight: 650, letterSpacing: '0.04em', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
+            <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)', fontWeight: 650, letterSpacing: '0.04em', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
               Recipe
             </div>
-            <h3 style={{ fontSize: '1.25rem', marginBottom: '0.3rem' }}>{meal.name}</h3>
-            <div style={{ display: 'flex', gap: '0.7rem', fontSize: '0.8rem', color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums', flexWrap: 'wrap' }}>
+            <h3 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>{meal.name}</h3>
+            <div style={{ display: 'flex', gap: '0.7rem', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums', flexWrap: 'wrap' }}>
               <span style={{ color: 'var(--color-accent)', fontWeight: 700 }}>{meal.calories} kcal</span>
               <span>P {meal.protein}g</span>
               {recipe?.prepTime ? (
@@ -213,7 +213,7 @@ export default function RecipeModal({
           target="_blank"
           rel="noopener noreferrer"
           className="btn-secondary"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.55rem 1rem', marginTop: '0.9rem', textDecoration: 'none', fontSize: '0.85rem' }}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.55rem 1rem', marginTop: '0.9rem', textDecoration: 'none', fontSize: 'var(--fs-caption)' }}
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>
           Watch on YouTube
@@ -222,7 +222,7 @@ export default function RecipeModal({
         {loading && (
           <div style={{ padding: '2.5rem 0', textAlign: 'center' }}>
             <div className="spinner" style={{ margin: '0 auto 1rem' }} />
-            <p style={{ color: 'var(--color-muted)', fontSize: '0.88rem' }}>Writing your recipe…</p>
+            <p style={{ color: 'var(--color-muted)', fontSize: 'var(--fs-caption)' }}>Writing your recipe…</p>
           </div>
         )}
 
@@ -243,25 +243,25 @@ export default function RecipeModal({
 
         {recipe && !loading && (
           <div className="fade-in-up">
-            <h4 style={{ fontSize: '0.95rem', marginBottom: '0.7rem', marginTop: '1.1rem' }}>Ingredients</h4>
+            <h4 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)', marginTop: 'var(--sp-2)' }}>Ingredients</h4>
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
               {recipe.ingredients.map((ing, i) => (
-                <li key={i} style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start', fontSize: '0.88rem', color: 'var(--color-text)', lineHeight: 1.55 }}>
+                <li key={i} style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start', fontSize: 'var(--fs-caption)', color: 'var(--color-text)', lineHeight: 1.55 }}>
                   <FoodIcon label={ing} size={22} />
                   {ing}
                 </li>
               ))}
             </ul>
 
-            <h4 style={{ fontSize: '0.95rem', marginBottom: '0.7rem', marginTop: '1.4rem' }}>Method</h4>
+            <h4 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)', marginTop: 'var(--sp-3)' }}>Method</h4>
             <ol style={{ padding: 0, margin: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
               {recipe.steps.map((step, i) => (
-                <li key={i} style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start', fontSize: '0.88rem', color: 'var(--color-text)', lineHeight: 1.6 }}>
+                <li key={i} style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start', fontSize: 'var(--fs-caption)', color: 'var(--color-text)', lineHeight: 1.6 }}>
                   <span
                     style={{
                       width: 24, height: 24, borderRadius: '50%', flexShrink: 0,
                       background: 'var(--color-accent-soft)', color: 'var(--color-accent)',
-                      fontSize: '0.75rem', fontWeight: 750,
+                      fontSize: 'var(--fs-caption)', fontWeight: 750,
                       display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                     }}
                   >

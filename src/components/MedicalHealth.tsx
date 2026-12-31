@@ -100,7 +100,7 @@ export function MedicalHealth({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.3rem' }}>
       <div>
-        <p style={{ color: 'var(--color-muted)', fontSize: '0.92rem', lineHeight: 1.65, marginBottom: '1rem' }}>
+        <p style={{ color: 'var(--color-muted)', fontSize: 'var(--fs-body)', lineHeight: 1.65, marginBottom: 'var(--sp-2)' }}>
           Tick anything that applies to you — it only shapes food guidance
           (what to encourage, what to limit, and why). Self-reported,
           optional, editable anytime in Accounts. Zaiq never diagnoses
@@ -138,10 +138,10 @@ export function MedicalHealth({
                       textAlign: 'left',
                     }}
                   >
-                    <span style={{ fontWeight: 700, fontSize: '0.88rem', lineHeight: 1.35, display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <span style={{ fontWeight: 700, fontSize: 'var(--fs-caption)', lineHeight: 1.35, display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                       {selected && <span className="check-well" aria-hidden="true"><CheckIcon size={12} /></span>}{c.label}
                     </span>
-                    <span style={{ fontSize: '0.74rem', color: 'var(--color-muted)', lineHeight: 1.45 }}>
+                    <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.45 }}>
                       {c.hint}
                     </span>
                   </button>
@@ -201,7 +201,7 @@ export function MedicalHealth({
         <span className="input-label" style={{ display: 'block', marginBottom: '0.5rem' }}>
           Lab values <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}>— optional, only what you know</span>
         </span>
-        <p style={{ color: 'var(--color-muted)', fontSize: '0.88rem', lineHeight: 1.6, marginBottom: '0.8rem' }}>
+        <p style={{ color: 'var(--color-muted)', fontSize: 'var(--fs-caption)', lineHeight: 1.6, marginBottom: 'var(--sp-1)' }}>
           Cholesterol, sugar, blood pressure and friends help Zaiq fine-tune
           what to encourage and limit. Upload a lab report photo or PDF and
           we fill the values for you to check — the report itself is not
@@ -231,7 +231,7 @@ export function MedicalHealth({
           </button>
         </div>
         {extractNote && (
-          <p role="status" style={{ fontSize: '0.86rem', color: 'var(--color-muted)', lineHeight: 1.6, marginBottom: '0.8rem' }}>
+          <p role="status" style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6, marginBottom: '0.8rem' }}>
             {extractNote}
           </p>
         )}
@@ -278,7 +278,7 @@ export function MedicalHealth({
                 />
               </div>
             </div>
-            <p style={{ fontSize: '0.8rem', color: 'var(--color-faint)', lineHeight: 1.6, marginTop: '0.7rem' }}>
+            <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)', lineHeight: 1.6, marginTop: '0.7rem' }}>
               General nutrition guidance only — not a diagnosis and not
               medical advice. Anything far out of range, please discuss
               with your doctor.
@@ -289,12 +289,12 @@ export function MedicalHealth({
 
       {adjustments.length > 0 && (
         <div className="glass-card" style={{ padding: '1rem 1.15rem' }} aria-label="How this shapes your plan">
-          <div style={{ fontWeight: 800, fontSize: '0.92rem', marginBottom: '0.55rem' }}>
+          <div style={{ fontWeight: 800, fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>
             How this shapes your plan
           </div>
           <ul style={{ margin: 0, paddingLeft: '1.1rem', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
             {adjustments.map((a) => (
-              <li key={a.reason} style={{ fontSize: '0.86rem', lineHeight: 1.6, color: 'var(--color-muted)' }}>
+              <li key={a.reason} style={{ fontSize: 'var(--fs-caption)', lineHeight: 1.6, color: 'var(--color-muted)' }}>
                 <strong style={{ color: 'var(--color-text)' }}>{a.reason}.</strong>{' '}
                 Encourage: {a.encourage.join(', ')}.
                 {a.limit.length > 0 && <> Limit: {a.limit.join(', ')}.</>}

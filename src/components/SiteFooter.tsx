@@ -22,7 +22,7 @@ export function SiteFooter() {
       <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1.25rem' }}>
         <ThemeToggle />
       </div>
-      <p style={{ color: 'var(--color-faint)', fontSize: '0.75rem', marginTop: '1rem' }}>
+      <p style={{ color: 'var(--color-faint)', fontSize: 'var(--fs-caption)', marginTop: 'var(--sp-2)' }}>
         For informational purposes only — not medical advice. © 2026 Zaiq.
       </p>
     </footer>

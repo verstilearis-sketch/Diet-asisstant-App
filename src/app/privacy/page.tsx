@@ -68,16 +68,16 @@ export default function PrivacyPage() {
         <Link href="/" style={{ display: 'inline-block', marginBottom: '1.5rem' }} aria-label="Zaiq home">
           <span className="auth-logo" style={{ marginBottom: 0 }}><ZaiqIcon size={33} /></span>
         </Link>
-        <h1 style={{ fontSize: '1.75rem', marginBottom: '0.4rem' }}>Privacy Policy</h1>
-        <p style={{ color: 'var(--color-muted)', fontSize: '0.88rem', marginBottom: '2rem' }}>
+        <h1 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>Privacy Policy</h1>
+        <p style={{ color: 'var(--color-muted)', fontSize: 'var(--fs-caption)', marginBottom: 'var(--sp-6)' }}>
           Last updated: December 29, 2026
         </p>
         {SECTIONS.map((s) => (
           <section key={s.title} style={{ marginBottom: '1.75rem' }}>
-            <h2 style={{ fontSize: '1.05rem', marginBottom: '0.6rem' }}>{s.title}</h2>
+            <h2 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>{s.title}</h2>
             <ul style={{ margin: 0, paddingLeft: '1.15rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               {s.body.map((p, i) => (
-                <li key={i} style={{ fontSize: '0.9rem', color: 'var(--color-muted)', lineHeight: 1.7 }}>{p}</li>
+                <li key={i} style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.7 }}>{p}</li>
               ))}
             </ul>
           </section>
@@ -85,7 +85,7 @@ export default function PrivacyPage() {
         <Link href="/" className="btn-secondary" style={{ display: 'inline-block', textDecoration: 'none', marginTop: '0.5rem' }}>
           Back to home
         </Link>
-        <p style={{ marginTop: '1.5rem', fontSize: '0.82rem', color: 'var(--color-muted)' }}>
+        <p style={{ marginTop: '1.5rem', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>
           Also see our <Link href="/terms" style={{ color: 'var(--color-text)', textDecoration: 'underline' }}>Terms of Service</Link>.
         </p>
       </div>

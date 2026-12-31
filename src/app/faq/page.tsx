@@ -13,10 +13,10 @@ export default function FaqPage() {
     <InfoPageShell>
       <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
         <div className="eyebrow">FAQ</div>
-        <h1 style={{ fontSize: 'clamp(1.8rem, 4vw, 2.6rem)', fontWeight: 800, letterSpacing: '-0.02em', marginBottom: '0.75rem' }}>
+        <h1 style={{ fontSize: 'var(--fs-display)', fontWeight: 800, letterSpacing: '-0.02em', marginBottom: '0.75rem' }}>
           Questions, answered.
         </h1>
-        <p style={{ color: 'var(--color-muted)', fontSize: '1rem', maxWidth: 620, margin: '0 auto', lineHeight: 1.7 }}>
+        <p style={{ color: 'var(--color-muted)', fontSize: 'var(--fs-body)', maxWidth: 620, margin: '0 auto', lineHeight: 1.7 }}>
           The things people usually ask before starting their plan.
         </p>
       </div>

@@ -7,7 +7,7 @@ export default function AuthLoading() {
     <div className="auth-wrap">
       <div className="signin-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem', padding: '3rem 2rem' }}>
         <LoaderRing size={40} />
-        <p style={{ color: 'var(--color-muted)', fontSize: '0.9rem' }}>Getting things ready…</p>
+        <p style={{ color: 'var(--color-muted)', fontSize: 'var(--fs-caption)' }}>Getting things ready…</p>
       </div>
     </div>
   );

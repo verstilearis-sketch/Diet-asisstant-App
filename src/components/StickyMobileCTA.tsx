@@ -55,7 +55,7 @@ export function StickyMobileCTA() {
         tabIndex={visible ? 0 : -1}
         style={{
           display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
-          width: '100%', padding: '0.85rem', fontSize: '0.95rem', textDecoration: 'none',
+          width: '100%', padding: '0.85rem', fontSize: 'var(--fs-body)', textDecoration: 'none',
         }}
       >
         Get started — it&apos;s free <ArrowRightIcon size={16} />

@@ -53,7 +53,7 @@ export function BodyTypePicker({
             type="button"
             onClick={() => setTab(g)}
             className={`option-card ${tab === g ? 'selected' : ''}`}
-            style={{ flex: 1, justifyContent: 'center', textTransform: 'capitalize', padding: '0.6rem', fontWeight: 600, fontSize: '0.88rem' }}
+            style={{ flex: 1, justifyContent: 'center', textTransform: 'capitalize', padding: '0.6rem', fontWeight: 600, fontSize: 'var(--fs-caption)' }}
           >
             {g}
           </button>
@@ -90,8 +90,8 @@ export function BodyTypePicker({
                   filter: active ? 'none' : 'opacity(0.75)',
                 }}
               />
-              <div style={{ fontSize: '0.72rem', fontWeight: 700, marginTop: '0.35rem' }}>{s.label}</div>
-              <div style={{ fontSize: '0.6rem', color: 'var(--color-muted)', lineHeight: 1.3, marginTop: '0.1rem' }}>{s.desc}</div>
+              <div style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, marginTop: 'var(--sp-1)' }}>{s.label}</div>
+              <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.3, marginTop: '0.1rem' }}>{s.desc}</div>
             </button>
           );
         })}

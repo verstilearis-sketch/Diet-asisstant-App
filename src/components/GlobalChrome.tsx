@@ -29,7 +29,7 @@ export function GlobalChrome() {
           background: 'var(--color-accent)',
           color: '#fff',
           borderRadius: '0 0 0.5rem 0',
-          fontSize: '0.85rem',
+          fontSize: 'var(--fs-caption)',
           fontWeight: 600,
           textDecoration: 'none',
         }}

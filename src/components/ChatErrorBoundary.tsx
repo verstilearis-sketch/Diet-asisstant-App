@@ -70,10 +70,10 @@ export class ChatErrorBoundary extends React.Component<Props, State> {
               <AlertIcon size={18} />
             </span>
             <div>
-              <div style={{ fontSize: '1rem', fontWeight: 700, marginBottom: '0.25rem' }}>
+              <div style={{ fontSize: 'var(--fs-body)', fontWeight: 700, marginBottom: 'var(--sp-1)' }}>
                 Chat ran into a problem
               </div>
-              <p style={{ fontSize: '0.85rem', color: 'var(--color-muted)', lineHeight: 1.55 }}>
+              <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.55 }}>
                 This is usually caused by corrupted local data or a temporary issue.
               </p>
             </div>
@@ -97,9 +97,9 @@ export class ChatErrorBoundary extends React.Component<Props, State> {
           </div>
 
           {process.env.NODE_ENV === 'development' && this.state.error && (
-            <details style={{ marginTop: '1rem', fontSize: '0.75rem', color: 'var(--color-muted)' }}>
+            <details style={{ marginTop: '1rem', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>
               <summary style={{ cursor: 'pointer' }}>Error details</summary>
-              <pre style={{ marginTop: '0.5rem', padding: '0.6rem', background: 'var(--color-surface2)', border: '1px solid var(--color-border)', borderRadius: '6px', overflow: 'auto', maxHeight: '200px', fontSize: '0.7rem' }}>
+              <pre style={{ marginTop: '0.5rem', padding: '0.6rem', background: 'var(--color-surface2)', border: '1px solid var(--color-border)', borderRadius: '6px', overflow: 'auto', maxHeight: '200px', fontSize: 'var(--fs-caption)' }}>
                 {this.state.error.message}
                 {'\n\n'}
                 {this.state.error.stack}

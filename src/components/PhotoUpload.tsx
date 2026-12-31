@@ -132,22 +132,22 @@ export function PhotoUpload({
             // eslint-disable-next-line @next/next/no-img-element
             <img src={value} alt={isBody ? 'Your body photo' : 'Your profile photo'} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           ) : (
-            <span style={{ fontSize: '1.6rem', color: 'var(--color-faint)' }}>+</span>
+            <span style={{ fontSize: 'var(--fs-title)', color: 'var(--color-faint)' }}>+</span>
           )}
         </div>
         <div style={{ flex: 1 }}>
-          <div style={{ fontWeight: 650, fontSize: '0.92rem', marginBottom: '0.25rem' }}>
+          <div style={{ fontWeight: 650, fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>
             {isBody
               ? (value ? 'Body photo added' : 'Add a body photo')
               : (value ? 'Profile photo added' : 'Add your profile photo')}
-            <span style={{ color: 'var(--color-faint)', fontWeight: 500, fontSize: '0.8rem' }}> (optional)</span>
+            <span style={{ color: 'var(--color-faint)', fontWeight: 500, fontSize: 'var(--fs-caption)' }}> (optional)</span>
           </div>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
             {isBody && (
               <button
                 type="button"
                 className="option-card"
-                style={{ padding: '0.6rem 0.9rem', fontSize: '0.82rem', fontWeight: 600, minHeight: 44 }}
+                style={{ padding: '0.6rem 0.9rem', fontSize: 'var(--fs-caption)', fontWeight: 600, minHeight: 44 }}
                 onClick={() => cameraRef.current?.click()}
                 disabled={busy}
               >
@@ -157,7 +157,7 @@ export function PhotoUpload({
             <button
               type="button"
               className="option-card"
-              style={{ padding: '0.6rem 0.9rem', fontSize: '0.82rem', fontWeight: 600, minHeight: 44 }}
+              style={{ padding: '0.6rem 0.9rem', fontSize: 'var(--fs-caption)', fontWeight: 600, minHeight: 44 }}
               onClick={() => inputRef.current?.click()}
               disabled={busy}
             >
@@ -169,14 +169,14 @@ export function PhotoUpload({
               <button
                 type="button"
                 className="option-card"
-                style={{ padding: '0.6rem 0.9rem', fontSize: '0.82rem', fontWeight: 600, minHeight: 44 }}
+                style={{ padding: '0.6rem 0.9rem', fontSize: 'var(--fs-caption)', fontWeight: 600, minHeight: 44 }}
                 onClick={() => onChange(undefined)}
               >
                 Remove
               </button>
             )}
           </div>
-          <div style={{ fontSize: '0.72rem', color: 'var(--color-faint)', marginTop: '0.35rem' }}>
+          <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)', marginTop: 'var(--sp-1)' }}>
             {isBody
               ? 'JPEG or PNG · analysed once, then discarded — never stored'
               : 'JPEG or PNG only · stored securely with your plan · never analysed'}
@@ -184,7 +184,7 @@ export function PhotoUpload({
         </div>
       </div>
       {error && (
-        <div style={{ fontSize: '0.8rem', color: '#dc2626', marginTop: '0.5rem' }}>{error}</div>
+        <div style={{ fontSize: 'var(--fs-caption)', color: '#dc2626', marginTop: 'var(--sp-1)' }}>{error}</div>
       )}
     </div>
   );

@@ -108,7 +108,7 @@ function UsualMealCards({
   };
   if (!location) {
     return (
-      <p style={{ fontSize: '0.88rem', color: 'var(--color-muted)', lineHeight: 1.65 }}>
+      <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65 }}>
         Pick your country and state above and we will suggest what people
         there usually eat — keep the cards that sound like you, discard the rest.
       </p>
@@ -129,8 +129,8 @@ function UsualMealCards({
                 background: 'none', border: 'none', cursor: 'pointer', font: 'inherit',
                 color: 'var(--color-text)', padding: '0.2rem 0', textAlign: 'left',
               }}>
-              <span style={{ fontWeight: 750, fontSize: '0.94rem', flex: 1 }}>{label}</span>
-              <span style={{ fontSize: '0.78rem', color: 'var(--color-muted)' }}>
+              <span style={{ fontWeight: 750, fontSize: 'var(--fs-body)', flex: 1 }}>{label}</span>
+              <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>
                 {keptCount} kept
               </span>
               <span aria-hidden="true" style={{ color: 'var(--color-faint)' }}>{open ? '−' : '+'}</span>
@@ -158,7 +158,7 @@ function UsualMealCards({
                     </div>
                     {c.kept && (
                       <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.35rem', paddingLeft: '0.2rem' }}>
-                        <input className="input-field" style={{ marginBottom: 0, flex: 1, fontSize: '0.82rem', padding: '0.45rem 0.7rem' }}
+                        <input className="input-field" style={{ marginBottom: 0, flex: 1, fontSize: 'var(--fs-caption)', padding: '0.45rem 0.7rem' }}
                           placeholder="Make it specific (optional) — e.g. haak, rajma, chicken"
                           maxLength={60}
                           aria-label={`Exact dish for ${c.text} (optional)`}
@@ -191,7 +191,7 @@ function UsualMealCards({
           </div>
         );
       })}
-      <p style={{ fontSize: '0.78rem', color: 'var(--color-faint)', lineHeight: 1.6 }}>
+      <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)', lineHeight: 1.6 }}>
         These are general patterns, not exact dishes — rice with a veg side,
         roti with dal. The main dish is what counts for your plan; the exact
         sabzi usually does not matter, so there is nothing to type unless you
@@ -233,7 +233,7 @@ function LocationConsent({
     <div style={{ marginTop: '0.8rem' }}>
       {stage === 'ask' && (
         <>
-          <p style={{ fontSize: '0.88rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.7rem' }}>
+          <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.7rem' }}>
             Are you comfortable sharing your location? Timings like sehri,
             iftar and reminders shift across a big province, and IP location
             is often wrong. Zaiq stores only a coarse area and your timezone
@@ -252,7 +252,7 @@ function LocationConsent({
         </>
       )}
       {stage === 'done' && value && (
-        <p style={{ fontSize: '0.85rem', color: 'var(--color-muted)', lineHeight: 1.65 }}>
+        <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65 }}>
           Local time synced ({value.timezone}, coarse area {value.lat}, {value.lng}).
           Timings will follow your local clock.{' '}
           <button type="button" className="mic-note-btn"
@@ -262,14 +262,14 @@ function LocationConsent({
         </p>
       )}
       {stage === 'skipped' && (
-        <p style={{ fontSize: '0.85rem', color: 'var(--color-muted)', lineHeight: 1.65 }}>
+        <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65 }}>
           No problem — Zaiq will use your selected province and device
           timezone, and label timings approximate. You can add location
           later from the Festival tab.
         </p>
       )}
       {stage === 'denied' && (
-        <p style={{ fontSize: '0.85rem', color: 'var(--color-muted)', lineHeight: 1.65 }}>
+        <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65 }}>
           Location is blocked in this browser, so no pop-up can appear.
           Zaiq will use your province and device timezone instead — or
           allow location from the tune / lock icon in the address bar
@@ -302,7 +302,7 @@ function ReligionQuestion({
       </span>
       {stage === 'ask' && (
         <>
-          <p style={{ fontSize: '0.88rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.7rem' }}>
+          <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.7rem' }}>
             Are you comfortable sharing your religion? It only helps Zaiq
             plan around your fasting days and festivals — always asking
             first before adapting anything. You can skip this, and change
@@ -321,7 +321,7 @@ function ReligionQuestion({
         </>
       )}
       {stage === 'skipped' && (
-        <p style={{ fontSize: '0.85rem', color: 'var(--color-muted)', lineHeight: 1.65 }}>
+        <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65 }}>
           No problem — nothing stored, no occasion prompts, and your plan
           works fully without it. You can add it later from the Festival
           tab if you ever want to.
@@ -329,7 +329,7 @@ function ReligionQuestion({
       )}
       {stage === 'options' && (
         <>
-          <p style={{ fontSize: '0.85rem', color: 'var(--color-muted)', lineHeight: 1.6, marginBottom: '0.6rem' }}>
+          <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6, marginBottom: '0.6rem' }}>
             Thank you. Zaiq will only offer occasions for what you pick,
             and always confirm before adapting your plan.
           </p>
@@ -375,7 +375,7 @@ function HealthyAdditions({
       <span className="input-label" style={{ marginBottom: '0.35rem', display: 'block' }}>
         Healthy additions
       </span>
-      <p style={{ fontSize: '0.85rem', color: 'var(--color-muted)', lineHeight: 1.6, marginBottom: '0.7rem' }}>
+      <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6, marginBottom: '0.7rem' }}>
         A few good things we can weave into your plan — drinks included.
         Keep the ones you like, switch off the rest. Groups that fit your
         goal are open; everything else is one tap away.
@@ -404,8 +404,8 @@ function HealthyAdditions({
                   background: 'none', border: 'none', cursor: 'pointer', font: 'inherit',
                   color: 'var(--color-text)', padding: '0.15rem 0', textAlign: 'left',
                 }}>
-                <span style={{ fontWeight: 750, fontSize: '0.92rem', flex: 1 }}>{group}</span>
-                <span style={{ fontSize: '0.76rem', color: 'var(--color-muted)' }}>
+                <span style={{ fontWeight: 750, fontSize: 'var(--fs-body)', flex: 1 }}>{group}</span>
+                <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>
                   {keptInGroup} kept
                 </span>
                 <span aria-hidden="true" style={{ color: 'var(--color-faint)' }}>{open ? '−' : '+'}</span>
@@ -423,12 +423,12 @@ function HealthyAdditions({
                         onClick={() => toggle(c.id)}
                         style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.25rem' }}>
                         <span style={{ display: 'flex', justifyContent: 'space-between', width: '100%', gap: '0.5rem' }}>
-                          <span style={{ fontWeight: 700, fontSize: '0.88rem' }}>{c.question}</span>
-                          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: on ? 'var(--color-accent)' : 'var(--color-faint)' }}>
+                          <span style={{ fontWeight: 700, fontSize: 'var(--fs-caption)' }}>{c.question}</span>
+                          <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, color: on ? 'var(--color-accent)' : 'var(--color-faint)' }}>
                             {on ? 'Yes' : 'No'}
                           </span>
                         </span>
-                        <span style={{ fontSize: '0.76rem', color: 'var(--color-muted)', lineHeight: 1.5 }}>{c.benefit}</span>
+                        <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.5 }}>{c.benefit}</span>
                       </button>
                     );
                   })}
@@ -515,14 +515,14 @@ function WaterIntake({
             style={{ padding: '0.45rem 0.8rem' }}
             onClick={() => onChange({ waterGlassesPerDay: Math.min(20, glasses + 1) })}>+</button>
         </div>
-        <span style={{ fontSize: '0.82rem', color: 'var(--color-muted)' }}>
+        <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>
           {waterUnit === 'glasses'
             ? `about ${formatWater(glassesToLiters(glasses), 'litres')} (1 glass = 250 ml)`
             : `${glasses} glasses (1 glass = 250 ml)`}
         </span>
       </div>
       {gap && (
-        <p style={{ fontSize: '0.85rem', color: 'var(--color-muted)', lineHeight: 1.65, marginTop: '0.6rem' }}>
+        <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginTop: '0.6rem' }}>
           {gap.message}
         </p>
       )}
@@ -532,32 +532,32 @@ function WaterIntake({
           className={`option-card ${pref.enabled ? 'selected' : ''}`}
           onClick={() => setPref({ enabled: !pref.enabled })}
           style={{ width: '100%', justifyContent: 'space-between' }}>
-          <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>Remind me to drink water</span>
-          <span style={{ fontSize: '0.78rem', fontWeight: 700, color: pref.enabled ? 'var(--color-accent)' : 'var(--color-faint)' }}>
+          <span style={{ fontWeight: 700, fontSize: 'var(--fs-caption)' }}>Remind me to drink water</span>
+          <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, color: pref.enabled ? 'var(--color-accent)' : 'var(--color-faint)' }}>
             {pref.enabled ? 'On' : 'Off'}
           </span>
         </button>
         {pref.enabled && (
           <div className="fade-in-up" style={{ marginTop: '0.8rem', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
             <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--color-muted)' }}>Every</span>
+              <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>Every</span>
               <span className="segmented" role="group" aria-label="Reminder interval" style={{ padding: '0.2rem' }}>
                 {[1, 2, 3].map((h) => (
                   <button key={h} type="button" aria-pressed={pref.intervalHours === h}
                     className={`tab-btn ${pref.intervalHours === h ? 'tab-btn-active' : 'tab-btn-inactive'}`}
-                    style={{ padding: '0.35rem 0.9rem', fontSize: '0.8rem' }}
+                    style={{ padding: '0.35rem 0.9rem', fontSize: 'var(--fs-caption)' }}
                     onClick={() => setPref({ intervalHours: h })}>
                     {h}h
                   </button>
                 ))}
               </span>
-              <span style={{ fontSize: '0.85rem', color: 'var(--color-muted)' }}>from</span>
+              <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>from</span>
               <select aria-label="First reminder hour" value={pref.startHour}
                 onChange={(e) => setPref({ startHour: Number(e.target.value) })}
                 style={{ padding: '0.4rem 0.5rem', borderRadius: '0.6rem' }}>
                 {[6, 7, 8, 9, 10].map((h) => <option key={h} value={h}>{h}:00</option>)}
               </select>
-              <span style={{ fontSize: '0.85rem', color: 'var(--color-muted)' }}>to</span>
+              <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>to</span>
               <select aria-label="Last reminder hour" value={pref.endHour}
                 onChange={(e) => setPref({ endHour: Number(e.target.value) })}
                 style={{ padding: '0.4rem 0.5rem', borderRadius: '0.6rem' }}>
@@ -579,14 +579,14 @@ function WaterIntake({
                 Enable browser notifications
               </button>
             </div>
-            <p style={{ fontSize: '0.78rem', color: 'var(--color-faint)', lineHeight: 1.6 }}>
+            <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)', lineHeight: 1.6 }}>
               Calendar reminders reach your phone reliably, even with Zaiq
               closed. Browser notifications work while Zaiq is open — always-on
               phone push arrives with the app version later. Switch this off
               any time; we will not keep asking.
             </p>
             {notifNote && (
-              <p role="status" style={{ fontSize: '0.82rem', color: 'var(--color-muted)', lineHeight: 1.6 }}>
+              <p role="status" style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6 }}>
                 {notifNote}
               </p>
             )}
@@ -916,7 +916,7 @@ export default function OnboardingPage() {
   if (!authChecked) {
     return (
       <div className="page-shell" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60svh' }}>
-        <p style={{ color: 'var(--color-muted)', fontSize: '0.95rem' }}>Checking your sign-in…</p>
+        <p style={{ color: 'var(--color-muted)', fontSize: 'var(--fs-body)' }}>Checking your sign-in…</p>
       </div>
     );
   }
@@ -1002,8 +1002,8 @@ export default function OnboardingPage() {
             <div className="progress-bar-fill" style={{ width: `${((step - 1) / (STEPS.length - 1)) * 100}%` }} />
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.45rem' }}>
-            <span style={{ fontSize: '0.78rem', color: 'var(--color-muted)' }}>Step {step} of {STEPS.length}</span>
-            <span style={{ fontSize: '0.78rem', color: 'var(--color-accent)', fontWeight: 700 }}>{STEPS[step - 1]?.label}</span>
+            <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>Step {step} of {STEPS.length}</span>
+            <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-accent)', fontWeight: 700 }}>{STEPS[step - 1]?.label}</span>
           </div>
         </div>
       </header>
@@ -1013,8 +1013,8 @@ export default function OnboardingPage() {
 
         {step === 1 && (
           <div className="fade-in-up" key="s1">
-            <h2 style={{ fontSize: '1.7rem', marginBottom: '0.4rem' }}>Tell us about yourself</h2>
-            <p style={{ color: 'var(--color-muted)', marginBottom: '1.75rem', fontSize: '0.95rem' }}>
+            <h2 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>Tell us about yourself</h2>
+            <p style={{ color: 'var(--color-muted)', marginBottom: '1.75rem', fontSize: 'var(--fs-body)' }}>
               Used to calculate your precise calorie and nutrition needs.
             </p>
 
@@ -1035,7 +1035,7 @@ export default function OnboardingPage() {
                     <button key={g} type="button" aria-pressed={profile.gender === g}
                       className={`option-card ${profile.gender === g ? 'selected' : ''}`}
                       onClick={() => update('gender', g)}
-                      style={{ flex: 1, justifyContent: 'center', textTransform: 'capitalize', padding: '0.7rem', fontWeight: 600, fontSize: '0.9rem' }}>
+                      style={{ flex: 1, justifyContent: 'center', textTransform: 'capitalize', padding: '0.7rem', fontWeight: 600, fontSize: 'var(--fs-caption)' }}>
                       {g}
                     </button>
                   ))}
@@ -1083,7 +1083,7 @@ export default function OnboardingPage() {
                       {(['cm', 'ft'] as const).map((u) => (
                         <button key={u} type="button" aria-pressed={heightUnit === u}
                           className={`tab-btn ${heightUnit === u ? 'tab-btn-active' : 'tab-btn-inactive'}`}
-                          style={{ padding: '0.25rem 0.7rem', fontSize: '0.75rem' }}
+                          style={{ padding: '0.25rem 0.7rem', fontSize: 'var(--fs-caption)' }}
                           onClick={() => switchHeightUnit(u)}>
                           {u === 'cm' ? 'cm' : 'ft / in'}
                         </button>
@@ -1114,7 +1114,7 @@ export default function OnboardingPage() {
                       {(['kg', 'lb'] as const).map((u) => (
                         <button key={u} type="button" aria-pressed={weightUnit === u}
                           className={`tab-btn ${weightUnit === u ? 'tab-btn-active' : 'tab-btn-inactive'}`}
-                          style={{ padding: '0.25rem 0.7rem', fontSize: '0.75rem' }}
+                          style={{ padding: '0.25rem 0.7rem', fontSize: 'var(--fs-caption)' }}
                           onClick={() => setWeightUnit(u)}>
                           {u}
                         </button>
@@ -1147,7 +1147,7 @@ export default function OnboardingPage() {
               {profile.age != null && Number.isFinite(profile.age) && profile.age < MINIMUM_AGE && (
                 <div role="alert" className="glass-card" style={{
                   padding: '1rem 1.2rem', borderLeft: '4px solid #dc2626',
-                  fontSize: '0.87rem', lineHeight: 1.65,
+                  fontSize: 'var(--fs-caption)', lineHeight: 1.65,
                 }}>
                   <strong>Zaiq is for adults aged 18 and over.</strong>{' '}
                   Calorie targets here are adult equations, so we can&apos;t create a plan
@@ -1171,16 +1171,16 @@ export default function OnboardingPage() {
                     }}>
                       <AlertIcon size={18} />
                     </span>
-                    <div style={{ fontWeight: 750, fontSize: '0.98rem' }}>{targetConsult.title}</div>
+                    <div style={{ fontWeight: 750, fontSize: 'var(--fs-body)' }}>{targetConsult.title}</div>
                   </div>
-                  <p style={{ fontSize: '0.87rem', color: 'var(--color-muted)', lineHeight: 1.7, marginBottom: '0.6rem' }}>
+                  <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.7, marginBottom: '0.6rem' }}>
                     {targetConsult.body}
                   </p>
-                  <p style={{ fontSize: '0.87rem', lineHeight: 1.7, marginBottom: targetConsult.foot ? '0.6rem' : 0 }}>
+                  <p style={{ fontSize: 'var(--fs-caption)', lineHeight: 1.7, marginBottom: targetConsult.foot ? '0.6rem' : 0 }}>
                     <strong style={{ color: 'var(--color-accent)' }}>{targetConsult.suggestion}</strong>
                   </p>
                   {targetConsult.foot && (
-                    <p style={{ fontSize: '0.82rem', color: 'var(--color-muted)', lineHeight: 1.65, fontStyle: 'italic' }}>
+                    <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, fontStyle: 'italic' }}>
                       {targetConsult.foot}
                     </p>
                   )}
@@ -1192,7 +1192,7 @@ export default function OnboardingPage() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.8rem' }}>
                     <div>
                       <div className="metric-label">Your BMI</div>
-                      <div style={{ fontSize: '1.9rem', fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--color-accent)' }}>{bmi}</div>
+                      <div style={{ fontSize: 'var(--fs-display)', fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--color-accent)' }}>{bmi}</div>
                     </div>
                     <span className={`badge ${bmi < 18.5 ? 'badge-indigo' : bmi < 25 ? 'badge-green' : 'badge-amber'}`}>
                       {getBMICategory(bmi)}
@@ -1204,7 +1204,7 @@ export default function OnboardingPage() {
                       background: bmi < 18.5 ? '#4f46e5' : bmi < 25 ? 'var(--color-accent)' : bmi < 30 ? '#d97706' : '#dc2626',
                     }} />
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.35rem', fontSize: '0.7rem', color: 'var(--color-faint)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.35rem', fontSize: 'var(--fs-caption)', color: 'var(--color-faint)' }}>
                     <span>Underweight</span><span>Healthy</span><span>Overweight</span><span>Obese</span>
                   </div>
                 </div>
@@ -1215,7 +1215,7 @@ export default function OnboardingPage() {
                   Profile photo
                 </span>
                 <PhotoUpload value={profile.photoUrl} onChange={(v) => update('photoUrl', v)} />
-                <p style={{ fontSize: '0.75rem', color: 'var(--color-muted)', marginTop: '0.5rem', lineHeight: 1.5 }}>
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', marginTop: 'var(--sp-1)', lineHeight: 1.5 }}>
                   {googlePhoto && profile.photoUrl === googlePhoto
                     ? 'This is your Google profile photo — replace or remove it anytime. '
                     : ''}
@@ -1228,7 +1228,7 @@ export default function OnboardingPage() {
                   Body photo <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}>(optional, separate from your profile photo)</span>
                 </span>
                 <PhotoUpload variant="body" value={bodyPhoto} onChange={handleBodyPhoto} />
-                <p style={{ fontSize: '0.75rem', color: 'var(--color-muted)', marginTop: '0.5rem', lineHeight: 1.5 }}>
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', marginTop: 'var(--sp-1)', lineHeight: 1.5 }}>
                   A full-figure photo helps the AI estimate your body type and pre-select
                   the closest figure below — you confirm or change it. It&apos;s an estimate,
                   not a measurement. The photo is analysed once and discarded; it is never
@@ -1236,7 +1236,7 @@ export default function OnboardingPage() {
                   Skip it and pick a figure yourself if you prefer.
                 </p>
                 {bodyEstimateFailed && !estimatingBodyType && (
-                  <p style={{ fontSize: '0.8rem', color: '#d97706', marginTop: '0.5rem', lineHeight: 1.5 }}>
+                  <p style={{ fontSize: 'var(--fs-caption)', color: '#d97706', marginTop: 'var(--sp-1)', lineHeight: 1.5 }}>
                     We couldn&apos;t estimate from that photo — no problem, just pick the
                     closest figure below yourself.
                   </p>
@@ -1244,7 +1244,7 @@ export default function OnboardingPage() {
               </div>
 
               {profile.bodyAnalysis && !estimatingBodyType && (
-                <div style={{ background: 'var(--color-surface2)', borderRadius: '0.8rem', padding: '0.9rem 1rem', fontSize: '0.82rem', lineHeight: 1.6 }}>
+                <div style={{ background: 'var(--color-surface2)', borderRadius: '0.8rem', padding: '0.9rem 1rem', fontSize: 'var(--fs-caption)', lineHeight: 1.6 }}>
                   <div style={{ fontWeight: 700, marginBottom: '0.35rem' }}>Body analysis from your photo</div>
                   {profile.bodyAnalysis.summary && <p style={{ margin: '0 0 0.5rem' }}>{profile.bodyAnalysis.summary}</p>}
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.3rem 1rem' }}>
@@ -1256,7 +1256,7 @@ export default function OnboardingPage() {
                   {profile.bodyAnalysis.focusAreas.length > 0 && (
                     <p style={{ margin: '0.5rem 0 0' }}>Plan focus: {profile.bodyAnalysis.focusAreas.join(' · ')}</p>
                   )}
-                  <p style={{ margin: '0.5rem 0 0', color: 'var(--color-muted)', fontSize: '0.75rem' }}>
+                  <p style={{ margin: '0.5rem 0 0', color: 'var(--color-muted)', fontSize: 'var(--fs-caption)' }}>
                     Rough visual estimate, not a measurement. Your photo was discarded — only this analysis is saved, and your plan and coach use it.
                   </p>
                 </div>
@@ -1266,7 +1266,7 @@ export default function OnboardingPage() {
                 <span className="input-label" style={{ marginBottom: '0.35rem', display: 'block' }}>
                   Which figure is closest to your body type?
                 </span>
-                <p style={{ fontSize: '0.8rem', color: 'var(--color-muted)', marginBottom: '0.9rem', lineHeight: 1.6 }}>
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', marginBottom: 'var(--sp-1)', lineHeight: 1.6 }}>
                   This refines your calorie math — the figure maps to an estimated body-fat percentage,
                   which tunes your BMR beyond height and weight alone.
                   {estimatingBodyType && (
@@ -1288,7 +1288,7 @@ export default function OnboardingPage() {
                 <span className="input-label" style={{ marginBottom: '0.35rem', display: 'block' }}>
                   How is your metabolism?
                 </span>
-                <p style={{ fontSize: '0.8rem', color: 'var(--color-muted)', marginBottom: '0.9rem', lineHeight: 1.6 }}>
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', marginBottom: 'var(--sp-1)', lineHeight: 1.6 }}>
                   Pick the one that sounds most like you — for example, do you eat very little and stay
                   the same, or could you eat a feast and still not gain? Your answer nudges your daily
                   calorie target up or down.
@@ -1299,8 +1299,8 @@ export default function OnboardingPage() {
                       className={`option-card ${profile.metabolism === m.value ? 'selected' : ''}`}
                       onClick={() => update('metabolism', m.value)}
                       style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.2rem' }}>
-                      <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>{m.label}</span>
-                      <span style={{ fontSize: '0.78rem', color: 'var(--color-muted)', lineHeight: 1.5 }}>{m.desc}</span>
+                      <span style={{ fontWeight: 700, fontSize: 'var(--fs-caption)' }}>{m.label}</span>
+                      <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.5 }}>{m.desc}</span>
                     </button>
                   ))}
                 </div>
@@ -1311,8 +1311,8 @@ export default function OnboardingPage() {
 
         {step === 2 && (
           <div className="fade-in-up" key="s2">
-            <h2 style={{ fontSize: '1.7rem', marginBottom: '0.4rem' }}>What's your main goal?</h2>
-            <p style={{ color: 'var(--color-muted)', marginBottom: '1.75rem', fontSize: '0.95rem' }}>
+            <h2 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>What's your main goal?</h2>
+            <p style={{ color: 'var(--color-muted)', marginBottom: '1.75rem', fontSize: 'var(--fs-body)' }}>
               Your entire plan is built around this objective.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem', marginBottom: '1.75rem' }}>
@@ -1330,8 +1330,8 @@ export default function OnboardingPage() {
                     <g.icon size={19} />
                   </span>
                   <span>
-                    <span style={{ display: 'block', fontWeight: 650, marginBottom: '0.15rem', fontSize: '0.95rem' }}>{g.label}</span>
-                    <span style={{ display: 'block', fontSize: '0.84rem', color: 'var(--color-muted)' }}>{g.desc}</span>
+                    <span style={{ display: 'block', fontWeight: 650, marginBottom: '0.15rem', fontSize: 'var(--fs-body)' }}>{g.label}</span>
+                    <span style={{ display: 'block', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>{g.desc}</span>
                   </span>
                   {profile.goal === g.value && (
                     <span style={{ marginLeft: 'auto', color: 'var(--color-accent)' }}><CheckIcon size={18} /></span>
@@ -1348,13 +1348,13 @@ export default function OnboardingPage() {
                 <span className="segmented" role="group" aria-label="Timeline" style={{ padding: '0.2rem' }}>
                   <button type="button" aria-pressed={profile.timelineMonths != null}
                     className={`tab-btn ${profile.timelineMonths != null ? 'tab-btn-active' : 'tab-btn-inactive'}`}
-                    style={{ padding: '0.35rem 0.9rem', fontSize: '0.8rem' }}
+                    style={{ padding: '0.35rem 0.9rem', fontSize: 'var(--fs-caption)' }}
                     onClick={() => update('timelineMonths', profile.timelineMonths ?? 3)}>
                     Set months
                   </button>
                   <button type="button" aria-pressed={profile.timelineMonths == null}
                     className={`tab-btn ${profile.timelineMonths == null ? 'tab-btn-active' : 'tab-btn-inactive'}`}
-                    style={{ padding: '0.35rem 0.9rem', fontSize: '0.8rem' }}
+                    style={{ padding: '0.35rem 0.9rem', fontSize: 'var(--fs-caption)' }}
                     onClick={() => update('timelineMonths', undefined)}>
                     No timeline
                   </button>
@@ -1374,7 +1374,7 @@ export default function OnboardingPage() {
                   {profile.weightKg != null && profile.targetWeightKg != null && profile.targetWeightKg !== profile.weightKg && (() => {
                     const perMonth = Math.abs(profile.weightKg - profile.targetWeightKg) / profile.timelineMonths;
                     return (
-                      <p style={{ fontSize: '0.82rem', color: 'var(--color-muted)', lineHeight: 1.6, marginTop: '0.55rem' }}>
+                      <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6, marginTop: '0.55rem' }}>
                         That is about <strong style={{ color: 'var(--color-text)' }}>{perMonth.toFixed(1)} kg a month</strong>.
                         {perMonth > 2.2
                           ? ' Faster than roughly 0.5 kg a week usually costs muscle, not just fat — your plan will pace itself safely either way.'
@@ -1384,7 +1384,7 @@ export default function OnboardingPage() {
                   })()}
                 </>
               ) : (
-                <p style={{ fontSize: '0.82rem', color: 'var(--color-muted)', lineHeight: 1.6 }}>
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6 }}>
                   No deadline — your plan uses the standard safe pace for your goal.
                 </p>
               )}
@@ -1394,8 +1394,8 @@ export default function OnboardingPage() {
 
         {step === 3 && (
           <div className="fade-in-up" key="s3">
-            <h2 style={{ fontSize: '1.7rem', marginBottom: '0.4rem' }}>Your lifestyle</h2>
-            <p style={{ color: 'var(--color-muted)', marginBottom: '1.75rem', fontSize: '0.95rem' }}>
+            <h2 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>Your lifestyle</h2>
+            <p style={{ color: 'var(--color-muted)', marginBottom: '1.75rem', fontSize: 'var(--fs-body)' }}>
               The more accurate you are, the better your plan.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.4rem' }}>
@@ -1407,8 +1407,8 @@ export default function OnboardingPage() {
                       className={`option-card ${profile.activityLevel === a.value ? 'selected' : ''}`}
                       onClick={() => update('activityLevel', a.value)}>
                       <span>
-                        <span style={{ display: 'block', fontWeight: 650, fontSize: '0.93rem', marginBottom: '0.1rem' }}>{a.label}</span>
-                        <span style={{ display: 'block', fontSize: '0.8rem', color: 'var(--color-muted)' }}>{a.desc}</span>
+                        <span style={{ display: 'block', fontWeight: 650, fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>{a.label}</span>
+                        <span style={{ display: 'block', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>{a.desc}</span>
                       </span>
                       {profile.activityLevel === a.value && (
                         <span style={{ marginLeft: 'auto', color: 'var(--color-accent)' }}><CheckIcon size={18} /></span>
@@ -1434,7 +1434,7 @@ export default function OnboardingPage() {
                     <input id="lifestyle-stress" type="range" min={1} max={5} step={1}
                       value={profile.stressLevel ?? 3}
                       onChange={(e) => update('stressLevel', +e.target.value)} style={{ flex: 1 }} />
-                    <span style={{ color: 'var(--color-accent)', fontWeight: 650, minWidth: '4.5rem', fontSize: '0.82rem' }}>
+                    <span style={{ color: 'var(--color-accent)', fontWeight: 650, minWidth: '4.5rem', fontSize: 'var(--fs-caption)' }}>
                       {MOODS[(profile.stressLevel ?? 3) - 1]}
                     </span>
                   </div>
@@ -1451,7 +1451,7 @@ export default function OnboardingPage() {
                   ].map((w) => (
                     <button key={w.v} type="button"
                       className={`option-card ${profile.workType === w.v ? 'selected' : ''}`}
-                      style={{ flex: 1, justifyContent: 'center', padding: '0.7rem 0.5rem', fontSize: '0.86rem', fontWeight: 600 }}
+                      style={{ flex: 1, justifyContent: 'center', padding: '0.7rem 0.5rem', fontSize: 'var(--fs-caption)', fontWeight: 600 }}
                       onClick={() => update('workType', w.v)}>
                       {w.l}
                     </button>
@@ -1459,7 +1459,7 @@ export default function OnboardingPage() {
                 </div>
                 {profile.workType === 'mixed' && (
                   <div className="fade-in-up" style={{ marginTop: '0.7rem' }}>
-                    <span className="input-label" style={{ fontSize: '0.8rem' }}>How does your week split?</span>
+                    <span className="input-label" style={{ fontSize: 'var(--fs-caption)' }}>How does your week split?</span>
                     <div style={{ display: 'flex', gap: '0.6rem' }}>
                       {[
                         { v: 'mostly_desk', l: 'Mostly desk' },
@@ -1468,7 +1468,7 @@ export default function OnboardingPage() {
                       ].map((m) => (
                         <button key={m.v} type="button"
                           className={`option-card ${(profile.workMix || 'balanced') === m.v ? 'selected' : ''}`}
-                          style={{ flex: 1, justifyContent: 'center', padding: '0.6rem 0.4rem', fontSize: '0.8rem', fontWeight: 600 }}
+                          style={{ flex: 1, justifyContent: 'center', padding: '0.6rem 0.4rem', fontSize: 'var(--fs-caption)', fontWeight: 600 }}
                           onClick={() => update('workMix', m.v)}>
                           {m.l}
                         </button>
@@ -1483,8 +1483,8 @@ export default function OnboardingPage() {
 
         {step === 4 && (
           <div className="fade-in-up" key="s4">
-            <h2 style={{ fontSize: '1.7rem', marginBottom: '0.4rem' }}>Preferences & location</h2>
-            <p style={{ color: 'var(--color-muted)', marginBottom: '1.75rem', fontSize: '0.95rem' }}>
+            <h2 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>Preferences & location</h2>
+            <p style={{ color: 'var(--color-muted)', marginBottom: '1.75rem', fontSize: 'var(--fs-body)' }}>
               We'll shape meals around your budget, taste and what's available near you.
             </p>
 
@@ -1511,8 +1511,8 @@ export default function OnboardingPage() {
                       className={`option-card ${(profile.budget || 'moderate') === b.value ? 'selected' : ''}`}
                       onClick={() => update('budget', b.value)}
                       style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.2rem' }}>
-                      <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>{b.label}</span>
-                      <span style={{ fontSize: '0.76rem', color: 'var(--color-muted)', lineHeight: 1.5 }}>{b.desc}</span>
+                      <span style={{ fontWeight: 700, fontSize: 'var(--fs-caption)' }}>{b.label}</span>
+                      <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.5 }}>{b.desc}</span>
                     </button>
                   ))}
                 </div>
@@ -1526,8 +1526,8 @@ export default function OnboardingPage() {
                       className={`option-card ${(profile.cuisineMix || 'local') === c.value ? 'selected' : ''}`}
                       onClick={() => update('cuisineMix', c.value)}
                       style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.2rem' }}>
-                      <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>{c.label}</span>
-                      <span style={{ fontSize: '0.76rem', color: 'var(--color-muted)', lineHeight: 1.5 }}>{c.desc}</span>
+                      <span style={{ fontWeight: 700, fontSize: 'var(--fs-caption)' }}>{c.label}</span>
+                      <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.5 }}>{c.desc}</span>
                     </button>
                   ))}
                 </div>
@@ -1619,8 +1619,8 @@ export default function OnboardingPage() {
 
         {step === 5 && (
           <div className="fade-in-up" key="s5">
-            <h2 style={{ fontSize: '1.7rem', marginBottom: '0.4rem' }}>Health, if you want to share it</h2>
-            <p style={{ color: 'var(--color-muted)', marginBottom: '1.75rem', fontSize: '0.95rem' }}>
+            <h2 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>Health, if you want to share it</h2>
+            <p style={{ color: 'var(--color-muted)', marginBottom: '1.75rem', fontSize: 'var(--fs-body)' }}>
               Optional — skip anything. It only helps Zaiq encourage the
               right foods and limit the wrong ones for you.
             </p>
@@ -1641,17 +1641,17 @@ export default function OnboardingPage() {
             }}>
               <BrainIcon size={36} />
             </div>
-            <h2 style={{ fontSize: '1.6rem', marginBottom: '0.6rem' }}>
+            <h2 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>
               {profile.name ? `Building ${profile.name.split(' ')[0]}'s personalized plan` : 'Building your personalized plan'}
             </h2>
-            <p style={{ color: 'var(--color-muted)', marginBottom: '2.25rem', fontSize: '0.98rem' }}>
+            <p style={{ color: 'var(--color-muted)', marginBottom: '2.25rem', fontSize: 'var(--fs-body)' }}>
               Analyzing your profile and crafting your 7-day meal plan.
             </p>
 
             <div style={{ margin: '0 auto 1.25rem', width: 34, height: 34 }}>
               <LoaderRing size={34} />
             </div>
-            {generating && <div style={{ marginTop: '1rem', fontSize: '0.85rem', color: 'var(--color-muted)' }}>Putting your week together…</div>}
+            {generating && <div style={{ marginTop: '1rem', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>Putting your week together…</div>}
             {saveError && (
               <div className="error-box" style={{ maxWidth: 380, margin: '1.5rem auto 0', textAlign: 'left' }}>
                 {saveError}
