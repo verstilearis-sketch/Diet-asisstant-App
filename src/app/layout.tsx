@@ -25,10 +25,9 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f3f4ee' },
-    { media: '(prefers-color-scheme: dark)', color: '#0c120f' },
-  ],
+  // Light is the default theme on every device, so the browser
+  // chrome matches it even on a system-dark phone.
+  themeColor: '#f3f4ee',
 };
 
 export const metadata: Metadata = {

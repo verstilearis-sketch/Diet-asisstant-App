@@ -31,9 +31,9 @@ const ICONS: Record<ThemeChoice, (p: { size?: number }) => React.ReactNode> = {
 
 /**
  * Calm segmented theme switch — solid sage track, solid ink pill,
- * same language as every other segmented control. Follows the
- * system until the person picks; the pick is remembered locally
- * and every toggle on the page stays in step.
+ * same language as every other segmented control. Light until the
+ * person picks dark or match-system; the pick is remembered
+ * locally and every toggle on the page stays in step.
  */
 function subscribe(onChange: () => void) {
   window.addEventListener(THEME_EVENT, onChange);
@@ -48,7 +48,7 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
   const choice = useSyncExternalStore(
     subscribe,
     () => parseThemeChoice(localStorage.getItem(THEME_STORAGE_KEY)),
-    () => 'system' as ThemeChoice,
+    () => 'light' as ThemeChoice,
   );
 
   const apply = useCallback((next: ThemeChoice) => {

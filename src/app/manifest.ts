@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
       'Get a personalized diet plan based on your goals, lifestyle, and location. Powered by smart AI nutrition science.',
     start_url: '/',
     display: 'standalone',
-    background_color: '#ffffff',
-    theme_color: '#177245',
+    background_color: '#f3f4ee',
+    theme_color: '#f3f4ee',
     icons: [
       {
         src: '/icons/icon-192.png',

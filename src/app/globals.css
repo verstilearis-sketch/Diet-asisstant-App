@@ -3180,3 +3180,43 @@ small, .metric-label, .caption { font-size: var(--fs-caption); }
   .hac-panel { left: 1rem; right: 1rem; width: auto; }
   .hac-status { margin-top: 0.15rem; }
 }
+
+/* ── Phone type scale (31 Dec 2026) ─────────────────────────────
+   Slex: "the text size in the phone is way big, it looks too
+   messy and unusual." Root cause: the four-size system had no
+   phone step — --fs-display is clamp(2.5rem, 6vw, 4rem), whose
+   40px floor applies even at 360px, and --fs-title was 24px, so
+   every heading, dish name, swipe title and big number rendered
+   laptop-sized on a phone. Below is the phone step of the same
+   four sizes, plus the few surfaces that borrow a bigger size
+   than their job needs. All inside max-width 640px, so laptop
+   rendering is pixel-identical. */
+@media (max-width: 640px) {
+  :root {
+    --fs-display: 1.875rem;  /* 30px hero / single big number (was 40px floor) */
+    --fs-title: 1.25rem;     /* 20px section + step headings (was 24px) */
+    --fs-body: 0.9375rem;    /* 15px body (was 16px) */
+    --fs-caption: 0.78125rem; /* 12.5px captions (was 13px) */
+  }
+  body { line-height: 1.55; }
+
+  /* Section headings sit one step above card titles, not at
+     hero size. */
+  .section-head h2, .meal-hero-head h2 { font-size: 1.375rem; line-height: 1.2; }
+
+  /* Card titles: dish names and sequential-card headings are
+     card titles, not headlines. */
+  .meal-option-card h3 { font-size: 1.125rem; line-height: 1.3; }
+  .seq-card-title { font-size: 1.125rem; }
+  .health-swipe-title { font-size: 1.5rem; line-height: 1.2; }
+
+  /* Big numbers stay the dominant element of their tile, just
+     sized for a half-width phone tile. */
+  .metric-value, .kpi-value, .gauge-value, .tracker-num { font-size: 1.625rem; }
+
+  /* Inputs stay 16px so iOS never auto-zooms on focus. */
+  input, select, textarea,
+  .input-field, .input, .hac-input, .usual-card-input, .dob-select {
+    font-size: 16px;
+  }
+}
