@@ -11,6 +11,11 @@ import type { SavedPlan, ExtraMeal, ExerciseEntry } from '@/lib/storage';
 import type { Meal } from '@/lib/ai-engine';
 import { getMealAlternatives, generateDietPlan, mealWhy, detectRegion, type MealType } from '@/lib/ai-engine';
 import { portionGuide } from '@/lib/portions';
+import {
+  usualPlanOptions, inventoryMealOptions, ownSuggestionMeal,
+  type MealChangeOption,
+} from '@/lib/usual-meals';
+import type { UsualMealSlot } from '@/lib/calculations';
 import { checkAdaptation, type AdaptationCheck } from '@/lib/adaptive';
 import { buildWeeklyReview } from '@/lib/weekly-review';
 import { type FestivalFood } from '@/lib/festivals';
@@ -118,6 +123,11 @@ const TABS = [
   { id: 'festival', label: 'Festival mode', icon: PartyIcon, group: 'Menu' },
   { id: 'accounts', label: 'Profile', icon: TargetIcon, group: 'Menu', dock: true },
 ] as const;
+
+const SLOT_OF: Record<string, UsualMealSlot> = {
+  breakfast: 'breakfast', morningSnack: 'snack', lunch: 'lunch',
+  afternoonSnack: 'snack', dinner: 'dinner',
+};
 
 const MOODS = [
   { v: 'great', label: 'Great', icon: LaughIcon },
@@ -778,6 +788,27 @@ export default function DashboardPage() {
     }
   };
 
+  // Change one meal from Home: usual option, inventory choice or the
+  // user's own suggestion. Home cooking continues either way.
+  const optionToMeal = (option: MealChangeOption): Meal => ({
+    name: option.name, description: option.description,
+    calories: option.calories, protein: option.protein,
+    carbs: option.carbs, fat: option.fat,
+    prepTime: 'Home', emoji: '', tags: [],
+  });
+
+  const handleChangeMeal = (index: number, option: MealChangeOption) => {
+    void handleSwapMeal(MEAL_META[index].key, optionToMeal(option));
+  };
+
+  const handleOwnSuggestion = (index: number, text: string): string | null => {
+    if (!savedPlan) return 'Not possible right now.';
+    const result = ownSuggestionMeal(savedPlan.profile, SLOT_OF[MEAL_META[index].key], text);
+    if (!result.possible) return result.reason;
+    void handleSwapMeal(MEAL_META[index].key, optionToMeal(result.meal));
+    return null;
+  };
+
   const handleResetAll = async () => {
     await resetAllData();
     router.replace('/');
@@ -1146,6 +1177,12 @@ export default function DashboardPage() {
               onOpenTracker={() => setActiveTab('tracker')}
               onOpenMeals={() => setActiveTab('meals')}
               onLogMeal={(i) => void logPlannedMeal(i)}
+              changeOptions={MEAL_META.map((m) => ({
+                usual: usualPlanOptions(profile, SLOT_OF[m.key]),
+                inventory: inventoryMealOptions(profile, SLOT_OF[m.key], plan.shoppingList ?? []),
+              }))}
+              onChangeMeal={handleChangeMeal}
+              onOwnSuggestion={handleOwnSuggestion}
               variant="home"
             />
 
@@ -1275,6 +1312,7 @@ export default function DashboardPage() {
                     slotType={meta.key === 'morningSnack' || meta.key === 'afternoonSnack' ? 'snack' : meta.key}
                     profile={profile}
                     why={why}
+                    inventory={plan.shoppingList ?? []}
                     onSwap={handleSwapMeal}
                   />
                 );
@@ -2053,11 +2091,10 @@ export default function DashboardPage() {
 
         {activeTab === 'accounts' && (
           <div className="fade-in-up" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <div>
-              <h2 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>Profile</h2>
-              <p style={{ color: 'var(--color-muted)', fontSize: 'var(--fs-caption)' }}>
-                Your profile, consents, data and security — in one place.
-              </p>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '0.4rem', paddingTop: '0.5rem' }}>
+              <PhotoUpload variant="avatar" name={userName || profile.name}
+                value={profile.photoUrl} onChange={(v) => void setProfilePhoto(v)} />
+              <h2 style={{ fontSize: 'var(--fs-title)', margin: 0 }}>{userName || profile.name || 'Profile'}</h2>
             </div>
 
                           <div className="glass-card" style={{ padding: '1.4rem' }}>
@@ -2129,26 +2166,16 @@ export default function DashboardPage() {
               )}
             </section>
 
-            <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Profile photo">
-              <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>Profile photo</h3>
-              <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '1rem' }}>
-                Change it anytime. It is only shown in the app and never analysed.
-              </p>
-              <PhotoUpload value={profile.photoUrl} onChange={(v) => void setProfilePhoto(v)} />
-            </section>
-
-            <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Health conditions and lab values">
-              <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>Health conditions &amp; lab values</h3>
+            <ProfileSection title="Health conditions & lab values">
               <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '1rem' }}>
                 Optional and editable anytime. Shapes food guidance only —
                 never a diagnosis. Included in your export, deleted with
                 Delete Data. Regenerate your plan to apply changes to meals.
               </p>
               <MedicalHealth value={profile} onChange={(patch) => void setMedical(patch)} />
-            </section>
+            </ProfileSection>
 
-            <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Subscription">
-              <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>Subscription</h3>
+            <ProfileSection title="Subscription">
               <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.9rem' }}>
                 Coming soon. The same published tiers for everyone — never
                 priced by your device, location or anything else about you.
@@ -2174,10 +2201,9 @@ export default function DashboardPage() {
                 Prices are decided by the owners and published the same for
                 everyone. How student status is verified is a later decision.
               </p>
-            </section>
+            </ProfileSection>
 
-            <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Your data">
-              <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>Your data</h3>
+            <ProfileSection title="Your data">
               <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.9rem' }}>
                 Request everything Zaiq stores about you — profile, plan,
                 daily logs including mood and water, consents, and your
@@ -2192,10 +2218,9 @@ export default function DashboardPage() {
                   {settingsNote}
                 </p>
               )}
-            </section>
+            </ProfileSection>
 
-            <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Recent sessions">
-              <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>Recent sessions</h3>
+            <ProfileSection title="Recent sessions">
               <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.8rem' }}>
                 Login and logout records for your security, so an unfamiliar
                 sign-in stands out. Kept to the last 50, deleted with Delete
@@ -2225,10 +2250,9 @@ export default function DashboardPage() {
                   No sessions recorded yet — your next sign-in will appear here.
                 </p>
               )}
-            </section>
+            </ProfileSection>
 
-            <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Consents and permissions">
-              <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>Consents &amp; permissions</h3>
+            <ProfileSection title="Consents & permissions">
               <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.8rem' }}>
                 Religion: <strong>{profile.religion ?? 'not shared'}</strong> ·
                 Location: <strong>{profile.coarseLocation ? `coarse area, ${profile.coarseLocation.timezone}` : 'province + device timezone (approximate)'}</strong> ·
@@ -2239,7 +2263,7 @@ export default function DashboardPage() {
                 onClick={() => setActiveTab('festival')}>
                 Manage in Festival &amp; occasions
               </button>
-            </section>
+            </ProfileSection>
 
             <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Danger zone">
               <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>Sign out &amp; delete</h3>
@@ -2381,8 +2405,40 @@ export default function DashboardPage() {
   );
 }
 
+/** Profile section, closed until the plus is tapped. */
+function ProfileSection({ title, children }: { title: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="glass-card" style={{ padding: '0.4rem 1.4rem' }} aria-label={title}>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        style={{
+          all: 'unset', cursor: 'pointer', width: '100%', boxSizing: 'border-box',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          gap: '1rem', padding: '0.85rem 0', minHeight: 52,
+        }}
+      >
+        <span style={{ fontWeight: 700, fontSize: 'var(--fs-body)' }}>{title}</span>
+        <span
+          aria-hidden="true"
+          style={{
+            display: 'inline-flex', color: 'var(--color-accent)',
+            transform: open ? 'rotate(45deg)' : 'none',
+            transition: 'transform 180ms ease',
+          }}
+        >
+          <PlusIcon size={20} />
+        </span>
+      </button>
+      {open && <div className="fade-in-up" style={{ paddingBottom: '1.25rem' }}>{children}</div>}
+    </section>
+  );
+}
+
 function MealCard({
-  meta, meal, slotType, profile, taste, why, onSwap,
+  meta, meal, slotType, profile, taste, why, inventory = [], onSwap,
 }: {
   meta: (typeof MEAL_META)[number];
   meal: Meal;
@@ -2390,13 +2446,16 @@ function MealCard({
   profile: UserProfile;
   taste?: TasteProfile;
   why: string;
+  inventory?: string[];
   onSwap: (slotKey: 'breakfast' | 'morningSnack' | 'lunch' | 'afternoonSnack' | 'dinner', meal: Meal) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [showAlts, setShowAlts] = useState(false);
+  const [ownText, setOwnText] = useState('');
+  const [ownError, setOwnError] = useState('');
   const alternatives = useMemo(
-    () => (showAlts ? getMealAlternatives(meal, slotType, profile, 3, taste) : []),
-    [showAlts, meal, slotType, profile, taste],
+    () => (showAlts ? getMealAlternatives(meal, slotType, profile, 10, taste, inventory) : []),
+    [showAlts, meal, slotType, profile, taste, inventory],
   );
   return (
     <div className="meal-card">
@@ -2452,16 +2511,23 @@ function MealCard({
             <button type="button" className="btn-secondary"
               style={{ padding: '0.55rem 1rem', fontSize: 'var(--fs-caption)', display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-1)' }}
               onClick={() => setShowAlts((s) => !s)}>
-              <RefreshIcon size={14} /> {showAlts ? 'Hide alternatives' : 'Alternatives'}
+              <RefreshIcon size={14} /> {showAlts ? 'Hide change options' : 'Change this meal'}
             </button>
+            {alternatives.length > 0 && (
+              <button type="button" className="btn-secondary"
+                style={{ padding: '0.55rem 1rem', fontSize: 'var(--fs-caption)' }}
+                onClick={() => { onSwap(meta.key, alternatives[0]); setShowAlts(false); }}>
+                Regenerate this meal
+              </button>
+            )}
           </div>
           {showAlts && (
             <div className="fade-in-up" style={{ marginTop: '0.8rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)', fontWeight: 600 }}>
-                Can't make this? Similar swaps:
+                Your usual food, or choose from your inventory:
               </div>
               {alternatives.length === 0 && (
-                <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>No alternatives found.</div>
+                <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>No change options yet. Add your usual meals in your profile.</div>
               )}
               {alternatives.map((alt) => (
                 <div key={alt.name} className="inset-pane" style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', padding: '0.6rem 0.8rem' }}>
@@ -2479,6 +2545,29 @@ function MealCard({
                   </button>
                 </div>
               ))}
+              <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.3rem' }}>
+                <input className="input" value={ownText} onChange={(e) => setOwnText(e.target.value)}
+                  placeholder="Your own suggestion" aria-label={`Your own suggestion for ${meta.label}`}
+                  style={{ flex: 1, minWidth: 0 }} />
+                <button type="button" className="btn-secondary"
+                  style={{ padding: '0.55rem 1rem', fontSize: 'var(--fs-caption)', flexShrink: 0 }}
+                  onClick={() => {
+                    const result = ownSuggestionMeal(profile, SLOT_OF[meta.key], ownText);
+                    if (!result.possible) { setOwnError(result.reason); return; }
+                    onSwap(meta.key, {
+                      name: result.meal.name, description: result.meal.description,
+                      calories: result.meal.calories, protein: result.meal.protein,
+                      carbs: result.meal.carbs, fat: result.meal.fat,
+                      prepTime: 'Home', emoji: '', tags: [],
+                    });
+                    setShowAlts(false); setOwnText(''); setOwnError('');
+                  }}>
+                  Use mine
+                </button>
+              </div>
+              {ownError && (
+                <p role="status" style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-danger)', margin: 0 }}>{ownError}</p>
+              )}
             </div>
           )}
         </div>

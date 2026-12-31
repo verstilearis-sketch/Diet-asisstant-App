@@ -1,7 +1,7 @@
 // ── Smart AI Diet Plan Engine — Enhanced Regional Food Database ──────────────
 import { effectiveGoals } from './calculations.ts';
 import type { UserProfile, Calculations, BudgetTier, CuisineMix, Goal } from './calculations.ts';
-import { usualMealAnchorBoost } from './usual-meals';
+import { usualMealAnchorBoost, usualPlanOptions, inventoryMealOptions } from './usual-meals';
 import { healthyAdditionBoost } from './healthy-additions';
 import { medicalBoost, medicalSummaryLines } from './medical';
 import type { TasteProfile } from './taste';
@@ -2430,6 +2430,20 @@ export async function generateDietPlan(
   const proteinWeight = goals.includes('athletic') || profile.goal === 'gain_weight' ? 0.38
     : profile.goal === 'lose_weight' ? 0.36 : 0.30;
 
+  // The week rotates the user's usual home food. Mother cooks the
+  // usual food and that continues, portion scaled to the target.
+  // No invented named dish the user may not like or cannot get.
+  // Liked foods join the snack rotation. A slot with nothing usual
+  // given falls back to the regional pool below.
+  const usualOrders: Record<MealType, ReturnType<typeof usualPlanOptions>> = {
+    breakfast: shuffled(usualPlanOptions(profile, 'breakfast'), rng),
+    lunch: shuffled(usualPlanOptions(profile, 'lunch'), rng),
+    dinner: shuffled(usualPlanOptions(profile, 'dinner'), rng),
+    snack: shuffled(usualPlanOptions(profile, 'snack'), rng),
+  };
+  const usualNext: Record<MealType, number> = { breakfast: 0, lunch: 0, dinner: 0, snack: 0 };
+  let usualSlotCount = 0;
+
   const recent: Record<MealType, string[]> = { breakfast: [], lunch: [], dinner: [], snack: [] };
   // Fallback tracking: how many slots had no dish at all, and what had to
   // be relaxed — the plan says so honestly instead of hiding it.
@@ -2458,31 +2472,57 @@ export async function generateDietPlan(
         carbs: remC * share,
         fat: remF * share,
       };
-      const pick = pickSmart(slot.type, target, pools, recent, profile, budget, cuisineMix, proteinWeight, rng, taste, dayUsed);
-      if (pick.fallback) {
-        fallbackCount++;
-        if (pick.relaxed) relaxedReasons.add(pick.relaxed);
-      }
-      const food = pick.food;
-      dayUsed.add(food.name);
-      const meal = toMeal(food);
-      // Portion-scale (up to 2×) so the slot actually meets its calorie target —
-      // pools have fixed serving sizes, and real dietetics adjusts portions, not wishes.
-      const rawScale = target.cal / Math.max(food.cal, 1);
-      if (rawScale > 1.15) {
-        const scale = Math.min(2, Math.round(rawScale * 2) / 2);
-        if (scale > 1) {
-          meal.calories = Math.round(food.cal * scale);
-          meal.protein = Math.round(food.protein * scale * 10) / 10;
-          meal.carbs = Math.round(food.carbs * scale * 10) / 10;
-          meal.fat = Math.round(food.fat * scale * 10) / 10;
-          meal.description = `${food.description} (Portion: ${scale}× serving to meet your calorie goal.)`;
+      const usualOptions = usualOrders[slot.type];
+      let meal: Meal;
+      let foodName: string;
+      if (usualOptions.length) {
+        // Rotate the usual options through the week. The shared snack
+        // counter keeps morning and afternoon different when possible.
+        const option = usualOptions[usualNext[slot.type]++ % usualOptions.length];
+        usualSlotCount++;
+        foodName = option.name;
+        // Same home food, portion adjusted to the slot target.
+        const scale = Math.min(1.8, Math.max(0.6, target.cal / Math.max(option.calories, 1)));
+        meal = {
+          name: option.name,
+          description: Math.abs(scale - 1) < 0.15
+            ? 'Usual home food. Eat your usual portion.'
+            : `Usual home food. Portion about ${scale.toFixed(1)}x your usual plate.`,
+          calories: Math.round((option.calories * scale) / 10) * 10,
+          protein: Math.round(option.protein * scale * 10) / 10,
+          carbs: Math.round(option.carbs * scale * 10) / 10,
+          fat: Math.round(option.fat * scale * 10) / 10,
+          prepTime: 'Home',
+          emoji: '',
+          tags: [],
+        };
+      } else {
+        const pick = pickSmart(slot.type, target, pools, recent, profile, budget, cuisineMix, proteinWeight, rng, taste, dayUsed);
+        if (pick.fallback) {
+          fallbackCount++;
+          if (pick.relaxed) relaxedReasons.add(pick.relaxed);
+        }
+        const food = pick.food;
+        foodName = food.name;
+        meal = toMeal(food);
+        // Portion-scale (up to 2x) so the slot meets its calorie target.
+        const rawScale = target.cal / Math.max(food.cal, 1);
+        if (rawScale > 1.15) {
+          const scale = Math.min(2, Math.round(rawScale * 2) / 2);
+          if (scale > 1) {
+            meal.calories = Math.round(food.cal * scale);
+            meal.protein = Math.round(food.protein * scale * 10) / 10;
+            meal.carbs = Math.round(food.carbs * scale * 10) / 10;
+            meal.fat = Math.round(food.fat * scale * 10) / 10;
+            meal.description = `${food.description} (Portion: ${scale}x serving to meet your calorie goal.)`;
+          }
         }
       }
+      dayUsed.add(foodName);
       picked[slot.key] = meal;
       remCal -= meal.calories; remP -= meal.protein; remC -= meal.carbs; remF -= meal.fat;
       remShare -= slot.calShare;
-      recent[slot.type].push(food.name);
+      recent[slot.type].push(foodName);
       if (recent[slot.type].length > 10) recent[slot.type].shift();
     }
     const meals = [picked.breakfast, picked.morningSnack, picked.lunch, picked.afternoonSnack, picked.dinner];
@@ -2584,11 +2624,13 @@ export async function generateDietPlan(
 
   const budgetLabel: Record<BudgetTier, string> = { budget: 'budget-friendly', moderate: 'balanced-cost', premium: 'premium' };
   const regionName = (regionLabel[region] || 'regional').toLowerCase();
-  const mixLabel = cuisineMix === 'local'
-    ? `rooted in ${regionName} favorites`
-    : cuisineMix === 'international'
-      ? 'full of flavors from around the world'
-      : `blending ${regionName} staples with international variety`;
+  const mixLabel = usualSlotCount > 0
+    ? 'built from your usual home food, portion by portion'
+    : cuisineMix === 'local'
+      ? `rooted in ${regionName} favorites`
+      : cuisineMix === 'international'
+        ? 'full of flavors from around the world'
+        : `blending ${regionName} staples with international variety`;
   const summary = `Your ${budgetLabel[budget]} plan is ${mixLabel}. At ${calculations.dailyCalorieGoal} kcal/day with ${calculations.proteinG}g protein · ${calculations.carbsG}g carbs · ${calculations.fatG}g fat — you're on track to meet your ${effectiveGoals(profile).map((g) => g.replace(/_/g, ' ')).join(' + ')} goals.`;
 
   return { summary, weeklyPlan, tips, hydrationPlan, supplementSuggestions, shoppingList, calorieEquivalences, progressMilestones, region };
@@ -2605,7 +2647,31 @@ export function getMealAlternatives(
   profile: UserProfile,
   count = 3,
   taste?: TasteProfile,
+  inventory: string[] = [],
 ): Meal[] {
+  // Changing a meal stays at home: the other usual options first,
+  // then a choice from the home inventory. No random named dish
+  // when the user has told us what they usually eat.
+  const homeOptions = [
+    ...usualPlanOptions(profile, slotType),
+    ...inventoryMealOptions(profile, slotType, inventory),
+  ].filter((o) => o.name.toLowerCase() !== current.name.toLowerCase());
+  if (homeOptions.length) {
+    const seenNames = new Set<string>();
+    return homeOptions
+      .filter((o) => {
+        const key = o.name.toLowerCase();
+        if (seenNames.has(key)) return false;
+        seenNames.add(key);
+        return true;
+      })
+      .slice(0, count)
+      .map((o) => ({
+        name: o.name, description: o.description, calories: o.calories,
+        protein: o.protein, carbs: o.carbs, fat: o.fat,
+        prepTime: 'Home', emoji: '', tags: [],
+      }));
+  }
   const region = resolveRegion(detectRegion(profile.location));
   const budget = profile.budget || 'moderate';
   const rng = mulberry32(planSeedFor(profile));

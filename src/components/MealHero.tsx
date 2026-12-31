@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { MicButton } from './VoiceInput';
-import { CameraIcon, BarcodeIcon } from './icons';
+import { CameraIcon, BarcodeIcon, TrashIcon } from './icons';
 import { FoodIcon, stripLeadingEmoji } from './FoodIcon';
 import type { UserProfile } from '@/lib/calculations';
 import {
@@ -149,13 +149,24 @@ export function MealHero({
         </label>
         {chips.length > 0 && (
           <div className="chip-row">
-            {chips.map((item) => (
+            {chips.map((item) => picked.includes(item) ? (
+              <span key={item} className="chip is-on chip-deletable">
+                <FoodIcon label={item} size={20} />
+                {stripLeadingEmoji(item)}
+                <button type="button" className="chip-delete"
+                  aria-label={`Delete ${stripLeadingEmoji(item)}`}
+                  title={`Delete ${stripLeadingEmoji(item)}`}
+                  onClick={() => setPicked((p) => p.filter((x) => x !== item))}>
+                  <TrashIcon size={16} />
+                </button>
+              </span>
+            ) : (
               <button
                 key={item}
                 type="button"
-                className={picked.includes(item) ? 'chip is-on' : 'chip'}
-                aria-pressed={picked.includes(item)}
-                onClick={() => setPicked((p) => (p.includes(item) ? p.filter((x) => x !== item) : [...p, item]))}
+                className="chip"
+                aria-pressed={false}
+                onClick={() => setPicked((p) => [...p, item])}
               >
                 <FoodIcon label={item} size={20} />
                 {stripLeadingEmoji(item)}

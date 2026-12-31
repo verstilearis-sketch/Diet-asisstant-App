@@ -121,6 +121,8 @@ export const MinusIcon = ic(<><path d="M5 12h14" /></>);
 export const GlassWaterIcon = ic(<><path d="M6 3h12l-1.5 18h-9Z" /><path d="M6 8h12" /></>);
 export const ClipboardIcon = ic(<><rect x="8" y="2" width="8" height="4" rx="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="m9 14 2 2 4-4" /></>);
 export const TrashIcon = ic(<><path d="M3 6h18" /><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6M14 11v6" /></>);
+/** Skip to next: filled triangle with a bar, like a video player. */
+export const SkipNextIcon = ic(<><path d="M4 5v14l11-7Z" fill="currentColor" stroke="none" /><rect x="17" y="5" width="3" height="14" rx="1" fill="currentColor" stroke="none" /></>);
 export const DashboardIcon = ic(<><rect x="3" y="3" width="7" height="9" rx="1" /><rect x="14" y="3" width="7" height="5" rx="1" /><rect x="14" y="12" width="7" height="9" rx="1" /><rect x="3" y="16" width="7" height="5" rx="1" /></>);
 export const HomeIcon = ic(<><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /><path d="M9 22V12h6v10" /></>);
 export const BlogIcon = ic(<><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0V9" /><path d="M18 14h-8M15 18h-5M10 6h8v4h-8V6Z" /></>);

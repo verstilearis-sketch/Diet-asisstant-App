@@ -94,7 +94,7 @@ export function HealthStatsCard({ bmr, tdee, target, goalLabel, onRecalculate, p
             BMR is what your body burns doing nothing; TDEE adds your activity and work. Your target is set from these.
           </p>
           <button type="button" className="tracker-cta" onClick={onRecalculate}>
-            Recalculate my numbers
+            Recalculate
           </button>
         </div>
       )}

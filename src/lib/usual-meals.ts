@@ -298,7 +298,7 @@ export function mergeUsualMealSuggestions(
   location?: string,
 ): UsualMealCard[] {
   const mine = (existing ?? []).filter(
-    (c) => c.source === 'custom' || c.edited || c.specific?.trim(),
+    (c) => c.source === 'custom' || c.edited || c.deleted || c.specific?.trim(),
   );
   const fresh = suggestUsualMeals(location).filter(
     (c) => !mine.some((m) => m.slot === c.slot && m.text.toLowerCase() === c.text.toLowerCase()),
@@ -532,5 +532,219 @@ export function usualMealsToLegacy(cards: UsualMealCard[] | undefined): {
     usualBreakfast: join('breakfast'),
     usualLunch: join('lunch'),
     usualDinner: join('dinner'),
+  };
+}
+
+// ── Plan options: usual home food only ───────────────────────────
+//
+// The week is built from what the user already eats at home. Mother
+// cooks the usual food and that continues. Zaiq does not invent a
+// named dish the user may not like or cannot get. It rotates the
+// kept usual cards, portion scaled to the target, and liked foods
+// join the snack rotation. Changing one meal offers the other usual
+// options, a choice from the home inventory, or the user's own
+// suggestion. Nothing random.
+
+export interface MealChangeOption {
+  name: string;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  description: string;
+  source: 'usual' | 'liked' | 'inventory' | 'own';
+}
+
+type PlanProfile = Pick<
+  UserProfile,
+  'usualMeals' | 'usualBreakfast' | 'usualLunch' | 'usualDinner'
+  | 'favoriteFoods' | 'foodsToAvoid' | 'allergies' | 'dietaryRestrictions'
+>;
+
+/** Carbs and fat split from what protein does not cover. Estimate. */
+function macrosFor(calories: number, protein: number): { carbs: number; fat: number } {
+  const rest = Math.max(0, calories - protein * 4);
+  return {
+    carbs: Math.round((rest * 0.65) / 4),
+    fat: Math.round((rest * 0.35) / 9),
+  };
+}
+
+function optionFromCard(card: UsualMealCard, source: MealChangeOption['source']): MealChangeOption {
+  const est = usualMealEstimate(card);
+  const name = card.specific?.trim()
+    ? `${card.text.trim()} (${card.specific.trim()})`
+    : card.text.trim();
+  return {
+    name,
+    calories: est.calories,
+    protein: est.protein,
+    ...macrosFor(est.calories, est.protein),
+    description: 'Usual home food. Eat the portion shown.',
+    source,
+  };
+}
+
+/** Kept cards for a slot, with legacy text fields as a fallback. */
+function planCards(profile: PlanProfile, slot: UsualMealSlot): UsualMealCard[] {
+  const cards = keptCards(profile, slot);
+  if (cards.length) return cards;
+  const legacy = slot === 'breakfast' ? profile.usualBreakfast
+    : slot === 'lunch' ? profile.usualLunch
+    : slot === 'dinner' ? profile.usualDinner
+    : undefined;
+  const excluded = exclusionTerms(profile);
+  return (legacy || '')
+    .split(',')
+    .map((text) => text.trim())
+    .filter(Boolean)
+    .map((text) => structuredCard({ slot, text, source: 'custom' as const, kept: true }))
+    .filter((c) => !cardExcluded(c, excluded));
+}
+
+const LIKED_SNACK: [RegExp, { calories: number; protein: number }][] = [
+  [/almond|walnut|cashew|peanut|pistachio|\bnuts?\b|seeds/, { calories: 170, protein: 6 }],
+  [/apple|banana|mango|orange|papaya|guava|pear|peach|plum|grapes|watermelon|melon|pineapple|kiwi|pomegranate|\bfruit\b|dates|raisins|fig/, { calories: 100, protein: 1 }],
+  [/yogurt|yoghurt|curd|dahi|lassi|chaas|buttermilk/, { calories: 110, protein: 6 }],
+  [/\beggs?\b|anda|omelette|omelet/, { calories: 140, protein: 12 }],
+  [/milk|doodh/, { calories: 120, protein: 6 }],
+  [/makhana|roasted chana|sprouts/, { calories: 130, protein: 6 }],
+  [/kahwa|kehwa|green tea|herbal tea|black coffee|coffee|\btea\b|chai/, { calories: 40, protein: 0 }],
+  [/carrot|cucumber|tomato|salad/, { calories: 60, protein: 2 }],
+  [/paneer|cheese/, { calories: 180, protein: 12 }],
+  [/honey/, { calories: 60, protein: 0 }],
+];
+
+function likedFoods(profile: PlanProfile): string[] {
+  const excluded = exclusionTerms(profile);
+  return (profile.favoriteFoods || '')
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .filter((x) => !excluded.some((e) => x.toLowerCase().includes(e)));
+}
+
+/**
+ * Options the week can rotate for one slot. Usual cards first.
+ * Liked foods that work as a snack join the snack rotation.
+ * Empty means the user gave nothing for this slot.
+ */
+export function usualPlanOptions(profile: PlanProfile, slot: UsualMealSlot): MealChangeOption[] {
+  const options = planCards(profile, slot).map((c) => optionFromCard(c, 'usual'));
+  if (slot === 'snack') {
+    for (const food of likedFoods(profile)) {
+      const hit = LIKED_SNACK.find(([re]) => re.test(food.toLowerCase()));
+      if (!hit) continue;
+      const name = food.charAt(0).toUpperCase() + food.slice(1);
+      if (options.some((o) => o.name.toLowerCase() === name.toLowerCase())) continue;
+      options.push({
+        name,
+        calories: hit[1].calories,
+        protein: hit[1].protein,
+        ...macrosFor(hit[1].calories, hit[1].protein),
+        description: 'A food you like. Eat the portion shown.',
+        source: 'liked',
+      });
+    }
+  }
+  return options;
+}
+
+const INVENTORY_SKIP = /oil|water|spice|masala|salt|garlic|ginger|curry leaves|coriander|filter|pack of|serving pack|protein powder/i;
+
+/** "Paneer (250g)" to "Paneer". Quantities are not food names. */
+export function cleanInventoryItem(item: string): string {
+  return item
+    .replace(/^[^A-Za-z]+/, '')
+    .replace(/\s*\([^)]*\)\s*/g, ' ')
+    .replace(/\s+(if non-veg|fresh or frozen|fresh|frozen)$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Change a meal using what is already at home. The usual base stays
+ * and the chosen inventory item becomes the side, so home cooking
+ * continues with what is in the kitchen.
+ */
+export function inventoryMealOptions(
+  profile: PlanProfile,
+  slot: UsualMealSlot,
+  inventory: string[],
+): MealChangeOption[] {
+  const excluded = exclusionTerms(profile);
+  const baseCard = planCards(profile, slot)[0];
+  const base = baseCard ? structuredCard(baseCard).base : undefined;
+  const seen = new Set<string>();
+  const options: MealChangeOption[] = [];
+  for (const raw of inventory) {
+    const item = cleanInventoryItem(raw);
+    const lower = item.toLowerCase();
+    if (!item || INVENTORY_SKIP.test(lower) || seen.has(lower)) continue;
+    if (excluded.some((e) => lower.includes(e))) continue;
+    seen.add(lower);
+    const side = inferUsualMealStructure(item).side;
+    if (slot === 'snack' || !base) {
+      const hit = LIKED_SNACK.find(([re]) => re.test(lower));
+      const calories = hit ? hit[1].calories : 150;
+      const protein = hit ? hit[1].protein : SIDE_ESTIMATE[side].protein;
+      options.push({
+        name: item, calories, protein, ...macrosFor(calories, protein),
+        description: 'From your home inventory.', source: 'inventory',
+      });
+    } else {
+      const baseCalories = BASE_CALORIES.find(([re]) => re.test(base.toLowerCase()))?.[1] ?? 250;
+      const sideEst = SIDE_ESTIMATE[side === 'none' ? 'veg' : side];
+      const calories = baseCalories + sideEst.calories;
+      options.push({
+        name: `${base} + ${item.charAt(0).toLowerCase() + item.slice(1)}`,
+        calories, protein: sideEst.protein, ...macrosFor(calories, sideEst.protein),
+        description: 'Usual base with this from your home inventory.',
+        source: 'inventory',
+      });
+    }
+    if (options.length >= 8) break;
+  }
+  return options;
+}
+
+/**
+ * The user's own suggestion for one meal. Checked against allergies,
+ * foods to avoid and diet. Returns the meal when it is possible, or
+ * a plain reason when it is not.
+ */
+export function ownSuggestionMeal(
+  profile: PlanProfile,
+  slot: UsualMealSlot,
+  text: string,
+): { meal: MealChangeOption; possible: true } | { meal: null; possible: false; reason: string } {
+  const name = text.trim().replace(/\s+/g, ' ');
+  if (!name) return { meal: null, possible: false, reason: 'Write the food first.' };
+  const lower = name.toLowerCase();
+  const excluded = exclusionTerms(profile);
+  const hit = excluded.find((e) => lower.includes(e));
+  if (hit) {
+    return { meal: null, possible: false, reason: `Not possible. It has ${hit}, which you said to avoid.` };
+  }
+  const restrictions = (profile.dietaryRestrictions || []).map((r) => r.toLowerCase());
+  const side = inferUsualMealStructure(name).side;
+  if ((restrictions.includes('vegetarian') || restrictions.includes('vegan')) && (side === 'non-veg' || side === 'egg')) {
+    return { meal: null, possible: false, reason: 'Not possible with your diet choice.' };
+  }
+  if (restrictions.includes('vegan') && side === 'dairy') {
+    return { meal: null, possible: false, reason: 'Not possible with your diet choice.' };
+  }
+  const card = structuredCard({ slot, text: name, source: 'custom', kept: true });
+  const est = usualMealEstimate(card);
+  return {
+    possible: true,
+    meal: {
+      name: name.charAt(0).toUpperCase() + name.slice(1),
+      calories: est.calories,
+      protein: est.protein,
+      ...macrosFor(est.calories, est.protein),
+      description: 'Your own suggestion. Eat the portion shown.',
+      source: 'own',
+    },
   };
 }

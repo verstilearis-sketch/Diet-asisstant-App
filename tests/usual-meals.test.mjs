@@ -132,3 +132,75 @@ test('legacy sync carries the specific dish when named', () => {
   ]);
   assert.equal(legacy.usualLunch, 'Rice + veg side (haak), Rice + dal');
 });
+
+test('deleted usual card does not return when region changes', () => {
+  const suggested = suggestUsualMeals('Srinagar, India');
+  const target = suggested.find((c) => c.slot === 'breakfast');
+  const deleted = suggested.map((c) => c === target
+    ? { ...c, kept: false, edited: true, deleted: true }
+    : c);
+  const merged = mergeUsualMealSuggestions(deleted, 'Srinagar, India');
+  assert.ok(!merged.some((c) => c.slot === 'breakfast' && c.text === target.text && !c.deleted));
+  assert.equal(usualMealsToLegacy(deleted).usualBreakfast.includes(target.text), false);
+});
+
+import {
+  usualPlanOptions, inventoryMealOptions, ownSuggestionMeal, cleanInventoryItem,
+} from '../src/lib/usual-meals.ts';
+
+const homeProfile = {
+  usualMeals: [
+    { slot: 'breakfast', text: 'Girda / lavasa + nun chai', base: 'Girda / lavasa', side: 'dairy', source: 'suggested', kept: true },
+    { slot: 'lunch', text: 'Rice + veg side', base: 'Rice', side: 'veg', source: 'suggested', kept: true },
+    { slot: 'lunch', text: 'Rice + dal', base: 'Rice', side: 'dal', source: 'suggested', kept: true },
+    { slot: 'dinner', text: 'Rice + non-veg side', base: 'Rice', side: 'non-veg', source: 'suggested', kept: true },
+    { slot: 'snack', text: 'Kehwa + nuts', base: 'Kehwa', side: 'none', source: 'suggested', kept: true },
+  ],
+  favoriteFoods: 'apple, fish, carrot',
+  foodsToAvoid: '',
+  allergies: [],
+  dietaryRestrictions: [],
+};
+
+test('plan options are usual home food only, no invented dish', () => {
+  const lunch = usualPlanOptions(homeProfile, 'lunch');
+  assert.deepEqual(lunch.map((o) => o.name), ['Rice + veg side', 'Rice + dal']);
+  assert.ok(!lunch.some((o) => /monj|gaad/i.test(o.name)));
+  assert.ok(lunch.every((o) => o.source === 'usual' && o.calories > 0));
+  assert.deepEqual(usualPlanOptions(homeProfile, 'dinner').map((o) => o.name), ['Rice + non-veg side']);
+});
+
+test('liked foods join the snack rotation only', () => {
+  const snack = usualPlanOptions(homeProfile, 'snack').map((o) => o.name);
+  assert.ok(snack.includes('Kehwa + nuts'));
+  assert.ok(snack.includes('Apple'));
+  assert.ok(snack.includes('Carrot'));
+  assert.ok(!snack.some((n) => /fish/i.test(n)));
+});
+
+test('legacy usual text still gives plan options', () => {
+  const legacy = { usualLunch: 'Rice + dal', favoriteFoods: '', foodsToAvoid: '', allergies: [] };
+  assert.deepEqual(usualPlanOptions(legacy, 'lunch').map((o) => o.name), ['Rice + dal']);
+});
+
+test('changing a meal can choose from home inventory', () => {
+  assert.equal(cleanInventoryItem('Paneer (250g)'), 'Paneer');
+  const options = inventoryMealOptions(homeProfile, 'lunch', [
+    'Paneer (250g)', 'Olive oil or cooking oil (500ml)', 'Eggs (12 pack)',
+  ]);
+  assert.ok(options.some((o) => o.name === 'Rice + paneer'));
+  assert.ok(!options.some((o) => /oil/i.test(o.name)));
+  const allergic = { ...homeProfile, allergies: ['egg'] };
+  assert.ok(!inventoryMealOptions(allergic, 'lunch', ['Eggs (12 pack)']).length);
+});
+
+test('own suggestion is checked before it is used', () => {
+  const ok = ownSuggestionMeal(homeProfile, 'dinner', 'rice and chicken');
+  assert.equal(ok.possible, true);
+  assert.equal(ok.meal.name, 'Rice and chicken');
+  const blocked = ownSuggestionMeal({ ...homeProfile, foodsToAvoid: 'chicken' }, 'dinner', 'rice and chicken');
+  assert.equal(blocked.possible, false);
+  assert.match(blocked.reason, /Not possible/);
+  const veg = ownSuggestionMeal({ ...homeProfile, dietaryRestrictions: ['vegetarian'] }, 'dinner', 'chicken curry');
+  assert.equal(veg.possible, false);
+});

@@ -39,7 +39,7 @@ const CHECKS: Check[] = [
     done: (p) => (p.usualMeals ?? []).some((c) => c.kept)
       || hasText(p.usualBreakfast) || hasText(p.usualLunch) || hasText(p.usualDinner),
   },
-  { label: 'Foods you love', done: (p) => hasText(p.favoriteFoods) || hasText(p.favoriteCuisine) },
+  { label: 'Foods you love', done: (p) => hasText(p.favoriteFoods) },
   {
     label: 'Diet preference',
     done: (p) => hasList(p.dietaryRestrictions) || p.dietAnswered === true,

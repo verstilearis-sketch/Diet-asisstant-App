@@ -10,13 +10,13 @@ import type { UserProfile, Gender, ActivityLevel, PrimaryGoal, SecondaryGoal, Bu
 import {
   UserIcon, TargetIcon, ActivityIcon, GlobeIcon, SparklesIcon,
   FlameIcon, DumbbellIcon, ScaleIcon, LeafIcon, TrophyIcon,
-  CheckIcon, ArrowRightIcon, ArrowLeftIcon, BrainIcon, AlertIcon,
+  CheckIcon, ArrowRightIcon, ArrowLeftIcon, BrainIcon, AlertIcon, TrashIcon, SkipNextIcon,
 } from '@/components/icons';
 import { LoaderRing } from '@/components/ZaiqLoader';
 import { LocationPicker } from '@/components/LocationPicker';
 import { PhotoUpload } from '@/components/PhotoUpload';
 import { BodyTypePicker, type BodyTypeValue } from '@/components/BodyTypePicker';
-import { ChipSelectWithOther } from '@/components/ChipSelectWithOther';
+import { FoodIcon } from '@/components/FoodIcon';
 import {
   USUAL_SLOTS, mergeUsualMealSuggestions, usualMealsToLegacy,
   inferUsualMealStructure,
@@ -24,7 +24,7 @@ import {
 import type { UsualMealCard, UsualMealSlot } from '@/lib/calculations';
 import { MicButton } from '@/components/VoiceInput';
 import { RELIGIONS } from '@/lib/occasions';
-import { requestCoarseLocation, deviceTimezone, type CoarseLocation } from '@/lib/local-time';
+import { requestCoarseLocation, type CoarseLocation } from '@/lib/local-time';
 import { authedFetch } from '@/lib/api-client';
 import { bodyPhotoPayload, parseBodyTypeEstimate, parseBodyAnalysis } from '@/lib/body-photo';
 import { WaterUnitToggle, useWaterUnit } from '@/components/WaterUnit';
@@ -33,9 +33,21 @@ import { parseFoodList } from '@/lib/food-library';
 import { withProfileCompletion } from '@/lib/profile-completion';
 import { MEDICAL_CONDITIONS } from '@/lib/medical';
 
-const CUISINE_CHIPS = ['Kashmiri', 'North Indian', 'South Indian', 'Punjabi', 'Mughlai', 'Chinese', 'Continental', 'Middle Eastern'];
+/**
+ * Bold skip for every swipe deck. It sits on the left, above the
+ * card and clear of it, with the skip-next triangle, so nobody
+ * has to hunt for it on the card itself.
+ */
+function SwipeSkip({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="swipe-skip" onClick={onClick} aria-label={label}>
+      <SkipNextIcon size={22} />
+      <strong>Skip</strong>
+    </button>
+  );
+}
 
-/** Type, tap Add (or Enter), tap a chip to remove it. Stored comma-joined.
+/** Type, tap Add (or Enter), tap the trash icon to delete a chip. Stored comma-joined.
  *  Commas and spaces both separate entries; known multiword foods stay
  *  one chip, and near-miss spellings get a did-you-mean offer. */
 function ChipTagInput({
@@ -71,10 +83,14 @@ function ChipTagInput({
       {tags.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', marginBottom: '0.6rem' }}>
           {tags.map((t) => (
-            <button key={t} type="button" className="chip" aria-label={`Remove ${t}`}
-              onClick={() => onChange(tags.filter((x) => x !== t).join(', '))}>
-              {t} <span aria-hidden="true">×</span>
-            </button>
+            <span key={t} className="chip chip-selected chip-deletable">
+              {t}
+              <button type="button" className="chip-delete" aria-label={`Delete ${t}`}
+                title={`Delete ${t}`}
+                onClick={() => onChange(tags.filter((x) => x !== t).join(', '))}>
+                <TrashIcon size={16} />
+              </button>
+            </span>
           ))}
         </div>
       )}
@@ -99,6 +115,163 @@ function ChipTagInput({
           {' '}instead of {typed}?
         </p>
       ))}
+    </div>
+  );
+}
+
+
+const FOOD_SWIPE_DECK = [
+  'Fish', 'Carrot', 'Eggs', 'Milk', 'Bread', 'Rice', 'Dal', 'Chicken',
+  'Paneer', 'Yogurt', 'Apple', 'Banana', 'Greens', 'Tomato', 'Potato',
+  'Onion', 'Chili', 'Green tea', 'Coffee', 'Almonds', 'Walnuts', 'Honey',
+  'Olive oil', 'Butter',
+];
+
+/**
+ * Foods you love, Tinder style, one deck: swipe right for love,
+ * left for avoid. Every card uses the same consistent 3D food
+ * render set. Bold Skip sits left above the card and works at any turn.
+ */
+function FoodSwipe({
+  favoriteFoods, foodsToAvoid, onChange,
+}: {
+  favoriteFoods: string;
+  foodsToAvoid: string;
+  onChange: (patch: { favoriteFoods: string; foodsToAvoid: string }) => void;
+}) {
+  const split = (v: string) => v.split(',').map((x) => x.trim()).filter(Boolean);
+  const [deck] = useState(() => {
+    const answered = new Set([...split(favoriteFoods), ...split(foodsToAvoid)]
+      .map((x) => x.toLowerCase()));
+    return FOOD_SWIPE_DECK.filter((food) => !answered.has(food.toLowerCase()));
+  });
+  const [index, setIndex] = useState(0);
+  const [skipped, setSkipped] = useState(false);
+  const [dragX, setDragX] = useState(0);
+  const dragStart = useRef<number | null>(null);
+  const card = deck[index];
+
+  const answer = useCallback((love: boolean) => {
+    if (!card) return;
+    const loved = split(favoriteFoods).filter((x) => x.toLowerCase() !== card.toLowerCase());
+    const avoided = split(foodsToAvoid).filter((x) => x.toLowerCase() !== card.toLowerCase());
+    if (love) loved.push(card); else avoided.push(card);
+    onChange({ favoriteFoods: loved.join(', '), foodsToAvoid: avoided.join(', ') });
+    setDragX(0);
+    setIndex((i) => i + 1);
+  }, [card, favoriteFoods, foodsToAvoid, onChange]);
+
+  useEffect(() => {
+    if (skipped || !card) return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); answer(true); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); answer(false); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [answer, card, skipped]);
+
+  if (skipped || !card) return null;
+  return (
+    <div className="health-swipe-wrap food-swipe-wrap">
+      <SwipeSkip label="Skip foods you love" onClick={() => setSkipped(true)} />
+      <div
+        className="glass-card health-swipe-card food-swipe-card"
+        role="group"
+        aria-label={`${card}. Swipe right if you love it, left if you avoid it.`}
+        style={{ transform: `translateX(${dragX}px) rotate(${dragX / 28}deg)`, touchAction: 'pan-y' }}
+        onPointerDown={(e) => { dragStart.current = e.clientX; }}
+        onPointerMove={(e) => {
+          if (dragStart.current != null) setDragX(e.clientX - dragStart.current);
+        }}
+        onPointerUp={() => {
+          if (dragX > 72) answer(true);
+          else if (dragX < -72) answer(false);
+          else setDragX(0);
+          dragStart.current = null;
+        }}
+        onPointerCancel={() => { setDragX(0); dragStart.current = null; }}
+      >
+        <p className="health-swipe-group">Foods you love</p>
+        <FoodIcon label={card} size={190} />
+        <h3 className="health-swipe-title food-swipe-title">{card}</h3>
+        <p className="health-swipe-count">{index + 1} of {deck.length}</p>
+        {dragX > 24 && <span className="health-swipe-stamp is-yes">Love</span>}
+        {dragX < -24 && <span className="health-swipe-stamp is-no">Avoid</span>}
+      </div>
+      <div className="health-swipe-actions">
+        <button type="button" className="btn-secondary" onClick={() => answer(false)}>
+          ← Avoid
+        </button>
+        <button type="button" className="btn-primary" onClick={() => answer(true)}>
+          Love →
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Card grid selection, trash deletes a selected card. Not Tinder. */
+function ChoiceCards({
+  label, options, values, answered, placeholder, noLabel, onToggle, onNoPreference,
+}: {
+  label: string;
+  options: string[];
+  values: string[];
+  answered: boolean;
+  placeholder: string;
+  noLabel: string;
+  onToggle: (value: string) => void;
+  onNoPreference: () => void;
+}) {
+  const [draft, setDraft] = useState('');
+  const lower = values.map((v) => v.toLowerCase());
+  const customValues = values.filter(
+    (v) => !options.map((o) => o.toLowerCase()).includes(v.toLowerCase()),
+  );
+  const addOwn = () => {
+    const text = draft.trim();
+    if (text && !lower.includes(text.toLowerCase())) onToggle(text);
+    setDraft('');
+  };
+  const card = (label: string, selected: boolean, onSelect: () => void) => selected ? (
+    <div key={label} className="option-card selected diet-card">
+      <span>{label}</span>
+      <button type="button" className="chip-delete" aria-label={`Delete ${label}`}
+        title={`Delete ${label}`} onClick={onSelect}>
+        <TrashIcon size={18} />
+      </button>
+    </div>
+  ) : (
+    <button key={label} type="button" aria-pressed={false}
+      className="option-card diet-card" onClick={onSelect}>
+      <span>{label}</span>
+    </button>
+  );
+  return (
+    <div>
+      <span className="input-label" style={{ marginBottom: '0.6rem', display: 'block' }}>
+        {label}
+      </span>
+      <div className="diet-card-grid">
+        {options.map((o) => card(o, lower.includes(o.toLowerCase()), () => onToggle(o)))}
+        {customValues.map((v) => card(v, true, () => onToggle(v)))}
+        {card(noLabel, answered && values.length === 0, onNoPreference)}
+      </div>
+      <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.6rem' }}>
+        <input className="input-field" style={{ marginBottom: 0, flex: 1 }}
+          value={draft} placeholder={placeholder}
+          maxLength={60} aria-label={`Your own ${label.toLowerCase()}`}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addOwn(); } }} />
+        <MicButton value={draft} onValue={setDraft} label={`Dictate: ${label}`} />
+        <button type="button" className="btn-secondary" onClick={addOwn}
+          disabled={!draft.trim()} style={{ padding: '0.6rem 1.1rem', flexShrink: 0 }}>
+          Add
+        </button>
+      </div>
     </div>
   );
 }
@@ -133,7 +306,7 @@ function UsualMealCards({
       </p>
     );
   }
-  const slotCards = cards.map((c, i) => ({ c, i })).filter(({ c }) => c.slot === slot);
+  const slotCards = cards.map((c, i) => ({ c, i })).filter(({ c }) => c.slot === slot && !c.deleted);
   return (
     <section className="glass-card seq-card" aria-label={label}>
       <h3 className="seq-card-title">{label}</h3>
@@ -155,6 +328,11 @@ function UsualMealCards({
                 aria-label={c.kept ? `Discard ${c.text}` : `Keep ${c.text}`}
                 onClick={() => patch(i, { kept: !c.kept })}>
                 {c.kept ? 'Kept' : 'Discarded'}
+              </button>
+              <button type="button" className="usual-card-delete"
+                aria-label={`Delete ${c.text}`} title={`Delete ${c.text}`}
+                onClick={() => patch(i, { kept: false, deleted: true, edited: true })}>
+                <TrashIcon size={18} />
               </button>
             </div>
             {c.kept && (
@@ -192,12 +370,7 @@ function UsualMealCards({
   );
 }
 
-/**
- * Location, consent first: precise local timings (sehri/iftar,
- * fasting windows, reminders) vary across a big province and IP
- * location is often wrong. Only coarse coordinates + timezone are
- * stored. Skipping falls back to province + device timezone.
- */
+/** Location is asked for only with consent. */
 function LocationConsent({
   value, onChange,
 }: {
@@ -223,15 +396,12 @@ function LocationConsent({
       {stage === 'ask' && (
         <>
           <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.7rem' }}>
-            Are you comfortable sharing your location? Timings like sehri,
-            iftar and reminders shift across a big province, and IP location
-            is often wrong. Zaiq stores only a coarse area and your timezone
-            ({deviceTimezone()}) — never a precise pin, never background tracking.
+            Share your location?
           </p>
           <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
             <button type="button" className="btn-primary" style={{ padding: '0.6rem 1.2rem' }}
               onClick={() => void ask()}>
-              Comfortable — use my location
+              Use my location
             </button>
             <button type="button" className="btn-secondary" style={{ padding: '0.6rem 1.2rem' }}
               onClick={() => { onChange(undefined); setStage('skipped'); }}>
@@ -242,8 +412,7 @@ function LocationConsent({
       )}
       {stage === 'done' && value && (
         <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65 }}>
-          Local time synced ({value.timezone}, coarse area {value.lat}, {value.lng}).
-          Timings will follow your local clock.{' '}
+          Location saved.{' '}
           <button type="button" className="mic-note-btn"
             onClick={() => { onChange(undefined); setStage('ask'); }}>
             Remove
@@ -252,17 +421,12 @@ function LocationConsent({
       )}
       {stage === 'skipped' && (
         <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65 }}>
-          No problem — Zaiq will use your selected province and device
-          timezone, and label timings approximate. You can add location
-          later from the Festival tab.
+          Location skipped.
         </p>
       )}
       {stage === 'denied' && (
         <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65 }}>
-          Location is blocked in this browser, so no pop-up can appear.
-          Zaiq will use your province and device timezone instead — or
-          allow location from the tune / lock icon in the address bar
-          (Site settings → Location → Allow) and try again.
+          Location is blocked in this browser. Allow it in site settings and try again.
         </p>
       )}
     </div>
@@ -327,6 +491,123 @@ function ReligionQuestion({
   );
 }
 
+
+const DRINK_CARDS: Record<string, { name: string; image: string }> = {
+  milk: { name: 'Milk', image: 'milk' },
+  'green-tea': { name: 'Green tea', image: 'green tea' },
+  coffee: { name: 'Coffee', image: 'coffee' },
+  kahwa: { name: 'Kahwa', image: 'green tea' },
+  'nun-chai': { name: 'Nun chai', image: 'milk' },
+  'herbal-tea': { name: 'Herbal tea', image: 'green tea' },
+  'infused-water': { name: 'Infused water', image: 'greens' },
+  chaas: { name: 'Chaas', image: 'yogurt' },
+  'coconut-water': { name: 'Coconut water', image: 'yogurt' },
+  'masala-chai': { name: 'Masala chai', image: 'green tea' },
+  lassi: { name: 'Lassi', image: 'yogurt' },
+  matcha: { name: 'Matcha', image: 'green tea' },
+  ayran: { name: 'Ayran', image: 'yogurt' },
+};
+
+/**
+ * Drinks for your country and region, Tinder style. Name and the
+ * best matching consistent 3D image only. No explanations.
+ * Swipe right for yes, left for no. Bold Skip sits left above the card, any turn.
+ */
+function DrinkSwipe({
+  deck, chosen, onChange,
+}: {
+  deck: { id: string }[];
+  chosen: Set<string>;
+  onChange: (ids: string[]) => void;
+}) {
+  const [index, setIndex] = useState(0);
+  const [skipped, setSkipped] = useState(false);
+  const [dragX, setDragX] = useState(0);
+  const dragStart = useRef<number | null>(null);
+  const card = deck[index];
+  const info = card ? DRINK_CARDS[card.id] ?? { name: card.id, image: card.id } : null;
+
+  const answer = useCallback((yes: boolean) => {
+    if (!card) return;
+    const next = new Set(chosen);
+    if (yes) next.add(card.id); else next.delete(card.id);
+    onChange([...next]);
+    setDragX(0);
+    setIndex((i) => i + 1);
+  }, [card, chosen, onChange]);
+
+  useEffect(() => {
+    if (skipped || !card) return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); answer(true); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); answer(false); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [answer, card, skipped]);
+
+  const selected = deck.filter((d) => chosen.has(d.id));
+  return (
+    <div>
+      {!skipped && card && info && (
+        <div className="health-swipe-wrap food-swipe-wrap">
+          <SwipeSkip label="Skip drinks" onClick={() => setSkipped(true)} />
+          <div
+            className="glass-card health-swipe-card food-swipe-card"
+            role="group"
+            aria-label={`${info.name}. Swipe right for yes, left for no.`}
+            style={{ transform: `translateX(${dragX}px) rotate(${dragX / 28}deg)`, touchAction: 'pan-y' }}
+            onPointerDown={(e) => { dragStart.current = e.clientX; }}
+            onPointerMove={(e) => {
+              if (dragStart.current != null) setDragX(e.clientX - dragStart.current);
+            }}
+            onPointerUp={() => {
+              if (dragX > 72) answer(true);
+              else if (dragX < -72) answer(false);
+              else setDragX(0);
+              dragStart.current = null;
+            }}
+            onPointerCancel={() => { setDragX(0); dragStart.current = null; }}
+          >
+            <FoodIcon label={info.image} size={190} />
+            <h3 className="health-swipe-title food-swipe-title">{info.name}</h3>
+            <p className="health-swipe-count">{index + 1} of {deck.length}</p>
+            {dragX > 24 && <span className="health-swipe-stamp is-yes">Yes</span>}
+            {dragX < -24 && <span className="health-swipe-stamp is-no">No</span>}
+          </div>
+          <div className="health-swipe-actions">
+            <button type="button" className="btn-secondary" onClick={() => answer(false)}>
+              ← No
+            </button>
+            <button type="button" className="btn-primary" onClick={() => answer(true)}>
+              Yes →
+            </button>
+          </div>
+        </div>
+      )}
+      {selected.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', marginTop: '1rem' }}>
+          {selected.map((d) => {
+            const name = DRINK_CARDS[d.id]?.name ?? d.id;
+            return (
+              <span key={d.id} className="chip chip-selected chip-deletable">
+                {name}
+                <button type="button" className="chip-delete" aria-label={`Delete ${name}`}
+                  title={`Delete ${name}`}
+                  onClick={() => onChange([...chosen].filter((x) => x !== d.id))}>
+                  <TrashIcon size={16} />
+                </button>
+              </span>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
  * Healthy additions, one group card at a time: Drinks, then Protein,
  * then Fibre & volume, then Healthy fats. Yes/no cards shaped by
@@ -355,6 +636,14 @@ function HealthyAdditions({
         <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>
           Nothing here fits your diet and allergies, so we skip it.
         </p>
+      </section>
+    );
+  }
+  if (group === 'Drinks') {
+    return (
+      <section className="glass-card seq-card" aria-label={group}>
+        <h3 className="seq-card-title">{group}</h3>
+        <DrinkSwipe deck={found.additions} chosen={chosen} onChange={onChange} />
       </section>
     );
   }
@@ -423,7 +712,7 @@ function WaterIntake({
  * Health, Tinder style: one big card at a time, grouped metabolic &
  * heart first, then digestion, skin, nose. Swipe right = I have it,
  * swipe left = I don't. Touch drag, arrow keys, and buttons all do
- * the same thing. Skip dot top-left skips the whole step. No lab
+ * the same thing. Bold Skip sits left above the card and skips the whole step. No lab
  * values are asked here.
  */
 function HealthSwipe({
@@ -469,10 +758,7 @@ function HealthSwipe({
   if (!card) return null;
   return (
     <div className="health-swipe-wrap">
-      <button type="button" className="health-skip-dot" onClick={onSkip}
-        aria-label="Skip health step">
-        <span aria-hidden="true">●</span> Skip
-      </button>
+      <SwipeSkip label="Skip health step" onClick={onSkip} />
       <div
         className="glass-card health-swipe-card"
         role="group"
@@ -1551,48 +1837,31 @@ export default function OnboardingPage() {
               )}
 
               {PREF_STAGES[prefStage].id === 'tastes' && (<>
+              <FoodSwipe
+                favoriteFoods={profile.favoriteFoods || ''}
+                foodsToAvoid={profile.foodsToAvoid || ''}
+                onChange={(patch) => setProfile((p) => ({
+                  ...p, ...patch,
+                  allergyAnswered: p.allergyAnswered || !!patch.foodsToAvoid,
+                }))}
+              />
               <ChipTagInput
                 label="Foods you love"
                 hint="comma or space separated"
                 value={profile.favoriteFoods || ''}
                 onChange={(v) => update('favoriteFoods', v)}
-                placeholder="e.g. paneer, cucumber rajma"
+                placeholder="Add your own, e.g. paneer, cucumber rajma"
               />
-              <div>
-                <label className="input-label" htmlFor="habit-cuisine" style={{ marginBottom: '0.5rem', display: 'block' }}>Favourite cuisines <span style={{ fontWeight: 400, opacity: 0.7 }}>(pick as many as you like)</span></label>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', marginBottom: '0.6rem' }}>
-                  {CUISINE_CHIPS.map((c) => {
-                    const chosen = (profile.favoriteCuisine || '').split(',').map((x) => x.trim()).filter(Boolean);
-                    const on = chosen.includes(c);
-                    return (
-                      <button key={c} type="button" aria-pressed={on}
-                        className={`chip ${on ? 'chip-selected' : ''}`}
-                        onClick={() => update('favoriteCuisine', (on ? chosen.filter((x) => x !== c) : [...chosen, c]).join(', '))}>
-                        {c}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                  <input id="habit-cuisine" className="input-field" style={{ marginBottom: 0, flex: 1 }}
-                    value={profile.favoriteCuisine || ''} onChange={(e) => update('favoriteCuisine', e.target.value)}
-                    placeholder="Or type your own, comma-separated" maxLength={120} />
-                  <MicButton value={profile.favoriteCuisine || ''} onValue={(t) => update('favoriteCuisine', t)} label="Dictate your favourite cuisines" />
-                </div>
-              </div>
-              <ChipSelectWithOther
+              <ChoiceCards
                 label="Diet preference"
+                placeholder="Type your own, e.g. Jain, pescatarian"
+                noLabel="No preference"
                 options={DIETARY_OPTIONS}
                 values={profile.dietaryRestrictions || []}
+                answered={!!profile.dietAnswered}
                 onToggle={(v) => { toggleArray('dietaryRestrictions', v); update('dietAnswered', true); }}
-                placeholder="e.g. Jain, pescatarian…"
+                onNoPreference={() => setProfile((p) => ({ ...p, dietaryRestrictions: [], dietAnswered: true }))}
               />
-              <button type="button" aria-pressed={!!profile.dietAnswered && !(profile.dietaryRestrictions ?? []).length}
-                className={`chip ${profile.dietAnswered && !(profile.dietaryRestrictions ?? []).length ? 'chip-selected' : ''}`}
-                style={{ alignSelf: 'flex-start' }}
-                onClick={() => setProfile((p) => ({ ...p, dietaryRestrictions: [], dietAnswered: true }))}>
-                No preference
-              </button>
               <ChipTagInput
                 label="Foods you avoid"
                 hint="never in your plan, even if a card mentions them"
@@ -1600,19 +1869,16 @@ export default function OnboardingPage() {
                 onChange={(v) => { update('foodsToAvoid', v); if (v) update('allergyAnswered', true); }}
                 placeholder="e.g. mushroom"
               />
-              <ChipSelectWithOther
+              <ChoiceCards
                 label="Food allergies"
+                placeholder="Type your own, e.g. sesame, mustard"
+                noLabel="No allergies"
                 options={ALLERGY_OPTIONS}
                 values={profile.allergies || []}
+                answered={!!profile.allergyAnswered && !profile.foodsToAvoid}
                 onToggle={(v) => { toggleArray('allergies', v); update('allergyAnswered', true); }}
-                placeholder="e.g. sesame, mustard…"
+                onNoPreference={() => setProfile((p) => ({ ...p, allergies: [], foodsToAvoid: '', allergyAnswered: true }))}
               />
-              <button type="button" aria-pressed={!!profile.allergyAnswered && !(profile.allergies ?? []).length && !profile.foodsToAvoid}
-                className={`chip ${profile.allergyAnswered && !(profile.allergies ?? []).length && !profile.foodsToAvoid ? 'chip-selected' : ''}`}
-                style={{ alignSelf: 'flex-start' }}
-                onClick={() => setProfile((p) => ({ ...p, allergies: [], foodsToAvoid: '', allergyAnswered: true }))}>
-                No allergies, nothing avoided
-              </button>
               </>)}
 
               {PREF_STAGES[prefStage].id === 'religion' && (

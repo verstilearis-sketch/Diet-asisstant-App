@@ -3,7 +3,7 @@
 /* ── Chip multi-select with an "Others" free-text option ────────────────── */
 
 import { useState } from 'react';
-import { CheckIcon } from '@/components/icons';
+import { CheckIcon, TrashIcon } from '@/components/icons';
 import { MicButton } from '@/components/VoiceInput';
 
 export function ChipSelectWithOther({
@@ -39,18 +39,32 @@ export function ChipSelectWithOther({
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
         {options.map((o) => {
           const isChecked = lower.includes(o.toLowerCase());
+          if (isChecked) {
+            return (
+              <span key={o} className="checkbox-item checked chip-deletable">
+                <CheckIcon size={13} /> {o}
+                <button type="button" className="chip-delete" aria-label={`Delete ${o}`}
+                  title={`Delete ${o}`} onClick={() => onToggle(o)}>
+                  <TrashIcon size={16} />
+                </button>
+              </span>
+            );
+          }
           return (
-            <button key={o} type="button" className={`checkbox-item ${isChecked ? 'checked' : ''}`}
+            <button key={o} type="button" className="checkbox-item"
               onClick={() => onToggle(o)}>
-              {isChecked && <CheckIcon size={13} />} {o}
+              {o}
             </button>
           );
         })}
         {customValues.map((v) => (
-          <button key={v} type="button" className="checkbox-item checked"
-            onClick={() => onToggle(v)} title="Tap to remove">
+          <span key={v} className="checkbox-item checked chip-deletable">
             <CheckIcon size={13} /> {v}
-          </button>
+            <button type="button" className="chip-delete" aria-label={`Delete ${v}`}
+              title={`Delete ${v}`} onClick={() => onToggle(v)}>
+              <TrashIcon size={16} />
+            </button>
+          </span>
         ))}
         <button type="button" className={`checkbox-item ${showOther ? 'checked' : ''}`}
           onClick={() => setShowOther((s) => !s)}>

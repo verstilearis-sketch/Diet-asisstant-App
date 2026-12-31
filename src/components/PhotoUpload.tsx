@@ -12,6 +12,7 @@
 ------------------------------------------------------------------------ */
 
 import { useRef, useState } from 'react';
+import { PencilIcon } from './icons';
 
 const JPEG_MAGIC = [0xff, 0xd8, 0xff];
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47];
@@ -53,14 +54,17 @@ export function PhotoUpload({
   value,
   onChange,
   variant = 'profile',
+  name,
 }: {
   value?: string;
   onChange: (dataUrl: string | undefined) => void;
-  variant?: 'profile' | 'body';
+  variant?: 'profile' | 'body' | 'avatar';
+  name?: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const isBody = variant === 'body';
+  const isAvatar = variant === 'avatar';
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -114,6 +118,53 @@ export function PhotoUpload({
           }}
         />
       )}
+      {isAvatar ? (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.6rem' }}>
+          <div style={{ position: 'relative', width: 112, height: 112 }}>
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              aria-label="Change your profile photo"
+              style={{
+                width: 112, height: 112, borderRadius: '50%', padding: 0,
+                background: 'var(--color-accent-soft)', color: 'var(--color-accent)',
+                border: '2px solid var(--color-border-strong)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                overflow: 'hidden', cursor: 'pointer',
+                fontSize: 'var(--fs-display)', fontWeight: 750,
+              }}
+            >
+              {value ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={value} alt="Your profile photo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              ) : (
+                <span aria-hidden="true">{(name || '?').trim().charAt(0).toUpperCase() || '?'}</span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              aria-label="Edit profile photo"
+              style={{
+                position: 'absolute', right: 0, bottom: 0, width: 36, height: 36,
+                borderRadius: '50%', border: '2px solid var(--color-surface)',
+                background: 'var(--color-accent)', color: '#fff', cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+              }}
+            >
+              <PencilIcon size={16} />
+            </button>
+          </div>
+          {busy && <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>Processing…</span>}
+          {value && !busy && (
+            <button type="button" className="btn-ghost"
+              style={{ padding: '0.35rem 0.8rem', fontSize: 'var(--fs-caption)' }}
+              onClick={() => onChange(undefined)}>
+              Remove photo
+            </button>
+          )}
+        </div>
+      ) : (
       <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
         <div
           style={{
@@ -183,6 +234,7 @@ export function PhotoUpload({
           </div>
         </div>
       </div>
+      )}
       {error && (
         <div style={{ fontSize: 'var(--fs-caption)', color: '#dc2626', marginTop: 'var(--sp-1)' }}>{error}</div>
       )}
