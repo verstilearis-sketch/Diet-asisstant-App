@@ -3247,12 +3247,41 @@ small, .metric-label, .caption { font-size: var(--fs-caption); }
     bottom: 0;
     z-index: 1;
     margin-top: auto;
-    padding: 0.75rem 0 calc(0.75rem + env(safe-area-inset-bottom));
-    background: color-mix(in srgb, var(--color-surface) 94%, transparent);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    /* Bleed to the drawer edges and wear the drawer's own sage
+       glass, so the pinned foot reads as part of the drawer —
+       not a white block bolted onto it. Glass tokens carry the
+       dark values too. */
+    margin-inline: -1rem;
+    padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-border);
+    background: var(--lg-sheen), color-mix(in srgb, var(--glass-2) 88%, transparent);
+    backdrop-filter: var(--lg-blur);
+    -webkit-backdrop-filter: var(--lg-blur);
   }
-  .dash-theme-row { min-height: 56px; }
+  /* Same rhythm as a menu row: 52px tall, body-size label sitting
+     in the menu labels' column (icon 17px + gap), toggle flush
+     with the menu rows' right edge. */
+  .dash-theme-row {
+    min-height: 52px;
+    padding: 0 0 0 calc(1rem + 25px);
+    font-size: var(--fs-body);
+    font-weight: 550;
+    color: var(--color-muted);
+  }
+  /* Compact toggle in the drawer: 46px pill, 40px segments —
+     still a full tap target, no longer half the drawer wide. */
+  .dash-sidebar-foot .theme-toggle { padding: 3px; gap: 2px; }
+  .dash-sidebar-foot .theme-toggle .tab-btn {
+    width: 40px; height: 40px;
+    min-width: 40px; min-height: 40px;
+    padding: 0;
+  }
+  .dash-sidebar-foot .theme-toggle .tab-btn:hover { padding: 0; }
+  .dash-sidebar-foot .theme-toggle .tab-btn-active {
+    background: var(--color-accent);
+    color: var(--on-pill);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 6px 16px -8px rgba(24,38,29,.55);
+  }
 }
 @media (pointer: coarse) {
   .theme-toggle .tab-btn { min-height: 44px; min-width: 44px; }
