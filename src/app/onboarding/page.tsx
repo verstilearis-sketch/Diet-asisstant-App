@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { getSession, savePlan, getLatestPlan, updatePlan, updatePlanProfile } from '@/lib/storage';
 import { computeAll, calculateBMI, getBMICategory, isAdultAge, ageFromDateOfBirth, MINIMUM_AGE } from '@/lib/calculations';
@@ -44,6 +44,226 @@ function SwipeSkip({ label, onClick }: { label: string; onClick: () => void }) {
       <SkipNextIcon size={22} />
       <strong>Skip</strong>
     </button>
+  );
+}
+
+/**
+ * One shared Tinder-feel swipe card for every deck (foods you love,
+ * drinks, health). The card follows the finger 1:1, tilts as it
+ * travels, stamps fade in with the drag, and on release it either
+ * flings off-screen (past ~100px, or a velocity flick) while the
+ * next card rises underneath, or springs back to centre. Buttons
+ * and arrow keys trigger the same fling. Decisions commit only
+ * after the card has left, so the deck never swaps mid-gesture.
+ * Transform/opacity only, driven straight on the DOM nodes, so the
+ * drag stays at 60fps without re-rendering the card contents.
+ */
+const SWIPE_THRESHOLD = 100; // px of travel that commits a decision
+const SWIPE_FLICK_VELOCITY = 0.45; // px/ms flick that commits early
+const SWIPE_FLING_MS = 300;
+const clampSwipe = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+function SwipeCard({
+  ariaLabel, className, yesLabel, noLabel, yesButton, noButton,
+  under, showGhost, onDecide, children,
+}: {
+  ariaLabel: string;
+  className?: string;
+  yesLabel: string;
+  noLabel: string;
+  yesButton: string;
+  noButton: string;
+  /** Next card's content, shown rising underneath. */
+  under: ReactNode;
+  /** A plain third card peeking out for stack depth. */
+  showGhost: boolean;
+  onDecide: (yes: boolean) => void;
+  children: ReactNode;
+}) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const underRef = useRef<HTMLDivElement>(null);
+  const ghostRef = useRef<HTMLDivElement>(null);
+  const yesStampRef = useRef<HTMLSpanElement>(null);
+  const noStampRef = useRef<HTMLSpanElement>(null);
+  const yesTintRef = useRef<HTMLSpanElement>(null);
+  const noTintRef = useRef<HTMLSpanElement>(null);
+  const drag = useRef<{ id: number; startX: number; startY: number; dx: number; dy: number; samples: { x: number; t: number }[] } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const decideRef = useRef(onDecide);
+  decideRef.current = onDecide;
+
+  const reducedMotion = () =>
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const paint = useCallback((dx: number, dy: number) => {
+    const card = cardRef.current;
+    if (!card) return;
+    const rotate = reducedMotion() ? 0 : clampSwipe(dx / 18, -14, 14);
+    card.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${rotate}deg)`;
+    const yes = clampSwipe((dx - 18) / 72, 0, 1);
+    const no = clampSwipe((-dx - 18) / 72, 0, 1);
+    if (yesStampRef.current) {
+      yesStampRef.current.style.opacity = String(yes);
+      yesStampRef.current.style.transform = `rotate(-10deg) scale(${0.8 + yes * 0.25})`;
+    }
+    if (noStampRef.current) {
+      noStampRef.current.style.opacity = String(no);
+      noStampRef.current.style.transform = `rotate(10deg) scale(${0.8 + no * 0.25})`;
+    }
+    if (yesTintRef.current) yesTintRef.current.style.opacity = String(yes * 0.55);
+    if (noTintRef.current) noTintRef.current.style.opacity = String(no * 0.45);
+    const progress = clampSwipe(Math.abs(dx) / SWIPE_THRESHOLD, 0, 1);
+    if (underRef.current) {
+      underRef.current.style.transform =
+        `translateY(${10 - progress * 10}px) scale(${0.94 + progress * 0.06})`;
+    }
+    if (ghostRef.current) {
+      ghostRef.current.style.transform =
+        `translateY(${18 - progress * 8}px) scale(${0.9 + progress * 0.04})`;
+    }
+  }, []);
+
+  const resetPaint = useCallback(() => {
+    for (const el of [cardRef.current, underRef.current, ghostRef.current]) {
+      if (el) { el.style.transition = 'none'; el.style.transform = ''; }
+    }
+    if (cardRef.current) cardRef.current.style.opacity = '';
+    for (const el of [yesStampRef.current, noStampRef.current, yesTintRef.current, noTintRef.current]) {
+      if (el) { el.style.transition = 'none'; el.style.opacity = '0'; }
+    }
+  }, []);
+
+  const fling = useCallback((yes: boolean) => {
+    const card = cardRef.current;
+    if (!card || busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    const dir = yes ? 1 : -1;
+    const finish = () => {
+      decideRef.current(yes);
+      resetPaint();
+      busyRef.current = false;
+      setBusy(false);
+    };
+    if (reducedMotion()) {
+      card.style.transition = 'opacity 140ms ease';
+      card.style.opacity = '0';
+      window.setTimeout(finish, 150);
+      return;
+    }
+    const travel = Math.max(card.offsetWidth + 180, 440);
+    const dy = drag.current?.dy ?? 0;
+    card.style.transition = `transform ${SWIPE_FLING_MS}ms cubic-bezier(0.22, 0.61, 0.36, 1)`;
+    card.style.transform =
+      `translate3d(${dir * travel}px, ${dy + 24}px, 0) rotate(${dir * 16}deg)`;
+    for (const el of [underRef.current, ghostRef.current]) {
+      if (el) el.style.transition = `transform ${SWIPE_FLING_MS}ms cubic-bezier(0.22, 0.61, 0.36, 1)`;
+    }
+    if (underRef.current) underRef.current.style.transform = 'translateY(0px) scale(1)';
+    if (ghostRef.current) ghostRef.current.style.transform = 'translateY(10px) scale(0.94)';
+    const stamp = yes ? yesStampRef.current : noStampRef.current;
+    if (stamp) { stamp.style.opacity = '1'; stamp.style.transform = `rotate(${yes ? -10 : 10}deg) scale(1.05)`; }
+    window.setTimeout(finish, SWIPE_FLING_MS - 10);
+  }, [resetPaint]);
+
+  const snapBack = useCallback(() => {
+    const card = cardRef.current;
+    if (!card) return;
+    if (reducedMotion()) { resetPaint(); return; }
+    card.style.transition = 'transform 380ms cubic-bezier(0.2, 1.4, 0.36, 1)';
+    card.style.transform = 'translate3d(0px, 0px, 0) rotate(0deg)';
+    for (const el of [underRef.current, ghostRef.current]) {
+      if (el) el.style.transition = 'transform 380ms cubic-bezier(0.2, 1.4, 0.36, 1)';
+    }
+    if (underRef.current) underRef.current.style.transform = '';
+    if (ghostRef.current) ghostRef.current.style.transform = '';
+    for (const el of [yesStampRef.current, noStampRef.current, yesTintRef.current, noTintRef.current]) {
+      if (el) { el.style.transition = 'opacity 200ms ease'; el.style.opacity = '0'; }
+    }
+  }, [resetPaint]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); fling(true); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); fling(false); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [fling]);
+
+  return (
+    <>
+      <div className="swipe-stack">
+        {showGhost && <div ref={ghostRef} className={`glass-card health-swipe-card swipe-ghost ${className ?? ''}`} aria-hidden="true" />}
+        {under && (
+          <div ref={underRef} className={`glass-card health-swipe-card swipe-under ${className ?? ''}`} aria-hidden="true">
+            {under}
+          </div>
+        )}
+        <div
+          ref={cardRef}
+          className={`glass-card health-swipe-card ${className ?? ''}`}
+          role="group"
+          aria-label={ariaLabel}
+          onPointerDown={(e) => {
+            if (busyRef.current || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+            try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* capture is best-effort */ }
+            drag.current = {
+              id: e.pointerId, startX: e.clientX, startY: e.clientY, dx: 0, dy: 0,
+              samples: [{ x: e.clientX, t: performance.now() }],
+            };
+            const card = cardRef.current;
+            if (card) card.style.transition = 'none';
+            for (const el of [underRef.current, ghostRef.current]) {
+              if (el) el.style.transition = 'none';
+            }
+          }}
+          onPointerMove={(e) => {
+            const d = drag.current;
+            if (!d || e.pointerId !== d.id) return;
+            d.dx = e.clientX - d.startX;
+            d.dy = clampSwipe((e.clientY - d.startY) * 0.45, -56, 72);
+            d.samples.push({ x: e.clientX, t: performance.now() });
+            if (d.samples.length > 8) d.samples.shift();
+            paint(d.dx, d.dy);
+          }}
+          onPointerUp={(e) => {
+            const d = drag.current;
+            if (!d || e.pointerId !== d.id) return;
+            const now = performance.now();
+            const recent = d.samples.filter((s) => now - s.t <= 110);
+            const first = recent[0];
+            const velocity = first && now > first.t ? (e.clientX - first.x) / (now - first.t) : 0;
+            const flick = Math.abs(velocity) >= SWIPE_FLICK_VELOCITY &&
+              Math.abs(d.dx) >= 28 && Math.sign(velocity) === Math.sign(d.dx);
+            if (d.dx >= SWIPE_THRESHOLD || (flick && velocity > 0)) fling(true);
+            else if (d.dx <= -SWIPE_THRESHOLD || (flick && velocity < 0)) fling(false);
+            else snapBack();
+            drag.current = null;
+          }}
+          onPointerCancel={() => { drag.current = null; if (!busyRef.current) snapBack(); }}
+          onDragStart={(e) => e.preventDefault()}
+        >
+          <span ref={yesTintRef} className="swipe-tint is-yes" aria-hidden="true" />
+          <span ref={noTintRef} className="swipe-tint is-no" aria-hidden="true" />
+          {children}
+          <span ref={yesStampRef} className="health-swipe-stamp is-yes">{yesLabel}</span>
+          <span ref={noStampRef} className="health-swipe-stamp is-no">{noLabel}</span>
+        </div>
+      </div>
+      <div className="health-swipe-actions">
+        <button type="button" className="btn-secondary" disabled={busy} onClick={() => fling(false)}>
+          {noButton}
+        </button>
+        <button type="button" className="btn-primary" disabled={busy} onClick={() => fling(true)}>
+          {yesButton}
+        </button>
+      </div>
+    </>
   );
 }
 
@@ -147,9 +367,8 @@ function FoodSwipe({
   });
   const [index, setIndex] = useState(0);
   const [skipped, setSkipped] = useState(false);
-  const [dragX, setDragX] = useState(0);
-  const dragStart = useRef<number | null>(null);
   const card = deck[index];
+  const next = deck[index + 1];
 
   const answer = useCallback((love: boolean) => {
     if (!card) return;
@@ -157,58 +376,32 @@ function FoodSwipe({
     const avoided = split(foodsToAvoid).filter((x) => x.toLowerCase() !== card.toLowerCase());
     if (love) loved.push(card); else avoided.push(card);
     onChange({ favoriteFoods: loved.join(', '), foodsToAvoid: avoided.join(', ') });
-    setDragX(0);
     setIndex((i) => i + 1);
   }, [card, favoriteFoods, foodsToAvoid, onChange]);
 
-  useEffect(() => {
-    if (skipped || !card) return;
-    const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
-      if (e.key === 'ArrowRight') { e.preventDefault(); answer(true); }
-      if (e.key === 'ArrowLeft') { e.preventDefault(); answer(false); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [answer, card, skipped]);
-
   if (skipped || !card) return null;
+  const face = (name: string, at: number) => (
+    <>
+      <p className="health-swipe-group">Foods you love</p>
+      <FoodIcon label={name} size={190} />
+      <h3 className="health-swipe-title food-swipe-title">{name}</h3>
+      <p className="health-swipe-count">{at + 1} of {deck.length}</p>
+    </>
+  );
   return (
     <div className="health-swipe-wrap food-swipe-wrap">
       <SwipeSkip label="Skip foods you love" onClick={() => setSkipped(true)} />
-      <div
-        className="glass-card health-swipe-card food-swipe-card"
-        role="group"
-        aria-label={`${card}. Swipe right if you love it, left if you avoid it.`}
-        style={{ transform: `translateX(${dragX}px) rotate(${dragX / 28}deg)`, touchAction: 'pan-y' }}
-        onPointerDown={(e) => { dragStart.current = e.clientX; }}
-        onPointerMove={(e) => {
-          if (dragStart.current != null) setDragX(e.clientX - dragStart.current);
-        }}
-        onPointerUp={() => {
-          if (dragX > 72) answer(true);
-          else if (dragX < -72) answer(false);
-          else setDragX(0);
-          dragStart.current = null;
-        }}
-        onPointerCancel={() => { setDragX(0); dragStart.current = null; }}
+      <SwipeCard
+        className="food-swipe-card"
+        ariaLabel={`${card}. Swipe right if you love it, left if you avoid it.`}
+        yesLabel="Love" noLabel="Avoid"
+        yesButton="Love →" noButton="← Avoid"
+        under={next ? face(next, index + 1) : null}
+        showGhost={index + 2 < deck.length}
+        onDecide={answer}
       >
-        <p className="health-swipe-group">Foods you love</p>
-        <FoodIcon label={card} size={190} />
-        <h3 className="health-swipe-title food-swipe-title">{card}</h3>
-        <p className="health-swipe-count">{index + 1} of {deck.length}</p>
-        {dragX > 24 && <span className="health-swipe-stamp is-yes">Love</span>}
-        {dragX < -24 && <span className="health-swipe-stamp is-no">Avoid</span>}
-      </div>
-      <div className="health-swipe-actions">
-        <button type="button" className="btn-secondary" onClick={() => answer(false)}>
-          ← Avoid
-        </button>
-        <button type="button" className="btn-primary" onClick={() => answer(true)}>
-          Love →
-        </button>
-      </div>
+        {face(card, index)}
+      </SwipeCard>
     </div>
   );
 }
@@ -522,69 +715,43 @@ function DrinkSwipe({
 }) {
   const [index, setIndex] = useState(0);
   const [skipped, setSkipped] = useState(false);
-  const [dragX, setDragX] = useState(0);
-  const dragStart = useRef<number | null>(null);
   const card = deck[index];
   const info = card ? DRINK_CARDS[card.id] ?? { name: card.id, image: card.id } : null;
+  const nextCard = deck[index + 1];
+  const nextInfo = nextCard ? DRINK_CARDS[nextCard.id] ?? { name: nextCard.id, image: nextCard.id } : null;
 
   const answer = useCallback((yes: boolean) => {
     if (!card) return;
     const next = new Set(chosen);
     if (yes) next.add(card.id); else next.delete(card.id);
     onChange([...next]);
-    setDragX(0);
     setIndex((i) => i + 1);
   }, [card, chosen, onChange]);
 
-  useEffect(() => {
-    if (skipped || !card) return;
-    const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
-      if (e.key === 'ArrowRight') { e.preventDefault(); answer(true); }
-      if (e.key === 'ArrowLeft') { e.preventDefault(); answer(false); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [answer, card, skipped]);
-
   const selected = deck.filter((d) => chosen.has(d.id));
+  const face = (drink: { name: string; image: string }, at: number) => (
+    <>
+      <FoodIcon label={drink.image} size={190} />
+      <h3 className="health-swipe-title food-swipe-title">{drink.name}</h3>
+      <p className="health-swipe-count">{at + 1} of {deck.length}</p>
+    </>
+  );
   return (
     <div>
       {!skipped && card && info && (
         <div className="health-swipe-wrap food-swipe-wrap">
           <SwipeSkip label="Skip drinks" onClick={() => setSkipped(true)} />
-          <div
-            className="glass-card health-swipe-card food-swipe-card"
-            role="group"
-            aria-label={`${info.name}. Swipe right for yes, left for no.`}
-            style={{ transform: `translateX(${dragX}px) rotate(${dragX / 28}deg)`, touchAction: 'pan-y' }}
-            onPointerDown={(e) => { dragStart.current = e.clientX; }}
-            onPointerMove={(e) => {
-              if (dragStart.current != null) setDragX(e.clientX - dragStart.current);
-            }}
-            onPointerUp={() => {
-              if (dragX > 72) answer(true);
-              else if (dragX < -72) answer(false);
-              else setDragX(0);
-              dragStart.current = null;
-            }}
-            onPointerCancel={() => { setDragX(0); dragStart.current = null; }}
+          <SwipeCard
+            className="food-swipe-card"
+            ariaLabel={`${info.name}. Swipe right for yes, left for no.`}
+            yesLabel="Yes" noLabel="No"
+            yesButton="Yes →" noButton="← No"
+            under={nextInfo ? face(nextInfo, index + 1) : null}
+            showGhost={index + 2 < deck.length}
+            onDecide={answer}
           >
-            <FoodIcon label={info.image} size={190} />
-            <h3 className="health-swipe-title food-swipe-title">{info.name}</h3>
-            <p className="health-swipe-count">{index + 1} of {deck.length}</p>
-            {dragX > 24 && <span className="health-swipe-stamp is-yes">Yes</span>}
-            {dragX < -24 && <span className="health-swipe-stamp is-no">No</span>}
-          </div>
-          <div className="health-swipe-actions">
-            <button type="button" className="btn-secondary" onClick={() => answer(false)}>
-              ← No
-            </button>
-            <button type="button" className="btn-primary" onClick={() => answer(true)}>
-              Yes →
-            </button>
-          </div>
+            {face(info, index)}
+          </SwipeCard>
         </div>
       )}
       {selected.length > 0 && (
@@ -725,9 +892,8 @@ function HealthSwipe({
 }) {
   const deck = MEDICAL_CONDITIONS;
   const [index, setIndex] = useState(0);
-  const [dragX, setDragX] = useState(0);
-  const dragStart = useRef<number | null>(null);
   const card = deck[index];
+  const nextCard = deck[index + 1];
 
   const answer = useCallback((haveIt: boolean) => {
     if (!card) return;
@@ -741,56 +907,32 @@ function HealthSwipe({
       healthAnswered: last,
       healthSkipped: false,
     });
-    setDragX(0);
     if (last) onDone();
     else setIndex(index + 1);
   }, [card, profile.medicalConditions, deck.length, index, onChange, onDone]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight') { e.preventDefault(); answer(true); }
-      if (e.key === 'ArrowLeft') { e.preventDefault(); answer(false); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [answer]);
-
   if (!card) return null;
+  const face = (c: typeof card, at: number) => (
+    <>
+      <p className="health-swipe-group">{c.group}</p>
+      <h3 className="health-swipe-title">{c.label}</h3>
+      <p className="health-swipe-hint">{c.hint}</p>
+      <p className="health-swipe-count">{at + 1} of {deck.length}</p>
+    </>
+  );
   return (
     <div className="health-swipe-wrap">
       <SwipeSkip label="Skip health step" onClick={onSkip} />
-      <div
-        className="glass-card health-swipe-card"
-        role="group"
-        aria-label={`${card.group}: ${card.label}. Swipe right if you have it, left if you do not.`}
-        style={{ transform: `translateX(${dragX}px) rotate(${dragX / 28}deg)`, touchAction: 'pan-y' }}
-        onPointerDown={(e) => { dragStart.current = e.clientX; }}
-        onPointerMove={(e) => {
-          if (dragStart.current != null) setDragX(e.clientX - dragStart.current);
-        }}
-        onPointerUp={() => {
-          if (dragX > 72) answer(true);
-          else if (dragX < -72) answer(false);
-          else setDragX(0);
-          dragStart.current = null;
-        }}
-        onPointerCancel={() => { setDragX(0); dragStart.current = null; }}
+      <SwipeCard
+        ariaLabel={`${card.group}: ${card.label}. Swipe right if you have it, left if you do not.`}
+        yesLabel="I have it" noLabel="I don't"
+        yesButton="I have it →" noButton="← I don't have it"
+        under={nextCard ? face(nextCard, index + 1) : null}
+        showGhost={index + 2 < deck.length}
+        onDecide={answer}
       >
-        <p className="health-swipe-group">{card.group}</p>
-        <h3 className="health-swipe-title">{card.label}</h3>
-        <p className="health-swipe-hint">{card.hint}</p>
-        <p className="health-swipe-count">{index + 1} of {deck.length}</p>
-        {dragX > 24 && <span className="health-swipe-stamp is-yes">I have it</span>}
-        {dragX < -24 && <span className="health-swipe-stamp is-no">I don&apos;t</span>}
-      </div>
-      <div className="health-swipe-actions">
-        <button type="button" className="btn-secondary" onClick={() => answer(false)}>
-          ← I don&apos;t have it
-        </button>
-        <button type="button" className="btn-primary" onClick={() => answer(true)}>
-          I have it →
-        </button>
-      </div>
+        {face(card, index)}
+      </SwipeCard>
     </div>
   );
 }

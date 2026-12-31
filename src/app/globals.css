@@ -1977,9 +1977,9 @@ thead.sticky-header th {
 .capture-btn { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 48px; padding: 0.5rem 1rem; border-radius: 999px; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); font-weight: 600; cursor: pointer; }
 .capture-btn:hover { border-color: var(--color-primary, #2f6b4f); }
 .capture-btn:focus-visible, .meal-carousel:focus-visible { outline: 2px solid var(--color-primary, #2f6b4f); outline-offset: 2px; }
-.meal-carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-top: 1rem; border-radius: 20px; }
+.meal-carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-top: 1rem; border-radius: 20px; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 .meal-carousel::-webkit-scrollbar { display: none; }
-.meal-option-card { flex: 0 0 100%; scroll-snap-align: start; min-height: 240px; padding: clamp(1rem, 4vw, 2rem); border-radius: 20px; background: linear-gradient(135deg, rgba(183, 201, 168, 0.35), rgba(247, 231, 160, 0.35)); display: flex; flex-direction: column; gap: 0.5rem; }
+.meal-option-card { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; min-height: 240px; padding: clamp(1rem, 4vw, 2rem); border-radius: 20px; background: linear-gradient(135deg, rgba(183, 201, 168, 0.35), rgba(247, 231, 160, 0.35)); display: flex; flex-direction: column; gap: 0.5rem; }
 .meal-option-card h3 { font-size: var(--fs-display); line-height: 1.15; }
 .meal-option-card p { color: var(--color-muted); line-height: 1.6; max-width: 36rem; }
 .meal-option-source { font-size: var(--fs-caption); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-primary, #2f6b4f); }
@@ -2945,13 +2945,33 @@ small, .metric-label, .caption { font-size: var(--fs-caption); }
 }
 .swipe-skip:active { transform: scale(.98); border-color: var(--color-accent); }
 .swipe-skip:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+/* Tinder-feel swipe stack: top card follows the finger 1:1 (no base
+   transition — that lag is what made swiping feel broken; snap-back
+   and fling transitions are set inline by SwipeCard), next card
+   rises underneath, a plain ghost peeks out for depth. */
+.swipe-stack { position: relative; }
+.swipe-stack > .health-swipe-card { position: relative; z-index: 1; }
+.swipe-stack > .swipe-under,
+.swipe-stack > .swipe-ghost {
+  position: absolute; inset: 0; width: auto; min-height: 0;
+  pointer-events: none;
+}
+.swipe-stack > .swipe-under { z-index: 0; transform: translateY(10px) scale(0.94); }
+.swipe-stack > .swipe-ghost { z-index: -1; transform: translateY(18px) scale(0.9); opacity: 0.55; }
 .health-swipe-card {
   position: relative; width: 100%; min-height: 340px; padding: 2rem 1.5rem;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center; cursor: grab; user-select: none; -webkit-user-select: none;
-  transition: transform 160ms ease;
+  touch-action: pan-y; will-change: transform; transform-origin: 50% 90%;
+  -webkit-tap-highlight-color: transparent;
 }
-.health-swipe-card:active { cursor: grabbing; transition: none; }
+.health-swipe-card:active { cursor: grabbing; }
+.health-swipe-card img { -webkit-user-drag: none; pointer-events: none; }
+.swipe-tint {
+  position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+}
+.swipe-tint.is-yes { background: linear-gradient(270deg, var(--color-accent-soft), transparent 55%); }
+.swipe-tint.is-no { background: linear-gradient(90deg, var(--color-surface2), transparent 55%); }
 .health-swipe-group {
   font-size: var(--fs-caption); font-weight: 800; letter-spacing: 0.08em;
   text-transform: uppercase; color: var(--color-accent); margin-bottom: 1rem;
@@ -2961,7 +2981,8 @@ small, .metric-label, .caption { font-size: var(--fs-caption); }
 .health-swipe-count { margin-top: 1.5rem; color: var(--color-faint); font-size: var(--fs-caption); font-variant-numeric: tabular-nums; }
 .health-swipe-stamp {
   position: absolute; top: 1.25rem; padding: 0.35rem 0.8rem; border-radius: 999px;
-  font-weight: 800; font-size: var(--fs-caption);
+  font-weight: 800; font-size: var(--fs-caption); opacity: 0; pointer-events: none;
+  will-change: opacity, transform;
 }
 .health-swipe-stamp.is-yes { right: 1.25rem; background: var(--color-accent); color: #fff; }
 .health-swipe-stamp.is-no { left: 1.25rem; background: var(--color-surface2); color: var(--color-muted); }
