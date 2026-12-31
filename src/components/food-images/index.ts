@@ -20,7 +20,6 @@ export type FoodImageName =
   | 'greens'
   | 'herbal-tea'
   | 'honey'
-  | 'infused-water'
   | 'kahwa'
   | 'lassi'
   | 'masala-chai'
@@ -34,6 +33,7 @@ export type FoodImageName =
   | 'rice'
   | 'tomato'
   | 'walnuts'
+  | 'water'
   | 'yogurt';
 
 const LOADERS: Record<FoodImageName, () => Promise<{ default: string }>> = {
@@ -56,7 +56,6 @@ const LOADERS: Record<FoodImageName, () => Promise<{ default: string }>> = {
   greens: () => import('./greens'),
   'herbal-tea': () => import('./herbal-tea'),
   honey: () => import('./honey'),
-  'infused-water': () => import('./infused-water'),
   kahwa: () => import('./kahwa'),
   lassi: () => import('./lassi'),
   'masala-chai': () => import('./masala-chai'),
@@ -70,6 +69,7 @@ const LOADERS: Record<FoodImageName, () => Promise<{ default: string }>> = {
   rice: () => import('./rice'),
   tomato: () => import('./tomato'),
   walnuts: () => import('./walnuts'),
+  water: () => import('./water'),
   yogurt: () => import('./yogurt'),
 };
 

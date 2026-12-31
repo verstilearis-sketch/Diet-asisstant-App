@@ -692,7 +692,6 @@ const DRINK_CARDS: Record<string, { name: string; image: string }> = {
   kahwa: { name: 'Kahwa', image: 'kahwa' },
   'nun-chai': { name: 'Nun chai', image: 'nun chai' },
   'herbal-tea': { name: 'Herbal tea', image: 'herbal tea' },
-  'infused-water': { name: 'Infused water', image: 'infused water' },
   chaas: { name: 'Chaas', image: 'chaas' },
   'coconut-water': { name: 'Coconut water', image: 'coconut water' },
   'masala-chai': { name: 'Masala chai', image: 'masala chai' },

@@ -47,7 +47,8 @@ test('healthy additions: diet and allergy filters always apply', () => {
   const noCaffeine = groupedHealthyAdditions({ ...base, goal: 'improve_health', foodsToAvoid: 'caffeine' })
     .flatMap((g) => g.additions.map((a) => a.id));
   assert.ok(!noCaffeine.includes('coffee') && !noCaffeine.includes('green-tea'));
-  assert.ok(noCaffeine.includes('herbal-tea') || noCaffeine.includes('infused-water'));
+  assert.ok(noCaffeine.includes('herbal-tea'));
+  assert.ok(!noCaffeine.includes('infused-water'));
 });
 
 test('healthy additions: grouped with drinks, relevant groups flagged', () => {

@@ -70,7 +70,7 @@ const IMAGE_RULES: [FoodImageName, RegExp][] = [
   ['matcha', /\bmatcha\b/i],
   ['green-tea', /\bgreen tea\b/i],
   ['coconut-water', /\b(coconut water|nariyal pani)\b/i],
-  ['infused-water', /\b(infused water|lemon water|detox water|cucumber water)\b/i],
+  ['water', /\b(infused water|lemon water|detox water|cucumber water)\b/i],
   ['coffee', /\b(coffee|espresso|cappuccino|latte)\b/i],
   ['butter', /\b(butter|makhan)\b/i],
   ['chaas', /\b(chaas|buttermilk)\b/i],
@@ -91,7 +91,7 @@ const IMAGE_RULES: [FoodImageName, RegExp][] = [
 const KIND_IMAGE: Record<Kind, FoodImageName> = {
   egg: 'eggs', milk: 'milk', bowl: 'dal', nuts: 'almonds',
   oil: 'olive-oil', garlic: 'onion', tomato: 'tomato', veg: 'greens',
-  banana: 'banana', apple: 'apple', berries: 'apple', water: 'infused-water',
+  banana: 'banana', apple: 'apple', berries: 'apple', water: 'water',
   spice: 'chili', bread: 'bread', cheese: 'paneer', beans: 'dal',
   rice: 'rice', coconut: 'coconut-water', leaf: 'greens', fish: 'fish',
   wheat: 'bread', lemon: 'apple', meat: 'chicken', chicken: 'chicken',
