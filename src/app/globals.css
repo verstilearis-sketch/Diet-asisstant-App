@@ -3085,9 +3085,9 @@ small, .metric-label, .caption { font-size: var(--fs-caption); }
 
   /* Body-type figures: 5 across was ~49px a card with 120px art */
   .body-type-grid { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 0.35rem !important; }
-  .body-type-card { min-width: 0; padding: 0.45rem 0.15rem !important; }
-  .body-type-img { height: 84px !important; }
-  .body-type-desc { line-height: 1.25 !important; overflow-wrap: break-word; }
+  .body-type-card { min-width: 0; height: auto; align-self: start; padding: 0.4rem 0.1rem 0.45rem !important; border-radius: 0.85rem !important; }
+  .body-type-img { height: 76px !important; }
+  .body-type-label { font-size: 0.72rem !important; white-space: nowrap; }
 
   /* Photo upload: preview + stacked actions, centred */
   .photo-upload-row { gap: 0.75rem !important; }

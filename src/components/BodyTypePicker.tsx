@@ -11,24 +11,23 @@ export type BodyTypeValue = 'lean' | 'athletic' | 'average' | 'soft' | 'plus';
 interface FigureSpec {
   value: BodyTypeValue;
   label: string;
-  desc: string;
   src: string;
 }
 
 const MALE: FigureSpec[] = [
-  { value: 'lean', label: 'Lean', desc: 'Slim, little visible fat', src: '/images/bodytypes/male-lean.png' },
-  { value: 'athletic', label: 'Athletic', desc: 'Broad shoulders, toned', src: '/images/bodytypes/male-athletic.png' },
-  { value: 'average', label: 'Average', desc: 'Balanced, typical build', src: '/images/bodytypes/male-average.png' },
-  { value: 'soft', label: 'Soft', desc: 'Rounder midsection', src: '/images/bodytypes/male-soft.png' },
-  { value: 'plus', label: 'Plus', desc: 'Fuller throughout', src: '/images/bodytypes/male-plus.png' },
+  { value: 'lean', label: 'Lean', src: '/images/bodytypes/male-lean.png' },
+  { value: 'athletic', label: 'Athletic', src: '/images/bodytypes/male-athletic.png' },
+  { value: 'average', label: 'Average', src: '/images/bodytypes/male-average.png' },
+  { value: 'soft', label: 'Soft', src: '/images/bodytypes/male-soft.png' },
+  { value: 'plus', label: 'Plus', src: '/images/bodytypes/male-plus.png' },
 ];
 
 const FEMALE: FigureSpec[] = [
-  { value: 'lean', label: 'Lean', desc: 'Slim, little visible fat', src: '/images/bodytypes/female-lean.png' },
-  { value: 'athletic', label: 'Athletic', desc: 'Toned, defined', src: '/images/bodytypes/female-athletic.png' },
-  { value: 'average', label: 'Average', desc: 'Balanced, typical build', src: '/images/bodytypes/female-average.png' },
-  { value: 'soft', label: 'Soft', desc: 'Rounder midsection', src: '/images/bodytypes/female-soft.png' },
-  { value: 'plus', label: 'Plus', desc: 'Fuller throughout', src: '/images/bodytypes/female-plus.png' },
+  { value: 'lean', label: 'Lean', src: '/images/bodytypes/female-lean.png' },
+  { value: 'athletic', label: 'Athletic', src: '/images/bodytypes/female-athletic.png' },
+  { value: 'average', label: 'Average', src: '/images/bodytypes/female-average.png' },
+  { value: 'soft', label: 'Soft', src: '/images/bodytypes/female-soft.png' },
+  { value: 'plus', label: 'Plus', src: '/images/bodytypes/female-plus.png' },
 ];
 
 export function BodyTypePicker({
@@ -89,8 +88,7 @@ export function BodyTypePicker({
                   filter: active ? 'none' : 'opacity(0.75)',
                 }}
               />
-              <div style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, marginTop: 'var(--sp-1)' }}>{s.label}</div>
-              <div className="body-type-desc" style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.3, marginTop: '0.1rem' }}>{s.desc}</div>
+              <div className="body-type-label" style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, marginTop: 'var(--sp-1)', lineHeight: 1.15 }}>{s.label}</div>
             </button>
           );
         })}
