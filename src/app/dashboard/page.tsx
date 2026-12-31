@@ -1195,6 +1195,7 @@ export default function DashboardPage() {
               meals={MEAL_META.map((m, i) => ({
                 label: m.label, time: m.time,
                 name: selectedDayPlan[m.key]?.name ?? m.label,
+                description: selectedDayPlan[m.key]?.description,
                 calories: selectedDayPlan[m.key]?.calories ?? 0,
                 protein: selectedDayPlan[m.key]?.protein ?? 0,
                 done: !!dailyLog.mealsCompleted[i],
@@ -1212,6 +1213,7 @@ export default function DashboardPage() {
               }))}
               onChangeMeal={handleChangeMeal}
               onOwnSuggestion={handleOwnSuggestion}
+              scheduleProfile={profile}
               onShowRecipe={(i) => {
                 const meal = selectedDayPlan[MEAL_META[i].key];
                 if (meal) setRecipeMeal(meal);
