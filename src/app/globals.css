@@ -3220,3 +3220,40 @@ small, .metric-label, .caption { font-size: var(--fs-caption); }
     font-size: 16px;
   }
 }
+
+/* ── Drawer Theme row reachable on phones (31 Dec 2026) ────────
+   Slex: "when I try to access the theme button here I can't.
+   It's way down." Root cause: the floating dock (z-index 70)
+   sat ABOVE the drawer (60) and its scrim (55), so the dock
+   covered the drawer's bottom rows and stole their taps; the
+   drawer also had only 1rem bottom padding, so the Theme row
+   ended underneath the dock / browser chrome even scrolled to
+   the end. Fix, phone/tablet drawer widths only: scrim and
+   drawer lift above the dock, the drawer foot (Theme row)
+   pins sticky to the drawer bottom with safe-area clearance
+   inside it, flex children stop shrinking so the list scrolls
+   honestly, and theme buttons get a full 44px tap target.
+   Desktop sidebar untouched. */
+@media (max-width: 1023px) {
+  .dash-scrim { z-index: 75; }
+  .dash-sidebar {
+    z-index: 80;
+    padding-bottom: 0;
+    scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+  .dash-sidebar > * { flex-shrink: 0; }
+  .dash-sidebar-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin-top: auto;
+    padding: 0.75rem 0 calc(0.75rem + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--color-surface) 94%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .dash-theme-row { min-height: 56px; }
+}
+@media (pointer: coarse) {
+  .theme-toggle .tab-btn { min-height: 44px; min-width: 44px; }
+}
