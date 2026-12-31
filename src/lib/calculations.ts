@@ -41,6 +41,9 @@ export interface UserProfile {
   name: string;
   gender: Gender;
   age: number;
+  /** Date of birth (YYYY-MM-DD). When set, age is derived from it and
+   *  increases automatically on each birthday. */
+  dateOfBirth?: string;
   heightCm: number;
   weightKg: number;
   targetWeightKg?: number;
@@ -144,8 +147,25 @@ export function getBMICategory(bmi: number): string {
   return 'Obese';
 }
 
+export function ageFromDateOfBirth(dob?: string, now = new Date()): number | undefined {
+  if (!dob) return undefined;
+  const d = new Date(dob + 'T00:00:00');
+  if (Number.isNaN(d.getTime())) return undefined;
+  let age = now.getFullYear() - d.getFullYear();
+  const m = now.getMonth() - d.getMonth();
+  if (m < 0 || (m === 0 && now.getDate() < d.getDate())) age--;
+  return age;
+}
+
+/** Age today: from date of birth when known (auto-increases yearly),
+ *  else the stored age from older profiles. */
+export function effectiveAge(profile: Pick<UserProfile, 'age' | 'dateOfBirth'>): number {
+  return ageFromDateOfBirth(profile.dateOfBirth) ?? profile.age;
+}
+
 export function calculateBMR(profile: UserProfile): number {
-  const { weightKg, heightCm, age, gender } = profile;
+  const { weightKg, heightCm, gender } = profile;
+  const age = effectiveAge(profile);
   // Mifflin-St Jeor
   const base = 10 * weightKg + 6.25 * heightCm - 5 * age;
   let mifflin: number;

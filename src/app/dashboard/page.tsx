@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { getSession, getLatestPlan, signOut, getDailyLog, saveDailyLog, getDailyLogsRange, DailyLog, resetAllData, updatePlan, updatePlanProfile } from '@/lib/storage';
 import { authedFetch } from '@/lib/api-client';
-import { computeAll, calculateMacros } from '@/lib/calculations';
+import { computeAll, calculateMacros, effectiveAge } from '@/lib/calculations';
 import type { UserProfile } from '@/lib/calculations';
 import type { SavedPlan, ExtraMeal, ExerciseEntry } from '@/lib/storage';
 import type { Meal } from '@/lib/ai-engine';
@@ -1147,7 +1147,7 @@ export default function DashboardPage() {
                 <h3 style={{ marginBottom: '1.1rem', fontSize: '0.98rem' }}>Your profile</h3>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.9rem' }}>
                   {[
-                    { l: 'Age', v: profile.age ? `${profile.age} yrs` : '—' },
+                    { l: 'Age', v: effectiveAge(profile) ? `${effectiveAge(profile)} yrs` : '—' },
                     { l: 'Height', v: profile.heightCm ? `${profile.heightCm} cm` : '—' },
                     { l: 'Weight', v: `${currentW} kg` },
                     { l: 'BMI', v: `${calcs.bmi} · ${calcs.bmiCategory}` },

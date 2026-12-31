@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { getSession, savePlan } from '@/lib/storage';
-import { computeAll, calculateBMI, getBMICategory, calculateWater, isAdultAge, MINIMUM_AGE } from '@/lib/calculations';
+import { computeAll, calculateBMI, getBMICategory, calculateWater, isAdultAge, ageFromDateOfBirth, MINIMUM_AGE } from '@/lib/calculations';
 import { groupedHealthyAdditions, defaultHealthyAdditionIds } from '@/lib/healthy-additions';
 import {
   waterGap, googleCalendarWaterLink, buildWaterIcs, formatWater, glassesToLiters,
@@ -856,7 +856,7 @@ export default function OnboardingPage() {
     ...(!profile.gender ? ['Pick a gender — the calorie equations differ.'] : []),
     ...(profile.age != null && Number.isFinite(profile.age) && profile.age < MINIMUM_AGE
       ? ['Zaiq is for adults aged 18 and over.']
-      : !inRange(profile.age, MINIMUM_AGE, 100) ? ['Age needs to be between 18 and 100.'] : []),
+      : !inRange(profile.age, MINIMUM_AGE, 100) ? ['Date of birth needs to give an age between 18 and 100.'] : []),
     ...(!inRange(profile.heightCm, 120, 230) ? [heightUnit === 'ft' ? 'Height needs to be between 3\u203211\u2033 and 7\u20327\u2033.' : 'Height needs to be between 120 and 230 cm.'] : []),
     ...(!inRange(profile.weightKg, 30, 300) ? [weightUnit === 'lb' ? 'Weight needs to be between 66 and 661 lb.' : 'Weight needs to be between 30 and 300 kg.'] : []),
     ...(profile.targetWeightKg != null && !inRange(profile.targetWeightKg, 30, 300)
@@ -1045,12 +1045,17 @@ export default function OnboardingPage() {
               <div className="body-grid">
                 <div className="body-field">
                   <div className="body-field-head">
-                    <label className="input-label" htmlFor="profile-age" style={{ marginBottom: 0 }}>Age</label>
-                    <span className="body-field-unit">years</span>
+                    <label className="input-label" htmlFor="profile-dob" style={{ marginBottom: 0 }}>Date of birth</label>
+                    <span className="body-field-unit">{profile.age != null && Number.isFinite(profile.age) ? `${profile.age} yrs` : ''}</span>
                   </div>
-                  <input id="profile-age" className="input-field" type="number" min={18} max={100} inputMode="numeric"
-                    placeholder="e.g. 28" value={profile.age ?? ''}
-                    onChange={(e) => update('age', e.target.value === '' ? undefined : +e.target.value)} />
+                  <input id="profile-dob" className="input-field" type="date"
+                    value={profile.dateOfBirth ?? ''}
+                    max={new Date().toISOString().slice(0, 10)}
+                    onChange={(e) => {
+                      const dob = e.target.value;
+                      const age = ageFromDateOfBirth(dob);
+                      setProfile((p) => ({ ...p, dateOfBirth: dob || undefined, age: age as number }));
+                    }} />
                 </div>
                 <div className="body-field">
                   <div className="body-field-head">
