@@ -164,7 +164,16 @@ USER PROFILE:
 - Weight: ${kg} kg
 - Age: ${ageFromDateOfBirth(typeof userProfile?.dateOfBirth === 'string' ? userProfile.dateOfBirth : undefined) ?? safeNum(userProfile?.age, 0) ?? 'not specified'}
 - Activity level: ${safeStr(userProfile?.activityLevel, 'moderate')}
-- Dietary restrictions: ${(userProfile?.dietaryRestrictions as string[] | undefined)?.join(', ') || 'none'}${(() => {
+- Dietary restrictions: ${(userProfile?.dietaryRestrictions as string[] | undefined)?.join(', ') || 'none'}
+- Allergies: ${Array.isArray(userProfile?.allergies) && userProfile.allergies.length ? userProfile.allergies.join(', ') : 'none'}
+- Foods to avoid: ${safeStr(userProfile?.foodsToAvoid, 'none')}
+- Favourite foods: ${safeStr(userProfile?.favoriteFoods, 'not specified')}
+- Favourite cuisines: ${safeStr(userProfile?.favoriteCuisine, 'not specified')}
+- Location: ${safeStr(userProfile?.location, 'not specified')}
+- Budget: ${safeStr(userProfile?.budget, 'not specified')}
+- Sleep: ${safeNum(userProfile?.sleepHours, 0) || 'not specified'} hrs; Stress (1-5): ${safeNum(userProfile?.stressLevel, 0) || 'not specified'}
+- Usual meals: ${[userProfile?.usualBreakfast, userProfile?.usualLunch, userProfile?.usualDinner].filter(Boolean).join(' / ') || 'not specified'}
+HARD RULE: never recommend, suggest or include any food matching their allergies, foods to avoid, or dietary restrictions — not even as an option. Every suggestion must fit ALL profile inputs above.${(() => {
     const a = userProfile?.bodyAnalysis as { fatDistribution?: string; muscleLevel?: string; frame?: string; summary?: string; focusAreas?: string[] } | undefined;
     if (!a || typeof a !== 'object') return '';
     const bits = [

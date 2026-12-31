@@ -1836,6 +1836,9 @@ function filterFoods(foods: FoodItem[], profile: UserProfile, relax?: FilterRela
       if (cap !== null && f.carbs > cap) return false;
     }
     if (restrictions.includes('gluten-free') && !f.tags.includes('gluten-free')) return false;
+    // Intolerances are hard rules, same as allergies — user said no.
+    if (restrictions.some((r) => r.includes('lactose')) && /\bmilk\b|doodh|\bcurd\b|dahi|yogurt|yoghurt|paneer|cheese|\bcream\b|malai|lassi|chaas/.test(hay)) return false;
+    if (restrictions.some((r) => r.includes('gluten')) && /\bwheat\b|\broti\b|chapati|\bnaan\b|maida|\batta\b|kulcha|lavasa|\bbread\b|girda|bakarkhani|paratha|\bpasta\b/.test(hay)) return false;
     if (restrictions.includes('high-protein') && !relax?.dropHighProteinTag && !f.tags.includes('high-protein')) return false;
     // Free-text diets from the "Other" box ("e.g. Jain, pescatarian…"):
     // anything a user types must be honored, never silently ignored.
@@ -2526,16 +2529,17 @@ export async function generateDietPlan(
       .reduce((x, m) => x + m.protein, 0), 0) / weeklyPlan.length;
   if (avgProtein < calculations.proteinG * 0.85) {
     const gap = Math.round(calculations.proteinG - avgProtein);
-    tips.unshift(`Your meals average ~${Math.round(avgProtein)}g protein vs the ${calculations.proteinG}g target — close the ${gap}g gap with 200g Greek yogurt (+20g) or a whey shake (+25g).`);
+    const gapFix = mentionsBlockedFood('yogurt whey', profile) ? 'an extra katori of dal or soya chunks' : '200g Greek yogurt (+20g) or a whey shake (+25g)';
+    tips.unshift(`Your meals average ~${Math.round(avgProtein)}g protein vs the ${calculations.proteinG}g target — close the ${gap}g gap with ${gapFix}.`);
   }
-  const hydrationPlan = `Drink ${calculations.waterLiters}L (${Math.round(calculations.waterLiters * 33.8)} oz) of water daily. Start morning with 500ml warm water. Carry a 750ml bottle and refill ${Math.ceil(calculations.waterLiters / 0.75)} times. Add electrolytes if you exercise over 60 minutes.`;
+  const hydrationPlan = `${profile.waterGlassesPerDay ? `You currently drink ~${profile.waterGlassesPerDay} glasses/day — build up gradually. ` : ''}${(profile.medicalConditions ?? []).some((m) => /kidney|hypertension|blood pressure/i.test(m)) ? 'With your condition, confirm your exact fluid target with your doctor. ' : ''}Drink ${calculations.waterLiters}L (${Math.round(calculations.waterLiters * 33.8)} oz) of water daily. Start morning with 500ml warm water. Carry a 750ml bottle and refill ${Math.ceil(calculations.waterLiters / 0.75)} times. Add electrolytes if you exercise over 60 minutes.`;
 
   const supplementSuggestions = [
-    'Vitamin D3 (2000–4000 IU) — essential if you spend limited time outdoors',
+    (profile.dietaryRestrictions ?? []).includes('vegan') ? 'Vitamin D3, lichen-based (2000–4000 IU) — essential if you spend limited time outdoors' : 'Vitamin D3 (2000–4000 IU) — essential if you spend limited time outdoors',
     ...(parseAvoids(profile.foodsToAvoid).includes('fish') || (profile.allergies || []).some((a) => /fish|seafood/i.test(a)) || (profile.dietaryRestrictions ?? []).some((r) => ['vegan','vegetarian'].includes(r))
       ? ['Omega-3 Algae Oil (1–2g EPA+DHA) — plant-based, supports heart health']
       : ['Omega-3 Fish Oil (1–2g EPA+DHA) — reduces inflammation, supports heart health']),
-    goal === 'gain_weight' || goal === 'athletic' ? 'Creatine Monohydrate (5g/day) — most research-backed supplement for performance' : 'Magnesium Glycinate (300mg before bed) — improves sleep and reduces cortisol',
+    (goal === 'gain_weight' || goal === 'athletic') && !(profile.medicalConditions ?? []).some((m) => /kidney/i.test(m)) ? 'Creatine Monohydrate (5g/day) — most research-backed supplement for performance' : 'Magnesium Glycinate (300mg before bed) — improves sleep and reduces cortisol',
     'Probiotic (10B+ CFU) — supports gut health and immunity',
   ];
 
@@ -2768,7 +2772,9 @@ function getTips(profile: UserProfile, c: Calculations, region: string): string[
   if (timelineMonths && (goal === 'lose_weight' || goal === 'gain_weight'))
     tips.push(`Your ${timelineMonths}-month timeline plans ~${Math.abs(c.weeklyWeightChangeKg).toFixed(1)} kg/week — faster than ~0.5 kg/week usually costs muscle, not just fat.`);
 
-  return tips;
+  // User's word is law: no tip may recommend a food they avoid, are
+  // allergic to, or whose diet excludes (allergy-warning tip exempt).
+  return tips.filter((t) => t.startsWith('Cooking around') || !mentionsBlockedFood(t, profile));
 }
 
 function activityLabel(a: string): string {
@@ -2786,6 +2792,25 @@ function regionLabel(region: string): string {
     'jammu-kashmir': 'Kashmiri', 'kashmir': 'Kashmiri',
   };
   return map[region.toLowerCase().replace(/[^a-z-]/g, '')] ?? '';
+}
+
+export function blockedFoodWords(profile: UserProfile): string[] {
+  const restrictions = (profile.dietaryRestrictions ?? []).map((r) => r.toLowerCase());
+  return [
+    ...parseAvoids(profile.foodsToAvoid),
+    ...(profile.allergies || []).flatMap((a) => ALLERGY_KEYWORDS[a.toLowerCase()] ?? [a.toLowerCase()]),
+    ...(restrictions.some((r) => ['vegan', 'vegetarian'].includes(r)) ? ['egg', 'chicken', 'fish', 'mutton', 'meat', 'pork', 'salmon', 'tuna', 'whey'] : []),
+    ...(restrictions.includes('vegan') ? ['milk', 'paneer', 'dahi', 'curd', 'yogurt', 'cheese', 'butter', 'ghee', 'cream', 'honey'] : []),
+    ...(restrictions.some((r) => r.includes('lactose')) ? ['milk', 'curd', 'yogurt', 'paneer', 'cheese', 'cream'] : []),
+    ...(restrictions.some((r) => r.includes('gluten')) ? ['roti', 'chapati', 'wheat', 'atta', 'naan', 'bread', 'pasta'] : []),
+  ];
+}
+export function mentionsBlockedFood(text: string, profile: UserProfile): boolean {
+  const hay = canonicalFoodText(text);
+  return blockedFoodWords(profile).some((b) => {
+    const w = canonicalFoodText(b);
+    return w && (hay.split(' ').includes(w) || hay.includes(w));
+  });
 }
 
 function generateShoppingList(region: string, profile: UserProfile): string[] {
@@ -2836,7 +2861,8 @@ function generateShoppingList(region: string, profile: UserProfile): string[] {
     ...(restrictions.includes('vegan') ? ['milk', 'paneer', 'dahi', 'curd', 'yogurt', 'cheese', 'butter', 'ghee', 'cream', 'feta', 'mozzarella', 'parmesan'] : []),
     ...(restrictions.includes('gluten-free') || restrictions.includes('gluten_free') ? ['atta', 'wheat', 'pasta', 'tortilla'] : []),
   ];
-  const blocked = [...avoids, ...allergyWords, ...dietWords];
+  const blocked = [...avoids, ...allergyWords, ...dietWords,
+    ...(profile.budget === 'budget' ? ['olive oil', 'berries', 'avocado', 'salmon', 'parmesan', 'mozzarella', 'feta', 'medjool', 'saffron'] : [])];
   return [...extras, ...base].filter((item) => {
     const hay = canonicalFoodText(item);
     return !blocked.some((b) => hay.split(' ').includes(canonicalFoodText(b)) || hay.includes(canonicalFoodText(b)));
