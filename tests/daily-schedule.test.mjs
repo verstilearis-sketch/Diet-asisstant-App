@@ -31,3 +31,12 @@ test('allergies and avoids remove schedule lines and options', () => {
   assert.doesNotMatch(text, /Seed water|warm milk|paneer/);
   assert.match(text, /Option 1: Rice \+ dal/);
 });
+
+test('schedule adapts to the goal', () => {
+  const lose = buildDailySchedule(meals, { goal: 'lose_weight' });
+  const gain = buildDailySchedule(meals, { goal: 'gain_weight', healthyAdditions: ['milk', 'herbal-tea'] });
+  assert.match(lose[1].lines[0], /20 to 30 minutes/);
+  assert.match(lose.at(-2).lines.join(' '), /Keep dinner light/);
+  assert.match(gain[1].lines[0], /Strength training/);
+  assert.match(gain.at(-1).lines[0], /warm milk/);
+});

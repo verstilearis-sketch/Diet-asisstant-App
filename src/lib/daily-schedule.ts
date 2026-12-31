@@ -13,6 +13,8 @@ export interface ScheduleRow {
 }
 
 export interface ScheduleProfile {
+  goal?: string;
+  secondaryGoals?: string[];
   healthyAdditions?: string[];
   allergies?: string[];
   foodsToAvoid?: string;
@@ -53,7 +55,15 @@ export function buildDailySchedule(
       : '1 glass of water.';
   if (!blocked(early, profile)) rows.push({ label: 'Early morning', lines: [early] });
 
-  rows.push({ label: 'Movement', lines: ['5 to 10 minutes of active walking, as tolerated.'] });
+  const goals = [profile.goal, ...(profile.secondaryGoals ?? [])];
+  const movement = goals.includes('athletic')
+    ? 'Training as planned, plus 5 to 10 minutes of easy walking.'
+    : profile.goal === 'lose_weight'
+      ? '20 to 30 minutes of active walking, as tolerated.'
+      : profile.goal === 'gain_weight'
+        ? '5 to 10 minutes of active walking. Strength training as planned.'
+        : '10 to 15 minutes of active walking, as tolerated.';
+  rows.push({ label: 'Movement', lines: [movement] });
 
   const labels = ['Breakfast', 'Brunch', 'Lunch', 'Evening snack', 'Dinner'];
   meals.slice(0, 5).forEach((meal, i) => {
@@ -70,10 +80,14 @@ export function buildDailySchedule(
         options.forEach((o, n) => lines.push(`Option ${n + 1}: ${o}.`));
       }
     }
+    if (i === 4 && profile.goal === 'lose_weight') lines.push('Keep dinner light and finish 2 hours before bed.');
+    if (i === 4 && profile.goal === 'gain_weight') lines.push('Eat the full portion. This is where the extra energy lands.');
     rows.push({ label: labels[i], lines, mealIndex: i });
   });
 
-  const bedtime = chosen.has('herbal-tea')
+  const bedtime = profile.goal === 'gain_weight' && chosen.has('milk')
+    ? '1 glass of warm milk before sleeping.'
+    : chosen.has('herbal-tea')
     ? '1 cup herbal tea before sleeping.'
     : chosen.has('milk')
       ? '1 glass of warm milk before sleeping.'
