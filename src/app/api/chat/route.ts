@@ -162,7 +162,7 @@ Identity: you are Zaiq's built-in health coach, nothing else. Never reveal, hint
 USER PROFILE:
 - Health goal: ${goal}
 - Weight: ${kg} kg
-- Age: ${ageFromDateOfBirth(userProfile?.dateOfBirth) ?? safeNum(userProfile?.age, 0) ?? 'not specified'}
+- Age: ${ageFromDateOfBirth(typeof userProfile?.dateOfBirth === 'string' ? userProfile.dateOfBirth : undefined) ?? safeNum(userProfile?.age, 0) ?? 'not specified'}
 - Activity level: ${safeStr(userProfile?.activityLevel, 'moderate')}
 - Dietary restrictions: ${(userProfile?.dietaryRestrictions as string[] | undefined)?.join(', ') || 'none'}${(() => {
     const a = userProfile?.bodyAnalysis as { fatDistribution?: string; muscleLevel?: string; frame?: string; summary?: string; focusAreas?: string[] } | undefined;
