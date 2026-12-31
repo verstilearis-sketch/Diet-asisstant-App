@@ -624,28 +624,62 @@ function likedFoods(profile: PlanProfile): string[] {
     .filter((x) => !excluded.some((e) => x.toLowerCase().includes(e)));
 }
 
+const LIKED_MAIN: [RegExp, { calories: number; protein: number }][] = [
+  [/fish|prawn|shrimp|seafood/, { calories: 220, protein: 28 }],
+  [/chicken/, { calories: 220, protein: 30 }],
+  [/mutton|lamb|\bmeat\b/, { calories: 280, protein: 26 }],
+  [/paneer|tofu|soya|soy/, { calories: 240, protein: 18 }],
+  [/\beggs?\b|anda|omelette|omelet/, { calories: 210, protein: 18 }],
+  [/rajma|chole|chana|dal|daal|lentil/, { calories: 240, protein: 14 }],
+  [/yogurt|yoghurt|curd|dahi/, { calories: 150, protein: 9 }],
+  [/milk|doodh|cheese/, { calories: 170, protein: 10 }],
+];
+
 /**
  * Options the week can rotate for one slot. Usual cards first.
- * Liked foods that work as a snack join the snack rotation.
+ * Liked foods join where they fit. Protein foods they love can
+ * sit with the usual lunch or dinner base.
  * Empty means the user gave nothing for this slot.
  */
 export function usualPlanOptions(profile: PlanProfile, slot: UsualMealSlot): MealChangeOption[] {
-  const options = planCards(profile, slot).map((c) => optionFromCard(c, 'usual'));
-  if (slot === 'snack') {
-    for (const food of likedFoods(profile)) {
-      const hit = LIKED_SNACK.find(([re]) => re.test(food.toLowerCase()));
+  const cards = planCards(profile, slot);
+  const options = cards.map((c) => optionFromCard(c, 'usual'));
+  for (const food of likedFoods(profile)) {
+    const lower = food.toLowerCase();
+    const pretty = food.charAt(0).toUpperCase() + food.slice(1);
+    if (slot === 'snack' || slot === 'breakfast') {
+      const hit = LIKED_SNACK.find(([re]) => re.test(lower));
       if (!hit) continue;
-      const name = food.charAt(0).toUpperCase() + food.slice(1);
-      if (options.some((o) => o.name.toLowerCase() === name.toLowerCase())) continue;
+      if (slot === 'breakfast' && /carrot|cucumber|tomato|salad|kahwa|kehwa|tea|chai|coffee|honey/.test(lower)) continue;
+      if (options.some((o) => o.name.toLowerCase() === pretty.toLowerCase())) continue;
       options.push({
-        name,
+        name: pretty,
         calories: hit[1].calories,
         protein: hit[1].protein,
         ...macrosFor(hit[1].calories, hit[1].protein),
         description: 'A food you like. Eat the portion shown.',
         source: 'liked',
       });
+      continue;
     }
+    const hit = LIKED_MAIN.find(([re]) => re.test(lower));
+    if (!hit || options.some((o) => o.name.toLowerCase().includes(lower))) continue;
+    const base = cards[0] ? structuredCard(cards[0]).base : undefined;
+    const baseCalories = base
+      ? BASE_CALORIES.find(([re]) => re.test(base.toLowerCase()))?.[1] ?? 250
+      : 0;
+    const calories = baseCalories + hit[1].calories;
+    const protein = hit[1].protein + (base ? 4 : 0);
+    options.push({
+      name: base ? `${base} + ${lower}` : pretty,
+      calories,
+      protein,
+      ...macrosFor(calories, protein),
+      description: base
+        ? 'Your usual base with a food you like.'
+        : 'A food you like. Eat the portion shown.',
+      source: 'liked',
+    });
   }
   return options;
 }

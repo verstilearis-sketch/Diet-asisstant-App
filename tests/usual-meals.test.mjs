@@ -162,15 +162,16 @@ const homeProfile = {
   dietaryRestrictions: [],
 };
 
-test('plan options are usual home food only, no invented dish', () => {
+test('plan options are usual or liked home food, no invented dish', () => {
   const lunch = usualPlanOptions(homeProfile, 'lunch');
-  assert.deepEqual(lunch.map((o) => o.name), ['Rice + veg side', 'Rice + dal']);
+  assert.deepEqual(lunch.map((o) => o.name), ['Rice + veg side', 'Rice + dal', 'Rice + fish']);
   assert.ok(!lunch.some((o) => /monj|gaad/i.test(o.name)));
-  assert.ok(lunch.every((o) => o.source === 'usual' && o.calories > 0));
-  assert.deepEqual(usualPlanOptions(homeProfile, 'dinner').map((o) => o.name), ['Rice + non-veg side']);
+  assert.ok(lunch.every((o) => o.calories > 0));
+  assert.equal(lunch[2].source, 'liked');
+  assert.ok(usualPlanOptions(homeProfile, 'dinner').some((o) => o.name === 'Rice + fish'));
 });
 
-test('liked foods join the snack rotation only', () => {
+test('liked snack foods join the snack rotation', () => {
   const snack = usualPlanOptions(homeProfile, 'snack').map((o) => o.name);
   assert.ok(snack.includes('Kehwa + nuts'));
   assert.ok(snack.includes('Apple'));
