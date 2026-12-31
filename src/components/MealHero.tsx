@@ -4,11 +4,10 @@ import { useMemo, useRef, useState } from 'react';
 import { MicButton } from './VoiceInput';
 import { CameraIcon, BarcodeIcon } from './icons';
 import { FoodIcon, stripLeadingEmoji } from './FoodIcon';
-import { authedFetch } from '@/lib/api-client';
 import type { UserProfile } from '@/lib/calculations';
 import {
-  SLOT_LABEL, greetingFor, mealOptions, orderGuidance, recipeRequest,
-  type MealOption, type MealSlot,
+  SLOT_LABEL, greetingFor, mealOptions, orderGuidance,
+  type MealSlot,
 } from '@/lib/meal-hero';
 import { hourInTimezone } from '@/lib/local-time';
 
@@ -16,13 +15,6 @@ import { hourInTimezone } from '@/lib/local-time';
 // "Hey, it's breakfast time. What do you want to have? What is
 // around you? Let's make a plan. Do you want to order something?"
 // Big swipeable option cards — choice, never one forced meal.
-
-interface RecipeResult {
-  ingredients: string[];
-  steps: string[];
-  servings: number;
-  prepTime: string;
-}
 
 export function MealHero({
   slot, timezone, profile, planned, logged, inventory, region, occasionNote,
@@ -40,6 +32,7 @@ export function MealHero({
   onCamera: () => void;
   onBarcode: () => void;
 }) {
+  void region; void occasionNote;
   const hour = hourInTimezone(timezone);
   const localTime = new Intl.DateTimeFormat('en-IN', {
     hour: 'numeric', minute: '2-digit', timeZone: timezone,
@@ -56,9 +49,6 @@ export function MealHero({
   );
   const [index, setIndex] = useState(0);
   const trackRef = useRef<HTMLDivElement>(null);
-  const [recipe, setRecipe] = useState<RecipeResult | null>(null);
-  const [recipeBusy, setRecipeBusy] = useState(false);
-  const [recipeError, setRecipeError] = useState('');
   const [showOrder, setShowOrder] = useState(false);
   const [orderedText, setOrderedText] = useState('');
   const order = useMemo(
@@ -78,33 +68,6 @@ export function MealHero({
     const el = trackRef.current;
     if (!el || !el.clientWidth) return;
     setIndex(Math.round(el.scrollLeft / el.clientWidth));
-  };
-
-  const designRecipe = async (option?: MealOption) => {
-    if (recipeBusy) return;
-    setRecipeBusy(true);
-    setRecipeError('');
-    setRecipe(null);
-    try {
-      const res = await authedFetch('/api/recipe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(recipeRequest({
-          slot, profile,
-          availableIngredients: available.length ? available : [option?.title ?? planned?.name ?? SLOT_LABEL[slot]],
-          targetCalories: option?.calories ?? targetKcal,
-          targetProteinG: option?.proteinG ?? targetProtein,
-          region, occasionNote,
-        })),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.recipe) throw new Error(data?.error || 'Could not design a recipe right now');
-      setRecipe(data.recipe as RecipeResult);
-    } catch (e) {
-      setRecipeError(e instanceof Error ? e.message : 'Could not design a recipe right now — try again.');
-    } finally {
-      setRecipeBusy(false);
-    }
   };
 
   const chips = inventory.slice(0, 12);
@@ -166,9 +129,6 @@ export function MealHero({
               <button type="button" className="btn-primary" onClick={() => onLog(o.title, o.calories, o.proteinG, `${SLOT_LABEL[slot]} option`)}>
                 Log this {slot}
               </button>
-              <button type="button" className="btn-secondary" disabled={recipeBusy} onClick={() => designRecipe(o)}>
-                Design recipe
-              </button>
             </div>
           </article>
         ))}
@@ -185,7 +145,7 @@ export function MealHero({
 
       <div className="meal-hero-available">
         <label htmlFor="available-input">
-          <strong>What is around you?</strong> Tell Zaiq what&apos;s in the kitchen and it designs the {slot} from that.
+          <strong>What is around you?</strong> Tell Zaiq what&apos;s in the kitchen and log it as your {slot}.
         </label>
         {chips.length > 0 && (
           <div className="chip-row">
@@ -211,31 +171,11 @@ export function MealHero({
             placeholder="e.g. rice, eggs, haak, curd"
           />
           <MicButton value={availableText} onValue={setAvailableText} label="Say what's available" polish polishContext="meal-card" />
-          <button type="button" className="btn-primary" disabled={recipeBusy || available.length === 0} onClick={() => designRecipe()}>
-            {recipeBusy ? 'Designing…' : "Let's make a plan"}
+          <button type="button" className="btn-primary" disabled={available.length === 0}
+            onClick={() => onLog(available.join(', '), targetKcal, targetProtein, 'From what was around')}>
+            Log this meal
           </button>
         </div>
-        {recipeError && <p className="form-error" role="alert">{recipeError}</p>}
-        {recipe && (
-          <div className="recipe-result">
-            <h3>Your {slot} recipe <span>· {recipe.prepTime || 'home cooking'} · serves {recipe.servings}</span></h3>
-            <p className="recipe-estimate">
-              Target about {targetKcal} kcal / {targetProtein}g protein — an estimate, not a lab number.
-              Anything marked optional wasn&apos;t in your available list.
-            </p>
-            <h4>Ingredients</h4>
-            <ul>{recipe.ingredients.map((x) => <li key={x}>{x}</li>)}</ul>
-            <h4>Steps</h4>
-            <ol>{recipe.steps.map((x) => <li key={x}>{x}</li>)}</ol>
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={() => onLog(`${SLOT_LABEL[slot]} recipe`, targetKcal, targetProtein, 'Designed from available ingredients')}
-            >
-              Log this meal
-            </button>
-          </div>
-        )}
       </div>
 
       <div className="meal-hero-order">

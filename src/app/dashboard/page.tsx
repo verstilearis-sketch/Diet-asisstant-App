@@ -16,7 +16,6 @@ import { buildWeeklyReview } from '@/lib/weekly-review';
 import { type FestivalFood } from '@/lib/festivals';
 import type { TasteProfile } from '@/lib/taste';
 import { buildTasteConstraints, hasTasteSignal, recordSwap } from '@/lib/taste';
-import RecipeModal, { prefetchRecipe } from '@/components/RecipeModal';
 import { FoodIcon, stripLeadingEmoji } from '@/components/FoodIcon';
 import { WaterUnitToggle, useWaterUnit } from '@/components/WaterUnit';
 import { formatWater, litersToGlasses } from '@/lib/water';
@@ -41,6 +40,8 @@ import { MicButton } from '@/components/VoiceInput';
 import { MealHero } from '@/components/MealHero';
 import { FoodCapture } from '@/components/FoodCapture';
 import { MedicalHealth, type MedicalValue } from '@/components/MedicalHealth';
+import { PhotoUpload } from '@/components/PhotoUpload';
+import { profileCompletion, withProfileCompletion, canPersonalize } from '@/lib/profile-completion';
 import { slotNow, barcodePortion, rotateToSlot, type MealSlot } from '@/lib/meal-hero';
 import { BodyEnergyFlow } from '@/components/BodyEnergyFlow';
 import { InventoryTab } from '@/components/InventoryTab';
@@ -106,13 +107,16 @@ const MEAL_META = [
 // Wispr Flow model: Home first (login always lands here), then
 // grouped Plans and Insights in the left sidebar / mobile dock.
 const TABS = [
-  { id: 'home', label: 'Home', icon: DashboardIcon, group: undefined },
-  { id: 'meals', label: 'Your Meal', icon: UtensilsIcon, group: 'Plans' },
-  { id: 'tracker', label: 'Daily Tracker', icon: ClipboardIcon, group: 'Plans' },
+  { id: 'home', label: 'Home', icon: DashboardIcon, group: undefined, dock: true },
+  { id: 'meals', label: 'Your Meal', icon: UtensilsIcon, group: 'Plans', dock: true },
+  { id: 'tracker', label: 'Daily Tracker', icon: ClipboardIcon, group: 'Plans', dock: true },
   { id: 'inventory', label: 'Inventory', icon: CartIcon, group: 'Plans' },
-  { id: 'insights', label: 'Insights', icon: ActivityIcon, group: 'Insights' },
-  { id: 'festival', label: 'Festival mode', icon: PartyIcon, group: 'More' },
-  { id: 'accounts', label: 'Accounts', icon: TargetIcon, group: 'Account' },
+  { id: 'mood', label: 'Mood tracker', icon: SmileIcon, group: 'Menu' },
+  { id: 'insights', label: 'Tracking days', icon: ActivityIcon, group: 'Menu' },
+  { id: 'wrapped', label: 'Monthly Wrapped', icon: PartyIcon, group: 'Menu' },
+  { id: 'science', label: 'Science', icon: BulbIcon, group: 'Menu' },
+  { id: 'festival', label: 'Festival mode', icon: PartyIcon, group: 'Menu' },
+  { id: 'accounts', label: 'Profile', icon: TargetIcon, group: 'Menu', dock: true },
 ] as const;
 
 const MOODS = [
@@ -132,7 +136,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const [savedPlan, setSavedPlan] = useState<SavedPlan | null>(null);
   const [activeDay, setActiveDay] = useState((new Date().getDay() + 6) % 7);
-  const [activeTab, setActiveTab] = useState<'home' | 'meals' | 'tracker' | 'inventory' | 'insights' | 'festival' | 'accounts'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'meals' | 'tracker' | 'inventory' | 'mood' | 'insights' | 'wrapped' | 'science' | 'festival' | 'accounts'>('home');
   const [userName, setUserName] = useState('');
   const [loading, setLoading] = useState(true);
   const [dailyLog, setDailyLog] = useState<DailyLog | null>(null);
@@ -155,6 +159,8 @@ export default function DashboardPage() {
   const [scanError, setScanError] = useState<string | null>(null);
   const [learnBusy, setLearnBusy] = useState(false);
   const [shuffleBusy, setShuffleBusy] = useState(false);
+  const [personalizeBusy, setPersonalizeBusy] = useState(false);
+  const [personalizeNote, setPersonalizeNote] = useState('');
   const [learnings, setLearnings] = useState<string[] | null>(null);
   const [adaptation, setAdaptation] = useState<AdaptationCheck | null>(null);
   const adaptCheckedFor = useRef<string | null>(null);
@@ -176,7 +182,6 @@ export default function DashboardPage() {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
   const [showNewPlanConfirm, setShowNewPlanConfirm] = useState(false);
-  const [recipeMeal, setRecipeMeal] = useState<Meal | null>(null);
   const [shuffleError, setShuffleError] = useState('');
 
   useEffect(() => {
@@ -242,6 +247,17 @@ export default function DashboardPage() {
       return { ...d, mealsCompleted: meals };
     });
     setSaveState('idle');
+  };
+
+  // Home meal plan: one tap logs it and calories count themselves.
+  const logPlannedMeal = async (index: number) => {
+    if (!draftLog || !savedPlan) return;
+    const meals = [...draftLog.mealsCompleted];
+    meals[index] = !meals[index];
+    const updated = { ...draftLog, mealsCompleted: meals };
+    setDraftLog(updated);
+    setDailyLog(updated);
+    try { await saveDailyLog(savedPlan.userId, updated); } catch { setSaveState('error'); }
   };
 
   const hasUnsaved = !!draftLog && !!dailyLog && JSON.stringify(draftLog) !== JSON.stringify(dailyLog);
@@ -832,32 +848,6 @@ export default function DashboardPage() {
     };
   }, [savedPlan]);
 
-  // Prefetch today's recipes in the background (one at a time, after a
-  // short idle delay) so tapping Recipe opens instantly. Must stay
-  // above the loading early-return — hooks order (React #310).
-  useEffect(() => {
-    if (!savedPlan) return;
-    const day = savedPlan.plan.weeklyPlan[activeDay];
-    const meals = MEAL_META.map((m) => day?.[m.key]).filter(Boolean) as Meal[];
-    if (!meals.length) return;
-    let cancelled = false;
-    const timer = window.setTimeout(async () => {
-      for (const meal of meals) {
-        if (cancelled) return;
-        prefetchRecipe(
-          meal,
-          (savedPlan.plan.region || 'global').replace(/-/g, ' '),
-          [...(savedPlan.profile.dietaryRestrictions ?? []), ...(savedPlan.profile.allergies ?? [])],
-        );
-        await new Promise((r) => window.setTimeout(r, 1200));
-      }
-    }, 1500);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [activeDay, savedPlan]);
-
   if (loading || !savedPlan || !dailyLog || !draftLog) {
     // Fresh sign-in handoff: keep the exact same loading screen the
     // callback showed, so it feels like one continuous page.
@@ -1010,6 +1000,15 @@ export default function DashboardPage() {
       console.error('Failed to save religion:', e);
     }
   };
+  const setProfilePhoto = async (photoUrl: string | undefined) => {
+    const updatedProfile = { ...profile, photoUrl };
+    setSavedPlan({ ...savedPlan, profile: updatedProfile });
+    try {
+      await updatePlanProfile(savedPlan.id, updatedProfile);
+    } catch (e) {
+      console.error('Failed to save profile photo:', e);
+    }
+  };
   const setMedical = async (patch: MedicalValue) => {
     const updatedProfile = { ...profile, ...patch };
     setSavedPlan({ ...savedPlan, profile: updatedProfile });
@@ -1019,18 +1018,59 @@ export default function DashboardPage() {
       console.error('Failed to save medical details:', e);
     }
   };
+  const completion = profileCompletion(profile);
+  const handlePersonalizePlan = async () => {
+    if (!savedPlan || personalizeBusy) return;
+    if (!canPersonalize(profile)) {
+      setPersonalizeNote(`Profile is ${completion.percent}% complete. Still missing: ${completion.missing.join(', ')}.`);
+      return;
+    }
+    setPersonalizeBusy(true);
+    setPersonalizeNote('');
+    try {
+      const stamped = withProfileCompletion(profile);
+      stamped.profileCompletion = {
+        ...stamped.profileCompletion!,
+        personalizedAt: new Date().toISOString(),
+      };
+      const fresh = await generateDietPlan(
+        stamped,
+        { ...baseCalcs, dailyCalorieGoal: dailyGoal },
+        undefined,
+        undefined,
+        savedPlan.userId,
+      );
+      const updated = {
+        ...fresh,
+        adaptiveTarget: savedPlan.plan.adaptiveTarget,
+        festivalMode: savedPlan.plan.festivalMode,
+        swapHistory: savedPlan.plan.swapHistory,
+      };
+      setSavedPlan({ ...savedPlan, profile: stamped, plan: updated });
+      await updatePlanProfile(savedPlan.id, stamped);
+      await updatePlan(savedPlan.id, updated);
+      setPersonalizeNote('Plan personalized from your complete profile.');
+      setActiveTab('meals');
+    } catch (e) {
+      console.error('Personalize failed:', e);
+      setPersonalizeNote('Could not personalize just now. Check your connection and try again.');
+    } finally {
+      setPersonalizeBusy(false);
+    }
+  };
   const mealsLeft = Math.max(0, 5 - mealsDoneCount);
 
   return (
     <>
     <DashboardShell
-      workspaceTitle={firstName ? `${firstName}'s plan` : 'My plan'}
-      workspaceSubtitle={GOAL_LABELS[profile.goal] || 'Nutrition plan'}
+      workspaceTitle="Zaiq"
+      workspaceSubtitle="Nutrition Planner"
       nav={TABS.map((t) => ({
         id: t.id,
         label: t.label,
         group: t.group,
         icon: t.icon,
+        dock: 'dock' in t ? t.dock : undefined,
         ...(t.id === 'meals' && mealsLeft > 0 ? { badge: mealsLeft } : {}),
       }))}
       activeId={activeTab}
@@ -1041,21 +1081,6 @@ export default function DashboardPage() {
       bottomActions={[]}
       breadcrumb={tabLabel}
     >
-      {/* ── Header ────────────────────────────────────── */}
-        <div className="fade-in-up" style={{ marginBottom: '1.5rem' }}>
-          <div>
-            <h1 style={{ fontSize: 'var(--fs-display)', marginBottom: 'var(--sp-1)' }}>
-              {firstName ? `${firstName}'s ${GOAL_LABELS[profile.goal] || 'nutrition'} plan` : `Your ${GOAL_LABELS[profile.goal] || 'nutrition'} plan`}
-            </h1>
-            <p style={{ color: 'var(--color-muted)', fontSize: 'var(--fs-caption)', maxWidth: 640 }}>{plan.summary.split('\n')[0]}</p>
-            {savedPlan?.createdAt && (
-              <p style={{ color: 'var(--color-faint)', fontSize: 'var(--fs-caption)', marginTop: 'var(--sp-1)' }}>
-                Last updated {new Date(savedPlan.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-              </p>
-            )}
-          </div>
-        </div>
-
         {/* ── HOME ──────────────────────────────────────── */}
         {activeTab === 'home' && (
           <div className="fade-in-up" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -1063,7 +1088,7 @@ export default function DashboardPage() {
               <h2 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>
                 {dayGreeting}{firstName ? `, ${firstName}` : ''}
               </h2>
-              <p style={{ color: 'var(--color-muted)', fontSize: 'var(--fs-caption)' }}>{todayLabel} · {GOAL_LABELS[profile.goal] || 'Your nutrition'} plan</p>
+              <p style={{ color: 'var(--color-muted)', fontSize: 'var(--fs-caption)' }}>{todayLabel}</p>
             </div>
             {captureButtons}
 
@@ -1107,73 +1132,24 @@ export default function DashboardPage() {
                 + (dailyLog.extraMeals || []).reduce((a, m) => a + m.proteinG, 0)
               }
               waterTargetL={calcs.waterLiters}
-              meals={rotateToSlot(MEAL_META.map((m, i) => ({
-                label: m.label,
+              meals={MEAL_META.map((m, i) => ({
+                label: m.label, time: m.time,
                 name: selectedDayPlan[m.key]?.name ?? m.label,
                 calories: selectedDayPlan[m.key]?.calories ?? 0,
+                protein: selectedDayPlan[m.key]?.protein ?? 0,
                 done: !!dailyLog.mealsCompleted[i],
-              })), heroSlotIndex)}
+              }))}
+              tomorrowMeals={MEAL_META.map((m) => {
+                const tm = plan.weeklyPlan[(activeDay + 1) % plan.weeklyPlan.length]?.[m.key];
+                return { label: m.label, time: m.time, name: tm?.name ?? m.label, calories: tm?.calories ?? 0, protein: tm?.protein ?? 0, done: false };
+              })}
               onOpenTracker={() => setActiveTab('tracker')}
               onOpenMeals={() => setActiveTab('meals')}
-              onMoodCheckIn={(part, score) => void handleMoodCheckIn(part, score)}
+              onLogMeal={(i) => void logPlannedMeal(i)}
               variant="home"
             />
 
-            {plan.adaptiveTarget && (
-              <div className="glass-card fade-in-up" style={{ padding: '1.1rem 1.25rem', borderLeft: '3px solid var(--color-accent)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginBottom: '0.45rem' }}>
-                  <span className="badge badge-green">Target adapted</span>
-                  <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)' }}>
-                    {new Date(plan.adaptiveTarget.adjustedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
-                  </span>
-                </div>
-                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, margin: 0 }}>
-                  {plan.adaptiveTarget.reason}
-                </p>
-              </div>
-            )}
-
-            {!plan.adaptiveTarget && adaptation?.status === 'not-enough-data' && (adaptation.daysLogged ?? 0) >= 2 && (
-              <div className="glass-card fade-in-up" style={{ padding: '1rem 1.25rem', display: 'flex', gap: '0.8rem', alignItems: 'flex-start' }}>
-                <span style={{ color: 'var(--color-muted)', marginTop: '0.1rem', flexShrink: 0 }}><BulbIcon size={18} /></span>
-                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6, margin: 0 }}>
-                  <strong style={{ color: 'var(--color-text)' }}>Adaptive targets unlock soon.</strong>{' '}
-                  Keep logging your meals{(adaptation.weighIns ?? 0) < 2 ? ' and weigh yourself a couple of times' : ''} — with about a week of data, your calorie target starts learning from your real progress.
-                </p>
-              </div>
-            )}
-
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}>
-              <div className="glass-card" style={{ padding: '1.4rem' }}>
-                <h3 style={{ marginBottom: '1.1rem', fontSize: 'var(--fs-body)' }}>Your profile</h3>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.9rem' }}>
-                  {[
-                    { l: 'Age', v: effectiveAge(profile) ? `${effectiveAge(profile)} yrs` : '—' },
-                    { l: 'Height', v: profile.heightCm ? `${profile.heightCm} cm` : '—' },
-                    { l: 'Weight', v: `${currentW} kg` },
-                    { l: 'BMI', v: `${calcs.bmi} · ${calcs.bmiCategory}` },
-                    { l: 'Goal', v: GOAL_LABELS[profile.goal] || '—' },
-                    { l: 'Activity', v: activityLabel || '—' },
-                  ].map((f) => (
-                    <div key={f.l}>
-                      <div style={{ fontSize: 'var(--fs-body)', fontWeight: 750 }}>{f.v}</div>
-                      <div className="metric-label" style={{ marginTop: '0.15rem' }}>{f.l}</div>
-                    </div>
-                  ))}
-                </div>
-                {targetW && targetW !== profile.weightKg && (
-                  <div style={{ marginTop: '1.2rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.5rem' }}>
-                      <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 650 }}>Target: {targetW} kg</span>
-                      <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>{journeyLabel}</span>
-                    </div>
-                    <div className="progress-bar-track" style={{ height: 8 }}>
-                      <div className="progress-bar-fill" style={{ width: `${journeyPct}%` }} />
-                    </div>
-                  </div>
-                )}
-              </div>
-
               <HealthStatsCard
                 bmr={calcs.bmr}
                 tdee={calcs.tdee}
@@ -1182,13 +1158,6 @@ export default function DashboardPage() {
                 onRecalculate={() => setShowNewPlanConfirm(true)}
                 photoUrl={profile.photoUrl}
                 userName={profile.name}
-              />
-
-              <BodyEnergyFlow
-                bmr={calcs.bmr}
-                tdee={calcs.tdee}
-                target={calcs.dailyCalorieGoal}
-                goalLabel={GOAL_LABELS[profile.goal] || 'Your goal'}
               />
 
               <div className="glass-card" style={{ padding: '1.4rem' }}>
@@ -1230,187 +1199,6 @@ export default function DashboardPage() {
                   Update today's progress
                 </button>
               </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
-              <div className="glass-card fade-in-up delay-100" style={{ padding: '1.4rem' }}>
-                <MiniCalendar userId={savedPlan.userId} />
-              </div>
-              <div className="glass-card fade-in-up delay-100" style={{ padding: '1.4rem' }}>
-                <MoodCalendar userId={savedPlan.userId} />
-              </div>
-            </div>
-
-            {/* ── Weekly review ──────────────────────────────── */}
-            <div className="glass-card fade-in-up delay-100" style={{ padding: '1.4rem', marginBottom: '1rem' }}>
-              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '0.3rem', flexWrap: 'wrap', gap: '0.4rem' }}>
-                <h3 style={{ fontSize: 'var(--fs-body)' }}>Your week, decoded</h3>
-                <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)' }}>Last 7 days</span>
-              </div>
-              {!weeklyReview.enoughData ? (
-                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, margin: '0.5rem 0 0' }}>
-                  {weeklyReview.tweak}
-                </p>
-              ) : (
-                <>
-                  <p style={{ fontSize: 'var(--fs-body)', fontWeight: 700, margin: '0.4rem 0 1rem' }}>{weeklyReview.headline}</p>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '0.9rem', marginBottom: '1.1rem' }}>
-                    <div>
-                      <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{weeklyReview.adherencePct}%</div>
-                      <div className="metric-label" style={{ marginTop: '0.15rem' }}>On plan</div>
-                    </div>
-                    <div>
-                      <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{weeklyReview.avgIntake.toLocaleString('en-IN')}</div>
-                      <div className="metric-label" style={{ marginTop: '0.15rem' }}>Avg kcal / day</div>
-                    </div>
-                    <div>
-                      <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{weeklyReview.avgProteinG}g</div>
-                      <div className="metric-label" style={{ marginTop: '0.15rem' }}>Avg protein</div>
-                    </div>
-                    <div>
-                      <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
-                        {weeklyReview.weightChangeKg === null ? '—' : `${weeklyReview.weightChangeKg > 0 ? '+' : ''}${weeklyReview.weightChangeKg} kg`}
-                      </div>
-                      <div className="metric-label" style={{ marginTop: '0.15rem' }}>Weight change</div>
-                    </div>
-                    <div>
-                      <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{weeklyReview.exerciseDays}</div>
-                      <div className="metric-label" style={{ marginTop: '0.15rem' }}>Active days</div>
-                    </div>
-                    {weeklyReview.bestDay && (
-                      <div>
-                        <div style={{ fontSize: 'var(--fs-body)', fontWeight: 800 }}>{weeklyReview.bestDay.label}</div>
-                        <div className="metric-label" style={{ marginTop: '0.15rem' }}>Best day</div>
-                      </div>
-                    )}
-                  </div>
-                  <div style={{ background: 'var(--color-accent-soft)', borderRadius: '0.8rem', padding: '0.9rem 1.1rem', display: 'flex', gap: '0.7rem', alignItems: 'flex-start' }}>
-                    <span style={{ color: 'var(--color-accent)', marginTop: '0.1rem', flexShrink: 0 }}><BulbIcon size={17} /></span>
-                    <p style={{ fontSize: 'var(--fs-caption)', lineHeight: 1.65, margin: 0 }}>
-                      <strong>One tweak for next week: </strong>{weeklyReview.tweak}
-                    </p>
-                  </div>
-                  {hasTasteSignal(plan, recentLogs) && (
-                    <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--color-border)' }}>
-                      {learnings ? (
-                        <>
-                          <p style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, margin: '0 0 0.6rem' }}>Here's what I learned about your taste:</p>
-                          <ul style={{ margin: '0 0 0.8rem', paddingLeft: '1.1rem', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.7 }}>
-                            {learnings.map((l, i) => <li key={i}>{l}</li>)}
-                          </ul>
-                          <button type="button" className="btn-ghost" onClick={() => setLearnings(null)} style={{ padding: '0.4rem 0.9rem', fontSize: 'var(--fs-caption)' }}>
-                            Got it
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, margin: '0 0 0.7rem' }}>
-                            I've been watching what you swap and skip. Ready for a week built around what you actually like?
-                          </p>
-                          <button
-                            type="button" className="btn-primary" onClick={handleSmartWeek} disabled={learnBusy}
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.2rem', fontSize: 'var(--fs-caption)' }}
-                          >
-                            {learnBusy && <div className="spinner" style={{ width: 15, height: 15, borderWidth: 2 }} />}
-                            {learnBusy ? 'Learning your taste…' : 'Start next week smarter'}
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}>
-            <div className="glass-card" style={{ padding: '1.4rem' }}>
-              <h3 style={{ marginBottom: '1rem', fontSize: 'var(--fs-body)' }}>Macro breakdown</h3>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-                <MacroDonut data={macroData} />
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
-                  {macroData.map((m) => (
-                    <div key={m.name}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.3rem' }}>
-                        <span style={{ fontSize: 'var(--fs-caption)', display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-1)', color: 'var(--color-muted)' }}>
-                          <span style={{ width: 9, height: 9, borderRadius: '50%', background: m.color, display: 'inline-block' }} />
-                          {m.name}
-                        </span>
-                        <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{m.value}g</span>
-                      </div>
-                      <div className="progress-bar-track" style={{ height: 5 }}>
-                        <div className="progress-bar-fill" style={{ width: `${Math.round((m.value / (calcs.proteinG + calcs.carbsG + calcs.fatG)) * 100)}%`, background: m.color }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="glass-card" style={{ padding: '1.4rem' }}>
-              <h3 style={{ marginBottom: '1.1rem', fontSize: 'var(--fs-body)' }}>Key stats</h3>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.7rem' }}>
-                <div className="tile tile-sky">
-                  <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, letterSpacing: '-0.03em' }}>
-                    <CountUp value={calcs.bmi} decimals={1} />
-                  </div>
-                  <div className="metric-label" style={{ marginTop: '0.15rem' }}>BMI · {calcs.bmiCategory}</div>
-                </div>
-                <div className="tile tile-mint">
-                  <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, letterSpacing: '-0.03em' }}>
-                    <CountUp value={calcs.dailyCalorieGoal} />
-                  </div>
-                  <div className="metric-label" style={{ marginTop: '0.15rem' }}>Daily calories</div>
-                </div>
-                <div className="tile tile-lemon">
-                  <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, letterSpacing: '-0.03em' }}>
-                    <CountUp value={Math.abs(calcs.weeklyWeightChangeKg)} decimals={2} />
-                  </div>
-                  <div className="metric-label" style={{ marginTop: '0.15rem' }}>kg / week {profile.goal === 'lose_weight' ? 'loss' : 'gain'}</div>
-                </div>
-                <div className="tile tile-coral">
-                  <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, letterSpacing: '-0.03em' }}>
-                    {waterUnit === 'glasses'
-                      ? <CountUp value={litersToGlasses(calcs.waterLiters)} decimals={1} suffix=" glasses" />
-                      : <CountUp value={calcs.waterLiters} decimals={1} suffix="L" />}
-                  </div>
-                  <div className="metric-label" style={{ marginTop: '0.15rem' }}>Water target</div>
-                </div>
-              </div>
-            </div>
-
-            <WeeklyReport
-              userId={savedPlan.userId}
-              targetKcal={dailyGoal}
-              waterGoal={calcs.waterLiters}
-              goal={profile.goal}
-            />
-
-            <div className="glass-card" style={{ padding: '1.4rem', gridColumn: '1 / -1' }}>
-              <h3 style={{ marginBottom: '0.9rem', fontSize: 'var(--fs-body)', display: 'flex', alignItems: 'center', gap: 'var(--sp-1)' }}>
-                <BulbIcon size={17} style={{ color: 'var(--color-accent)' }} /> Top tips
-              </h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                {plan.tips.slice(0, 3).map((tip, i) => {
-                  // Keep it to one punchy sentence.
-                  const short = stripLeadingEmoji(tip).split(/\. (?=[A-Z])/)[0].trim();
-                  const text = short.endsWith('.') ? short : short + '.';
-                  return (
-                    <div key={i} className="inset-pane" style={{ display: 'flex', gap: '0.7rem', alignItems: 'flex-start', padding: '0.8rem 0.9rem' }}>
-                      <span style={{
-                        width: 24, height: 24, borderRadius: '50%', flexShrink: 0,
-                        background: 'var(--color-accent-soft)', color: 'var(--color-accent)',
-                        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                        fontSize: 'var(--fs-caption)', fontWeight: 800,
-                      }}>
-                        {i + 1}
-                      </span>
-                      <span style={{ fontSize: 'var(--fs-caption)', lineHeight: 1.55 }}>{text}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
             </div>
           </div>
         )}
@@ -1487,7 +1275,6 @@ export default function DashboardPage() {
                     slotType={meta.key === 'morningSnack' || meta.key === 'afternoonSnack' ? 'snack' : meta.key}
                     profile={profile}
                     why={why}
-                    onShowRecipe={setRecipeMeal}
                     onSwap={handleSwapMeal}
                   />
                 );
@@ -1873,15 +1660,274 @@ export default function DashboardPage() {
           </div>
         )}
 
+
+        {/* ── MOOD TRACKER (menu) ── */}
+        {activeTab === 'mood' && (
+          <div className="fade-in-up" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div><h2 style={{ fontSize: 'var(--fs-title)' }}>Mood tracker</h2></div>
+            <DashboardShowcase
+              logs={monthLogs.length ? monthLogs : recentLogs}
+              today={todayStr}
+              todayLog={dailyLog}
+              calorieGoal={calcs.dailyCalorieGoal}
+              proteinTargetG={calcs.proteinG}
+              proteinTodayG={mealsList.reduce((acc, meal, i) => acc + (dailyLog.mealsCompleted[i] && meal ? meal.protein : 0), 0) + (dailyLog.extraMeals || []).reduce((a, m) => a + m.proteinG, 0)}
+              waterTargetL={calcs.waterLiters}
+              meals={MEAL_META.map((m, i) => ({ label: m.label, time: m.time, name: selectedDayPlan[m.key]?.name ?? m.label, calories: selectedDayPlan[m.key]?.calories ?? 0, protein: selectedDayPlan[m.key]?.protein ?? 0, done: !!dailyLog.mealsCompleted[i] }))}
+              onOpenTracker={() => setActiveTab('tracker')}
+              onOpenMeals={() => setActiveTab('meals')}
+              onMoodCheckIn={(part, score) => void handleMoodCheckIn(part, score)}
+              variant="mood"
+            />
+            <div className="glass-card" style={{ padding: '1.4rem' }}>
+              <MoodCalendar userId={savedPlan.userId} />
+            </div>
+          </div>
+        )}
+
+        {/* ── MONTHLY WRAPPED (menu) ── */}
+        {activeTab === 'wrapped' && (
+          <div className="fade-in-up" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <DashboardShowcase
+              logs={monthLogs.length ? monthLogs : recentLogs}
+              today={todayStr}
+              todayLog={dailyLog}
+              calorieGoal={calcs.dailyCalorieGoal}
+              proteinTargetG={calcs.proteinG}
+              proteinTodayG={mealsList.reduce((acc, meal, i) => acc + (dailyLog.mealsCompleted[i] && meal ? meal.protein : 0), 0) + (dailyLog.extraMeals || []).reduce((a, m) => a + m.proteinG, 0)}
+              waterTargetL={calcs.waterLiters}
+              meals={MEAL_META.map((m, i) => ({ label: m.label, time: m.time, name: selectedDayPlan[m.key]?.name ?? m.label, calories: selectedDayPlan[m.key]?.calories ?? 0, protein: selectedDayPlan[m.key]?.protein ?? 0, done: !!dailyLog.mealsCompleted[i] }))}
+              onOpenTracker={() => setActiveTab('tracker')}
+              onOpenMeals={() => setActiveTab('meals')}
+              variant="wrapped"
+            />
+          </div>
+        )}
+
+        {/* ── SCIENCE (menu): where calories go, macros, key stats, pro tips ── */}
+        {activeTab === 'science' && (
+          <div className="fade-in-up" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div>
+              <h2 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>Science</h2>
+              <p style={{ color: 'var(--color-muted)', fontSize: 'var(--fs-caption)' }}>Where your calories go, and the numbers behind your plan.</p>
+            </div>
+            {plan.adaptiveTarget && (
+              <div className="glass-card fade-in-up" style={{ padding: '1.1rem 1.25rem', borderLeft: '3px solid var(--color-accent)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginBottom: '0.45rem' }}>
+                  <span className="badge badge-green">Target adapted</span>
+                  <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)' }}>
+                    {new Date(plan.adaptiveTarget.adjustedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                  </span>
+                </div>
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, margin: 0 }}>
+                  {plan.adaptiveTarget.reason}
+                </p>
+              </div>
+            )}
+
+            {!plan.adaptiveTarget && adaptation?.status === 'not-enough-data' && (adaptation.daysLogged ?? 0) >= 2 && (
+              <div className="glass-card fade-in-up" style={{ padding: '1rem 1.25rem', display: 'flex', gap: '0.8rem', alignItems: 'flex-start' }}>
+                <span style={{ color: 'var(--color-muted)', marginTop: '0.1rem', flexShrink: 0 }}><BulbIcon size={18} /></span>
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6, margin: 0 }}>
+                  <strong style={{ color: 'var(--color-text)' }}>Adaptive targets unlock soon.</strong>{' '}
+                  Keep logging your meals{(adaptation.weighIns ?? 0) < 2 ? ' and weigh yourself a couple of times' : ''} — with about a week of data, your calorie target starts learning from your real progress.
+                </p>
+              </div>
+            )}
+
+              <BodyEnergyFlow
+                bmr={calcs.bmr}
+                tdee={calcs.tdee}
+                target={calcs.dailyCalorieGoal}
+                goalLabel={GOAL_LABELS[profile.goal] || 'Your goal'}
+              />
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}>
+            <div className="glass-card" style={{ padding: '1.4rem' }}>
+              <h3 style={{ marginBottom: '1rem', fontSize: 'var(--fs-body)' }}>Macro breakdown</h3>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
+                <MacroDonut data={macroData} />
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+                  {macroData.map((m) => (
+                    <div key={m.name}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.3rem' }}>
+                        <span style={{ fontSize: 'var(--fs-caption)', display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-1)', color: 'var(--color-muted)' }}>
+                          <span style={{ width: 9, height: 9, borderRadius: '50%', background: m.color, display: 'inline-block' }} />
+                          {m.name}
+                        </span>
+                        <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{m.value}g</span>
+                      </div>
+                      <div className="progress-bar-track" style={{ height: 5 }}>
+                        <div className="progress-bar-fill" style={{ width: `${Math.round((m.value / (calcs.proteinG + calcs.carbsG + calcs.fatG)) * 100)}%`, background: m.color }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="glass-card" style={{ padding: '1.4rem' }}>
+              <h3 style={{ marginBottom: '1.1rem', fontSize: 'var(--fs-body)' }}>Key stats</h3>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.7rem' }}>
+                <div className="tile tile-sky">
+                  <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, letterSpacing: '-0.03em' }}>
+                    <CountUp value={calcs.bmi} decimals={1} />
+                  </div>
+                  <div className="metric-label" style={{ marginTop: '0.15rem' }}>BMI · {calcs.bmiCategory}</div>
+                </div>
+                <div className="tile tile-mint">
+                  <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, letterSpacing: '-0.03em' }}>
+                    <CountUp value={calcs.dailyCalorieGoal} />
+                  </div>
+                  <div className="metric-label" style={{ marginTop: '0.15rem' }}>Daily calories</div>
+                </div>
+                <div className="tile tile-lemon">
+                  <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, letterSpacing: '-0.03em' }}>
+                    <CountUp value={Math.abs(calcs.weeklyWeightChangeKg)} decimals={2} />
+                  </div>
+                  <div className="metric-label" style={{ marginTop: '0.15rem' }}>kg / week {profile.goal === 'lose_weight' ? 'loss' : 'gain'}</div>
+                </div>
+                <div className="tile tile-coral">
+                  <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, letterSpacing: '-0.03em' }}>
+                    {waterUnit === 'glasses'
+                      ? <CountUp value={litersToGlasses(calcs.waterLiters)} decimals={1} suffix=" glasses" />
+                      : <CountUp value={calcs.waterLiters} decimals={1} suffix="L" />}
+                  </div>
+                  <div className="metric-label" style={{ marginTop: '0.15rem' }}>Water target</div>
+                </div>
+              </div>
+            </div>
+
+            <div className="glass-card" style={{ padding: '1.4rem', gridColumn: '1 / -1' }}>
+              <h3 style={{ marginBottom: '0.9rem', fontSize: 'var(--fs-body)', display: 'flex', alignItems: 'center', gap: 'var(--sp-1)' }}>
+                <BulbIcon size={17} style={{ color: 'var(--color-accent)' }} /> Pro tips
+              </h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                {plan.tips.slice(0, 3).map((tip, i) => {
+                  // Keep it to one punchy sentence.
+                  const short = stripLeadingEmoji(tip).split(/\. (?=[A-Z])/)[0].trim();
+                  const text = short.endsWith('.') ? short : short + '.';
+                  return (
+                    <div key={i} className="inset-pane" style={{ display: 'flex', gap: '0.7rem', alignItems: 'flex-start', padding: '0.8rem 0.9rem' }}>
+                      <span style={{
+                        width: 24, height: 24, borderRadius: '50%', flexShrink: 0,
+                        background: 'var(--color-accent-soft)', color: 'var(--color-accent)',
+                        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                        fontSize: 'var(--fs-caption)', fontWeight: 800,
+                      }}>
+                        {i + 1}
+                      </span>
+                      <span style={{ fontSize: 'var(--fs-caption)', lineHeight: 1.55 }}>{text}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            </div>
+          </div>
+        )}
+
         {/* ── SHOPPING ──────────────────────────────────── */}
         {activeTab === 'insights' && (
           <div className="fade-in-up" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div>
-              <h2 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>Insights</h2>
+              <h2 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>Tracking days</h2>
               <p style={{ color: 'var(--color-muted)', fontSize: 'var(--fs-caption)' }}>
-                Your consistency, mood map, milestones and monthly Wrapped — from real logs only.
+                Your consistency and milestones, from real logs only.
               </p>
             </div>
+                        <div className="glass-card fade-in-up delay-100" style={{ padding: '1.4rem' }}>
+                <MiniCalendar userId={savedPlan.userId} />
+              </div>
+            {/* ── Weekly review ──────────────────────────────── */}
+            <div className="glass-card fade-in-up delay-100" style={{ padding: '1.4rem', marginBottom: '1rem' }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '0.3rem', flexWrap: 'wrap', gap: '0.4rem' }}>
+                <h3 style={{ fontSize: 'var(--fs-body)' }}>Your week, decoded</h3>
+                <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)' }}>Last 7 days</span>
+              </div>
+              {!weeklyReview.enoughData ? (
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, margin: '0.5rem 0 0' }}>
+                  {weeklyReview.tweak}
+                </p>
+              ) : (
+                <>
+                  <p style={{ fontSize: 'var(--fs-body)', fontWeight: 700, margin: '0.4rem 0 1rem' }}>{weeklyReview.headline}</p>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '0.9rem', marginBottom: '1.1rem' }}>
+                    <div>
+                      <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{weeklyReview.adherencePct}%</div>
+                      <div className="metric-label" style={{ marginTop: '0.15rem' }}>On plan</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{weeklyReview.avgIntake.toLocaleString('en-IN')}</div>
+                      <div className="metric-label" style={{ marginTop: '0.15rem' }}>Avg kcal / day</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{weeklyReview.avgProteinG}g</div>
+                      <div className="metric-label" style={{ marginTop: '0.15rem' }}>Avg protein</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
+                        {weeklyReview.weightChangeKg === null ? '—' : `${weeklyReview.weightChangeKg > 0 ? '+' : ''}${weeklyReview.weightChangeKg} kg`}
+                      </div>
+                      <div className="metric-label" style={{ marginTop: '0.15rem' }}>Weight change</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{weeklyReview.exerciseDays}</div>
+                      <div className="metric-label" style={{ marginTop: '0.15rem' }}>Active days</div>
+                    </div>
+                    {weeklyReview.bestDay && (
+                      <div>
+                        <div style={{ fontSize: 'var(--fs-body)', fontWeight: 800 }}>{weeklyReview.bestDay.label}</div>
+                        <div className="metric-label" style={{ marginTop: '0.15rem' }}>Best day</div>
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ background: 'var(--color-accent-soft)', borderRadius: '0.8rem', padding: '0.9rem 1.1rem', display: 'flex', gap: '0.7rem', alignItems: 'flex-start' }}>
+                    <span style={{ color: 'var(--color-accent)', marginTop: '0.1rem', flexShrink: 0 }}><BulbIcon size={17} /></span>
+                    <p style={{ fontSize: 'var(--fs-caption)', lineHeight: 1.65, margin: 0 }}>
+                      <strong>One tweak for next week: </strong>{weeklyReview.tweak}
+                    </p>
+                  </div>
+                  {hasTasteSignal(plan, recentLogs) && (
+                    <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--color-border)' }}>
+                      {learnings ? (
+                        <>
+                          <p style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, margin: '0 0 0.6rem' }}>Here's what I learned about your taste:</p>
+                          <ul style={{ margin: '0 0 0.8rem', paddingLeft: '1.1rem', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.7 }}>
+                            {learnings.map((l, i) => <li key={i}>{l}</li>)}
+                          </ul>
+                          <button type="button" className="btn-ghost" onClick={() => setLearnings(null)} style={{ padding: '0.4rem 0.9rem', fontSize: 'var(--fs-caption)' }}>
+                            Got it
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, margin: '0 0 0.7rem' }}>
+                            I've been watching what you swap and skip. Ready for a week built around what you actually like?
+                          </p>
+                          <button
+                            type="button" className="btn-primary" onClick={handleSmartWeek} disabled={learnBusy}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.2rem', fontSize: 'var(--fs-caption)' }}
+                          >
+                            {learnBusy && <div className="spinner" style={{ width: 15, height: 15, borderWidth: 2 }} />}
+                            {learnBusy ? 'Learning your taste…' : 'Start next week smarter'}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
+
+            <WeeklyReport
+              userId={savedPlan.userId}
+              targetKcal={dailyGoal}
+              waterGoal={calcs.waterLiters}
+              goal={profile.goal}
+            />
+
             <DashboardShowcase
               logs={monthLogs.length ? monthLogs : recentLogs}
               today={todayStr}
@@ -2008,11 +2054,88 @@ export default function DashboardPage() {
         {activeTab === 'accounts' && (
           <div className="fade-in-up" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div>
-              <h2 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>Accounts</h2>
+              <h2 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>Profile</h2>
               <p style={{ color: 'var(--color-muted)', fontSize: 'var(--fs-caption)' }}>
                 Your profile, consents, data and security — in one place.
               </p>
             </div>
+
+                          <div className="glass-card" style={{ padding: '1.4rem' }}>
+                <h3 style={{ marginBottom: '1.1rem', fontSize: 'var(--fs-body)' }}>Your profile</h3>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.9rem' }}>
+                  {[
+                    { l: 'Age', v: effectiveAge(profile) ? `${effectiveAge(profile)} yrs` : '—' },
+                    { l: 'Height', v: profile.heightCm ? `${profile.heightCm} cm` : '—' },
+                    { l: 'Weight', v: `${currentW} kg` },
+                    { l: 'BMI', v: `${calcs.bmi} · ${calcs.bmiCategory}` },
+                    { l: 'Goal', v: [profile.goal, ...(profile.secondaryGoals ?? [])].map((g) => GOAL_LABELS[g] || g).join(' + ') || '—' },
+                    { l: 'Activity', v: activityLabel || '—' },
+                  ].map((f) => (
+                    <div key={f.l}>
+                      <div style={{ fontSize: 'var(--fs-body)', fontWeight: 750 }}>{f.v}</div>
+                      <div className="metric-label" style={{ marginTop: '0.15rem' }}>{f.l}</div>
+                    </div>
+                  ))}
+                </div>
+                {targetW && targetW !== profile.weightKg && (
+                  <div style={{ marginTop: '1.2rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.5rem' }}>
+                      <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 650 }}>Target: {targetW} kg</span>
+                      <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>{journeyLabel}</span>
+                    </div>
+                    <div className="progress-bar-track" style={{ height: 8 }}>
+                      <div className="progress-bar-fill" style={{ width: `${journeyPct}%` }} />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+
+            <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Profile completion">
+              <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>
+                Profile {completion.percent}% complete
+              </h3>
+              <div className="progress-bar-track" style={{ height: 8, marginBottom: '0.8rem' }}>
+                <div className="progress-bar-fill" style={{ width: `${completion.percent}%` }} />
+              </div>
+              {completion.percent < 100 ? (
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '1rem' }}>
+                  Still missing: {completion.missing.join(', ')}.
+                  Your plan personalizes once your profile reaches 100%.
+                </p>
+              ) : (
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '1rem' }}>
+                  Everything is in. Personalize your plan from the full picture.
+                </p>
+              )}
+              <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
+                {completion.percent < 100 && (
+                  <button type="button" className="btn-primary" style={{ padding: '0.65rem 1.3rem' }}
+                    onClick={() => router.push('/onboarding')}>
+                    Complete my profile
+                  </button>
+                )}
+                <button type="button" className="btn-secondary" style={{ padding: '0.65rem 1.3rem' }}
+                  disabled={personalizeBusy || completion.percent < 100}
+                  aria-disabled={personalizeBusy || completion.percent < 100}
+                  onClick={() => void handlePersonalizePlan()}>
+                  {personalizeBusy ? 'Personalizing…' : 'Personalize my plan'}
+                </button>
+              </div>
+              {personalizeNote && (
+                <p role="status" style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginTop: '0.8rem' }}>
+                  {personalizeNote}
+                </p>
+              )}
+            </section>
+
+            <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Profile photo">
+              <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>Profile photo</h3>
+              <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '1rem' }}>
+                Change it anytime. It is only shown in the app and never analysed.
+              </p>
+              <PhotoUpload value={profile.photoUrl} onChange={(v) => void setProfilePhoto(v)} />
+            </section>
 
             <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Health conditions and lab values">
               <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>Health conditions &amp; lab values</h3>
@@ -2147,15 +2270,6 @@ export default function DashboardPage() {
         <HealthAgentChat plan={savedPlan} userName={userName} />
       </ChatErrorBoundary>
 
-      {recipeMeal && (
-        <RecipeModal
-          meal={recipeMeal}
-          region={(savedPlan.plan.region || 'global').replace(/-/g, ' ')}
-          restrictions={[...(savedPlan.profile.dietaryRestrictions ?? []), ...(savedPlan.profile.allergies ?? [])]}
-          onClose={() => setRecipeMeal(null)}
-        />
-      )}
-
       {showNewPlanConfirm && (
         <div className="modal-overlay" onClick={() => setShowNewPlanConfirm(false)} role="dialog" aria-modal="true" aria-label="Confirm new plan">
           <div className="glass-card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 400, padding: '1.5rem' }}>
@@ -2268,7 +2382,7 @@ export default function DashboardPage() {
 }
 
 function MealCard({
-  meta, meal, slotType, profile, taste, why, onShowRecipe, onSwap,
+  meta, meal, slotType, profile, taste, why, onSwap,
 }: {
   meta: (typeof MEAL_META)[number];
   meal: Meal;
@@ -2276,7 +2390,6 @@ function MealCard({
   profile: UserProfile;
   taste?: TasteProfile;
   why: string;
-  onShowRecipe: (meal: Meal) => void;
   onSwap: (slotKey: 'breakfast' | 'morningSnack' | 'lunch' | 'afternoonSnack' | 'dinner', meal: Meal) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -2336,11 +2449,6 @@ function MealCard({
             </div>
           )}
           <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.9rem', flexWrap: 'wrap' }}>
-            <button type="button" className="btn-secondary"
-              style={{ padding: '0.55rem 1rem', fontSize: 'var(--fs-caption)', display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-1)' }}
-              onClick={() => onShowRecipe(meal)}>
-              <UtensilsIcon size={14} /> Recipe
-            </button>
             <button type="button" className="btn-secondary"
               style={{ padding: '0.55rem 1rem', fontSize: 'var(--fs-caption)', display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-1)' }}
               onClick={() => setShowAlts((s) => !s)}>

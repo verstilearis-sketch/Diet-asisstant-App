@@ -2,14 +2,11 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { getSession, savePlan } from '@/lib/storage';
-import { computeAll, calculateBMI, getBMICategory, calculateWater, isAdultAge, ageFromDateOfBirth, MINIMUM_AGE } from '@/lib/calculations';
+import { getSession, savePlan, getLatestPlan, updatePlan, updatePlanProfile } from '@/lib/storage';
+import { computeAll, calculateBMI, getBMICategory, isAdultAge, ageFromDateOfBirth, MINIMUM_AGE } from '@/lib/calculations';
 import { groupedHealthyAdditions, defaultHealthyAdditionIds } from '@/lib/healthy-additions';
-import {
-  waterGap, googleCalendarWaterLink, buildWaterIcs, formatWater, glassesToLiters,
-  DEFAULT_WATER_REMINDER, type WaterReminderPref,
-} from '@/lib/water';
-import type { UserProfile, Gender, ActivityLevel, Goal, BudgetTier, CuisineMix } from '@/lib/calculations';
+import { formatWater, glassesToLiters } from '@/lib/water';
+import type { UserProfile, Gender, ActivityLevel, PrimaryGoal, SecondaryGoal, BudgetTier, CuisineMix } from '@/lib/calculations';
 import {
   UserIcon, TargetIcon, ActivityIcon, GlobeIcon, SparklesIcon,
   FlameIcon, DumbbellIcon, ScaleIcon, LeafIcon, TrophyIcon,
@@ -18,7 +15,7 @@ import {
 import { LoaderRing } from '@/components/ZaiqLoader';
 import { LocationPicker } from '@/components/LocationPicker';
 import { PhotoUpload } from '@/components/PhotoUpload';
-import { BodyTypePicker } from '@/components/BodyTypePicker';
+import { BodyTypePicker, type BodyTypeValue } from '@/components/BodyTypePicker';
 import { ChipSelectWithOther } from '@/components/ChipSelectWithOther';
 import {
   USUAL_SLOTS, mergeUsualMealSuggestions, usualMealsToLegacy,
@@ -30,13 +27,17 @@ import { RELIGIONS } from '@/lib/occasions';
 import { requestCoarseLocation, deviceTimezone, type CoarseLocation } from '@/lib/local-time';
 import { authedFetch } from '@/lib/api-client';
 import { bodyPhotoPayload, parseBodyTypeEstimate, parseBodyAnalysis } from '@/lib/body-photo';
-import { MedicalHealth } from '@/components/MedicalHealth';
 import { WaterUnitToggle, useWaterUnit } from '@/components/WaterUnit';
 import { ftInFieldsFromCm, heightCmFromFtIn } from '@/lib/height-input';
+import { parseFoodList } from '@/lib/food-library';
+import { withProfileCompletion } from '@/lib/profile-completion';
+import { MEDICAL_CONDITIONS } from '@/lib/medical';
 
 const CUISINE_CHIPS = ['Kashmiri', 'North Indian', 'South Indian', 'Punjabi', 'Mughlai', 'Chinese', 'Continental', 'Middle Eastern'];
 
-/** Type, tap Add (or Enter), tap a chip to remove it. Stored comma-joined. */
+/** Type, tap Add (or Enter), tap a chip to remove it. Stored comma-joined.
+ *  Commas and spaces both separate entries; known multiword foods stay
+ *  one chip, and near-miss spellings get a did-you-mean offer. */
 function ChipTagInput({
   label, hint, value, onChange, placeholder,
 }: {
@@ -44,12 +45,22 @@ function ChipTagInput({
   onChange: (v: string) => void; placeholder: string;
 }) {
   const [draft, setDraft] = useState('');
+  const [suggestions, setSuggestions] = useState<{ typed: string; suggestion: string }[]>([]);
   const tags = value.split(',').map((t) => t.trim()).filter(Boolean);
   const add = () => {
-    const t = draft.trim().replace(/,/g, '');
-    if (!t || tags.some((x) => x.toLowerCase() === t.toLowerCase())) { setDraft(''); return; }
-    onChange([...tags, t].join(', '));
+    const parsed = parseFoodList(draft);
+    if (!parsed.foods.length) { setDraft(''); return; }
+    const merged = [...tags];
+    for (const f of parsed.foods) {
+      if (!merged.some((x) => x.toLowerCase() === f.toLowerCase())) merged.push(f);
+    }
+    onChange(merged.join(', '));
+    setSuggestions(parsed.suggestions);
     setDraft('');
+  };
+  const acceptSuggestion = (typed: string, suggestion: string) => {
+    onChange(tags.map((t) => (t.toLowerCase() === typed ? suggestion : t)).join(', '));
+    setSuggestions((list) => list.filter((x) => x.typed !== typed));
   };
   return (
     <div>
@@ -69,7 +80,7 @@ function ChipTagInput({
       )}
       <div style={{ display: 'flex', gap: '0.5rem' }}>
         <input className="input-field" style={{ marginBottom: 0, flex: 1 }} value={draft}
-          placeholder={placeholder} maxLength={40} aria-label={label}
+          placeholder={placeholder} maxLength={120} aria-label={label}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
         <MicButton value={draft} onValue={setDraft} label={`Dictate: ${label}`} polish polishContext="food-preferences" />
@@ -78,128 +89,106 @@ function ChipTagInput({
           Add
         </button>
       </div>
+      {suggestions.map(({ typed, suggestion }) => (
+        <p key={typed} role="status" style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', marginTop: '0.5rem' }}>
+          Did you mean{' '}
+          <button type="button" className="mic-note-btn" style={{ fontWeight: 700 }}
+            onClick={() => acceptSuggestion(typed, suggestion)}>
+            {suggestion}
+          </button>
+          {' '}instead of {typed}?
+        </p>
+      ))}
     </div>
   );
 }
 
 /**
- * Usual-meal cards for the chosen region: generalized patterns
- * ("Rice + veg side"), not specific dishes — the main dish is what
- * counts, the exact sabzi usually does not. Keep what sounds like
- * your life, discard the rest, edit any card, add your own, and
- * only if you want, name the exact dish on a card. Kept cards
- * anchor the plan; nothing here is forced.
+ * One usual-meal slot at a time: breakfast card, Continue to lunch,
+ * then snack, then dinner. Keep what sounds like your life, discard
+ * the rest, edit any card, add your own, name an exact dish only if
+ * you want. Kept cards anchor the plan; nothing here is forced.
  */
 function UsualMealCards({
-  cards, location, onChange,
+  cards, location, slot, onChange,
 }: {
-  cards: UsualMealCard[]; location: string;
+  cards: UsualMealCard[]; location: string; slot: UsualMealSlot;
   onChange: (cards: UsualMealCard[]) => void;
 }) {
-  const [openSlot, setOpenSlot] = useState<UsualMealSlot>('breakfast');
-  const [drafts, setDrafts] = useState<Partial<Record<UsualMealSlot, string>>>({});
+  const [draft, setDraft] = useState('');
+  const label = USUAL_SLOTS.find((x) => x.slot === slot)?.label ?? slot;
   const patch = (index: number, changes: Partial<UsualMealCard>) =>
     onChange(cards.map((c, i) => (i === index ? { ...c, ...changes } : c)));
-  const addOwn = (slot: UsualMealSlot) => {
-    const text = (drafts[slot] || '').trim();
+  const addOwn = () => {
+    const text = draft.trim();
     if (!text) return;
     onChange([...cards, { slot, text, source: 'custom', kept: true, ...inferUsualMealStructure(text) }]);
-    setDrafts((d) => ({ ...d, [slot]: '' }));
+    setDraft('');
   };
   if (!location) {
     return (
       <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65 }}>
-        Pick your country and state above and we will suggest what people
-        there usually eat — keep the cards that sound like you, discard the rest.
+        Pick your country and state first and we will suggest what people
+        there usually eat.
       </p>
     );
   }
+  const slotCards = cards.map((c, i) => ({ c, i })).filter(({ c }) => c.slot === slot);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-      {USUAL_SLOTS.map(({ slot, label }) => {
-        const slotCards = cards.map((c, i) => ({ c, i })).filter(({ c }) => c.slot === slot);
-        const keptCount = slotCards.filter(({ c }) => c.kept).length;
-        const open = openSlot === slot;
-        return (
-          <div key={slot} className="glass-card" style={{ padding: '0.9rem 1rem' }}>
-            <button type="button" aria-expanded={open}
-              onClick={() => setOpenSlot(open ? 'breakfast' : slot)}
-              style={{
-                display: 'flex', width: '100%', alignItems: 'center', gap: '0.6rem',
-                background: 'none', border: 'none', cursor: 'pointer', font: 'inherit',
-                color: 'var(--color-text)', padding: '0.2rem 0', textAlign: 'left',
-              }}>
-              <span style={{ fontWeight: 750, fontSize: 'var(--fs-body)', flex: 1 }}>{label}</span>
-              <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>
-                {keptCount} kept
-              </span>
-              <span aria-hidden="true" style={{ color: 'var(--color-faint)' }}>{open ? '−' : '+'}</span>
-            </button>
-            {open && (
-              <div className="fade-in-up" style={{ marginTop: '0.8rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                {slotCards.map(({ c, i }) => (
-                  <div key={i}>
-                    <div className={`usual-card ${c.kept ? 'is-kept' : 'is-discarded'}`}>
-                      <input
-                        className="usual-card-input" value={c.text} maxLength={80}
-                        aria-label={`${label} card`}
-                        onChange={(e) => patch(i, {
-                          text: e.target.value, edited: true, kept: true,
-                          base: undefined, side: undefined,
-                        })}
-                      />
-                      <button type="button"
-                        className={`usual-card-toggle ${c.kept ? 'is-kept' : ''}`}
-                        aria-pressed={c.kept}
-                        aria-label={c.kept ? `Discard ${c.text}` : `Keep ${c.text}`}
-                        onClick={() => patch(i, { kept: !c.kept })}>
-                        {c.kept ? 'Kept' : 'Discarded'}
-                      </button>
-                    </div>
-                    {c.kept && (
-                      <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.35rem', paddingLeft: '0.2rem' }}>
-                        <input className="input-field" style={{ marginBottom: 0, flex: 1, fontSize: 'var(--fs-caption)', padding: '0.45rem 0.7rem' }}
-                          placeholder="Make it specific (optional) — e.g. haak, rajma, chicken"
-                          maxLength={60}
-                          aria-label={`Exact dish for ${c.text} (optional)`}
-                          value={c.specific || ''}
-                          onChange={(e) => patch(i, { specific: e.target.value, edited: true })} />
-                        <MicButton value={c.specific || ''}
-                          onValue={(t) => patch(i, { specific: t, edited: true })}
-                          label={`Dictate exact dish for ${c.text}`} polish polishContext="meal-card" />
-                      </div>
-                    )}
-                  </div>
-                ))}
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <input className="input-field" style={{ marginBottom: 0, flex: 1 }}
-                    placeholder="Add your own…" maxLength={80}
-                    aria-label={`Add your own ${label.toLowerCase()}`}
-                    value={drafts[slot] || ''}
-                    onChange={(e) => setDrafts((d) => ({ ...d, [slot]: e.target.value }))}
-                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addOwn(slot); } }} />
-                  <MicButton value={drafts[slot] || ''} onValue={(t) => setDrafts((d) => ({ ...d, [slot]: t }))}
-                    label={`Dictate your own ${label.toLowerCase()}`} polish polishContext="meal-card" />
-                  <button type="button" className="btn-secondary" onClick={() => addOwn(slot)}
-                    disabled={!(drafts[slot] || '').trim()}
-                    style={{ padding: '0.6rem 1.1rem', flexShrink: 0 }}>
-                    Add card
-                  </button>
-                </div>
+    <section className="glass-card seq-card" aria-label={label}>
+      <h3 className="seq-card-title">{label}</h3>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+        {slotCards.map(({ c, i }) => (
+          <div key={i}>
+            <div className={`usual-card ${c.kept ? 'is-kept' : 'is-discarded'}`}>
+              <input
+                className="usual-card-input" value={c.text} maxLength={80}
+                aria-label={`${label} card`}
+                onChange={(e) => patch(i, {
+                  text: e.target.value, edited: true, kept: true,
+                  base: undefined, side: undefined,
+                })}
+              />
+              <button type="button"
+                className={`usual-card-toggle ${c.kept ? 'is-kept' : ''}`}
+                aria-pressed={c.kept}
+                aria-label={c.kept ? `Discard ${c.text}` : `Keep ${c.text}`}
+                onClick={() => patch(i, { kept: !c.kept })}>
+                {c.kept ? 'Kept' : 'Discarded'}
+              </button>
+            </div>
+            {c.kept && (
+              <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.35rem', paddingLeft: '0.2rem' }}>
+                <input className="input-field" style={{ marginBottom: 0, flex: 1, fontSize: 'var(--fs-caption)', padding: '0.45rem 0.7rem' }}
+                  placeholder="Make it specific (optional)"
+                  maxLength={60}
+                  aria-label={`Exact dish for ${c.text} (optional)`}
+                  value={c.specific || ''}
+                  onChange={(e) => patch(i, { specific: e.target.value, edited: true })} />
+                <MicButton value={c.specific || ''}
+                  onValue={(t) => patch(i, { specific: t, edited: true })}
+                  label={`Dictate exact dish for ${c.text}`} polish polishContext="meal-card" />
               </div>
             )}
           </div>
-        );
-      })}
-      <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)', lineHeight: 1.6 }}>
-        These are general patterns, not exact dishes — rice with a veg side,
-        roti with dal. The main dish is what counts for your plan; the exact
-        sabzi usually does not matter, so there is nothing to type unless you
-        want to name a dish yourself. Your plan is built around the cards you
-        keep, portion-adjusted to your targets. Foods you avoid and allergies
-        always win over a card.
-      </p>
-    </div>
+        ))}
+        <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <input className="input-field" style={{ marginBottom: 0, flex: 1 }}
+            placeholder="Add your own…" maxLength={80}
+            aria-label={`Add your own ${label.toLowerCase()}`}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addOwn(); } }} />
+          <MicButton value={draft} onValue={setDraft}
+            label={`Dictate your own ${label.toLowerCase()}`} polish polishContext="meal-card" />
+          <button type="button" className="btn-secondary" onClick={addOwn}
+            disabled={!draft.trim()}
+            style={{ padding: '0.6rem 1.1rem', flexShrink: 0 }}>
+            Add card
+          </button>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -281,173 +270,121 @@ function LocationConsent({
 }
 
 /**
- * Religion, consent first: ask whether they are comfortable sharing
- * before showing any options. Skipping stores nothing — no religion
- * value, no occasion prompts — and it is never re-asked here;
- * settings (Festival tab) can add it later.
+ * Religion, optional tabs: Hindu, Muslim, Christian, Sikh, Others
+ * (Jain, Buddhist and the rest inside Others). Skip stores nothing
+ * but the skip itself; religion is never inferred, and occasions
+ * are always confirm-first.
  */
 function ReligionQuestion({
-  value, onChange,
+  value, skipped, onChange,
 }: {
   value?: string;
-  onChange: (religion: string | undefined) => void;
+  skipped?: boolean;
+  onChange: (patch: { religion?: string; religionSkipped?: boolean }) => void;
 }) {
-  const [stage, setStage] = useState<'ask' | 'options' | 'skipped'>(
-    value ? 'options' : 'ask',
+  const main = ['Hindu', 'Muslim', 'Christian', 'Sikh'];
+  const others = RELIGIONS.filter((r) => !main.includes(r));
+  const [showOthers, setShowOthers] = useState(!!value && !main.includes(value));
+  const pick = (r: string) => onChange(
+    value === r
+      ? { religion: undefined, religionSkipped: false }
+      : { religion: r, religionSkipped: false },
   );
   return (
-    <div>
-      <span className="input-label" style={{ marginBottom: '0.35rem', display: 'block' }}>
-        Religion <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}>(optional)</span>
-      </span>
-      {stage === 'ask' && (
-        <>
-          <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.7rem' }}>
-            Are you comfortable sharing your religion? It only helps Zaiq
-            plan around your fasting days and festivals — always asking
-            first before adapting anything. You can skip this, and change
-            or remove it anytime. It is never guessed from your name or food.
-          </p>
-          <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
-            <button type="button" className="btn-primary" style={{ padding: '0.6rem 1.2rem' }}
-              onClick={() => setStage('options')}>
-              Comfortable
+    <section className="glass-card seq-card" aria-label="Religion (optional)">
+      <h3 className="seq-card-title">Religion <span className="seq-optional">optional</span></h3>
+      <div className="religion-tabs" role="group" aria-label="Religion (optional)">
+        {main.map((r) => (
+          <button key={r} type="button" aria-pressed={value === r}
+            className={`chip ${value === r ? 'chip-selected' : ''}`}
+            onClick={() => pick(r)}>
+            {r}
+          </button>
+        ))}
+        <button type="button" aria-expanded={showOthers}
+          className={`chip ${showOthers ? 'chip-selected' : ''}`}
+          onClick={() => setShowOthers((v) => !v)}>
+          Others
+        </button>
+        <button type="button" aria-pressed={!!skipped}
+          className={`chip ${skipped ? 'chip-selected' : ''}`}
+          onClick={() => onChange({ religion: undefined, religionSkipped: true })}>
+          Skip
+        </button>
+      </div>
+      {showOthers && (
+        <div className="religion-tabs fade-in-up" role="group" aria-label="Other religions" style={{ marginTop: '0.6rem' }}>
+          {others.map((r) => (
+            <button key={r} type="button" aria-pressed={value === r}
+              className={`chip ${value === r ? 'chip-selected' : ''}`}
+              onClick={() => pick(r)}>
+              {r}
             </button>
-            <button type="button" className="btn-secondary" style={{ padding: '0.6rem 1.2rem' }}
-              onClick={() => { onChange(undefined); setStage('skipped'); }}>
-              Skip
-            </button>
-          </div>
-        </>
+          ))}
+        </div>
       )}
-      {stage === 'skipped' && (
-        <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65 }}>
-          No problem — nothing stored, no occasion prompts, and your plan
-          works fully without it. You can add it later from the Festival
-          tab if you ever want to.
-        </p>
-      )}
-      {stage === 'options' && (
-        <>
-          <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6, marginBottom: '0.6rem' }}>
-            Thank you. Zaiq will only offer occasions for what you pick,
-            and always confirm before adapting your plan.
-          </p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }} role="group" aria-label="Religion (optional)">
-            {RELIGIONS.map((r) => (
-              <button key={r} type="button" aria-pressed={value === r}
-                className={`chip ${value === r ? 'chip-selected' : ''}`}
-                onClick={() => onChange(value === r ? undefined : r)}>
-                {r}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
+    </section>
   );
 }
 
 /**
- * Healthy additions: friendly yes/no cards shaped by goal + diet.
- * Sensible defaults start on; toggling anything materialises the
- * chosen list onto the profile.
+ * Healthy additions, one group card at a time: Drinks, then Protein,
+ * then Fibre & volume, then Healthy fats. Yes/no cards shaped by
+ * goal, diet and allergies; sensible defaults start on.
  */
 function HealthyAdditions({
-  profile, onChange,
+  profile, group, onChange,
 }: {
   profile: Partial<UserProfile>;
+  group: string;
   onChange: (ids: string[]) => void;
 }) {
-  const [filter, setFilter] = useState('');
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   if (!profile.goal) return null;
   const groups = groupedHealthyAdditions(profile as UserProfile);
+  const found = groups.find((g) => g.group === group);
   const chosen = new Set(profile.healthyAdditions ?? defaultHealthyAdditionIds(profile as UserProfile));
   const toggle = (id: string) => {
     const next = new Set(chosen);
     if (next.has(id)) next.delete(id); else next.add(id);
     onChange([...next]);
   };
-  const q = filter.trim().toLowerCase();
+  if (!found || !found.additions.length) {
+    return (
+      <section className="glass-card seq-card" aria-label={group}>
+        <h3 className="seq-card-title">{group}</h3>
+        <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>
+          Nothing here fits your diet and allergies, so we skip it.
+        </p>
+      </section>
+    );
+  }
   return (
-    <div>
-      <span className="input-label" style={{ marginBottom: '0.35rem', display: 'block' }}>
-        Healthy additions
-      </span>
-      <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6, marginBottom: '0.7rem' }}>
-        A few good things we can weave into your plan — drinks included.
-        Keep the ones you like, switch off the rest. Groups that fit your
-        goal are open; everything else is one tap away.
-      </p>
-      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.7rem' }}>
-        <input className="input-field" style={{ marginBottom: 0, flex: 1 }}
-          placeholder="Search additions — e.g. tea, paneer, salad"
-          aria-label="Search healthy additions" maxLength={40}
-          value={filter} onChange={(e) => setFilter(e.target.value)} />
-        <MicButton value={filter} onValue={setFilter} label="Dictate a search for healthy additions" />
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-        {groups.map(({ group, additions, relevant }) => {
-          const visible = q
-            ? additions.filter((a) => `${a.question} ${a.benefit} ${group}`.toLowerCase().includes(q))
-            : additions;
-          if (!visible.length) return null;
-          const open = q ? true : (openGroups[group] ?? relevant);
-          const keptInGroup = additions.filter((a) => chosen.has(a.id)).length;
+    <section className="glass-card seq-card" aria-label={group}>
+      <h3 className="seq-card-title">{group}</h3>
+      <div className="seq-options">
+        {found.additions.map((c) => {
+          const on = chosen.has(c.id);
           return (
-            <div key={group} className="glass-card" style={{ padding: '0.85rem 1rem' }}>
-              <button type="button" aria-expanded={open}
-                onClick={() => setOpenGroups((o) => ({ ...o, [group]: !open }))}
-                style={{
-                  display: 'flex', width: '100%', alignItems: 'center', gap: '0.6rem',
-                  background: 'none', border: 'none', cursor: 'pointer', font: 'inherit',
-                  color: 'var(--color-text)', padding: '0.15rem 0', textAlign: 'left',
-                }}>
-                <span style={{ fontWeight: 750, fontSize: 'var(--fs-body)', flex: 1 }}>{group}</span>
-                <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>
-                  {keptInGroup} kept
+            <button key={c.id} type="button" aria-pressed={on}
+              className={`option-card ${on ? 'selected' : ''}`}
+              onClick={() => toggle(c.id)}
+              style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.25rem' }}>
+              <span style={{ display: 'flex', justifyContent: 'space-between', width: '100%', gap: '0.5rem' }}>
+                <span style={{ fontWeight: 700, fontSize: 'var(--fs-caption)' }}>{c.question}</span>
+                <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, color: on ? 'var(--color-accent)' : 'var(--color-faint)' }}>
+                  {on ? 'Yes' : 'No'}
                 </span>
-                <span aria-hidden="true" style={{ color: 'var(--color-faint)' }}>{open ? '−' : '+'}</span>
-              </button>
-              {open && (
-                <div className="fade-in-up" style={{
-                  display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                  gap: '0.55rem', marginTop: '0.7rem',
-                }}>
-                  {visible.map((c) => {
-                    const on = chosen.has(c.id);
-                    return (
-                      <button key={c.id} type="button" aria-pressed={on}
-                        className={`option-card ${on ? 'selected' : ''}`}
-                        onClick={() => toggle(c.id)}
-                        style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.25rem' }}>
-                        <span style={{ display: 'flex', justifyContent: 'space-between', width: '100%', gap: '0.5rem' }}>
-                          <span style={{ fontWeight: 700, fontSize: 'var(--fs-caption)' }}>{c.question}</span>
-                          <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, color: on ? 'var(--color-accent)' : 'var(--color-faint)' }}>
-                            {on ? 'Yes' : 'No'}
-                          </span>
-                        </span>
-                        <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.5 }}>{c.benefit}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+              </span>
+              <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.5 }}>{c.benefit}</span>
+            </button>
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }
 
-/**
- * Usual water intake + reminder opt-in. Calendar reminders are the
- * dependable phone route today; browser notifications work while
- * the app is alive (background push comes with the APK). One
- * opt-in, easy off, never nagging.
- */
+/** Usual water intake, litres or glasses. Nothing else. */
 function WaterIntake({
   profile, onChange,
 }: {
@@ -456,52 +393,9 @@ function WaterIntake({
 }) {
   const glasses = profile.waterGlassesPerDay ?? 6;
   const [waterUnit] = useWaterUnit();
-  const pref: WaterReminderPref = profile.waterReminder ?? DEFAULT_WATER_REMINDER;
-  const [notifNote, setNotifNote] = useState('');
-  const target = profile.weightKg && profile.activityLevel
-    ? calculateWater(profile.weightKg, profile.activityLevel)
-    : null;
-  const gap = target ? waterGap(glasses, target) : null;
-
-  const setPref = (patch: Partial<WaterReminderPref>) =>
-    onChange({ waterReminder: { ...pref, ...patch } });
-
-  const downloadIcs = () => {
-    const blob = new Blob([buildWaterIcs(pref)], { type: 'text/calendar' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'zaiq-water-reminders.ics';
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const enableNotifications = async () => {
-    if (!('Notification' in window)) {
-      setNotifNote('This browser does not support notifications — the calendar route above will still work on your phone.');
-      return;
-    }
-    const permission = await Notification.requestPermission();
-    if (permission !== 'granted') {
-      setNotifNote('Notifications are blocked in this browser. You can allow them from the lock / site-settings icon, or use the calendar reminders instead.');
-      return;
-    }
-    try {
-      const reg = await navigator.serviceWorker.register('/sw.js');
-      await reg.showNotification('Water reminders on', {
-        body: 'A gentle nudge to drink a glass of water, while Zaiq is open.',
-      });
-      setNotifNote('Notifications on. On the web they arrive while Zaiq is open; for reminders that always reach your phone, add the calendar ones too.');
-    } catch {
-      setNotifNote('Notifications could not be set up here — the calendar reminders above are the reliable route.');
-    }
-  };
-
   return (
-    <div>
-      <span className="input-label" style={{ marginBottom: '0.35rem', display: 'block' }}>
-        What is your usual water intake?
-      </span>
+    <section className="glass-card seq-card" aria-label="Water intake">
+      <h3 className="seq-card-title">What is your usual water intake?</h3>
       <div style={{ marginBottom: '0.6rem' }}><WaterUnitToggle /></div>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -521,77 +415,95 @@ function WaterIntake({
             : `${glasses} glasses (1 glass = 250 ml)`}
         </span>
       </div>
-      {gap && (
-        <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginTop: '0.6rem' }}>
-          {gap.message}
-        </p>
-      )}
+    </section>
+  );
+}
 
-      <div style={{ marginTop: '1rem' }}>
-        <button type="button" aria-pressed={pref.enabled}
-          className={`option-card ${pref.enabled ? 'selected' : ''}`}
-          onClick={() => setPref({ enabled: !pref.enabled })}
-          style={{ width: '100%', justifyContent: 'space-between' }}>
-          <span style={{ fontWeight: 700, fontSize: 'var(--fs-caption)' }}>Remind me to drink water</span>
-          <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, color: pref.enabled ? 'var(--color-accent)' : 'var(--color-faint)' }}>
-            {pref.enabled ? 'On' : 'Off'}
-          </span>
+/**
+ * Health, Tinder style: one big card at a time, grouped metabolic &
+ * heart first, then digestion, skin, nose. Swipe right = I have it,
+ * swipe left = I don't. Touch drag, arrow keys, and buttons all do
+ * the same thing. Skip dot top-left skips the whole step. No lab
+ * values are asked here.
+ */
+function HealthSwipe({
+  profile, onChange, onSkip, onDone,
+}: {
+  profile: Partial<UserProfile>;
+  onChange: (patch: Partial<UserProfile>) => void;
+  onSkip: () => void;
+  onDone: () => void;
+}) {
+  const deck = MEDICAL_CONDITIONS;
+  const [index, setIndex] = useState(0);
+  const [dragX, setDragX] = useState(0);
+  const dragStart = useRef<number | null>(null);
+  const card = deck[index];
+
+  const answer = useCallback((haveIt: boolean) => {
+    if (!card) return;
+    const next = new Set(profile.medicalConditions ?? []);
+    if (haveIt) next.add(card.id); else next.delete(card.id);
+    const last = index >= deck.length - 1;
+    onChange({
+      medicalConditions: [...next],
+      medicalNone: last && next.size === 0,
+      medicalNotSure: false,
+      healthAnswered: last,
+      healthSkipped: false,
+    });
+    setDragX(0);
+    if (last) onDone();
+    else setIndex(index + 1);
+  }, [card, profile.medicalConditions, deck.length, index, onChange, onDone]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight') { e.preventDefault(); answer(true); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); answer(false); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [answer]);
+
+  if (!card) return null;
+  return (
+    <div className="health-swipe-wrap">
+      <button type="button" className="health-skip-dot" onClick={onSkip}
+        aria-label="Skip health step">
+        <span aria-hidden="true">●</span> Skip
+      </button>
+      <div
+        className="glass-card health-swipe-card"
+        role="group"
+        aria-label={`${card.group}: ${card.label}. Swipe right if you have it, left if you do not.`}
+        style={{ transform: `translateX(${dragX}px) rotate(${dragX / 28}deg)`, touchAction: 'pan-y' }}
+        onPointerDown={(e) => { dragStart.current = e.clientX; }}
+        onPointerMove={(e) => {
+          if (dragStart.current != null) setDragX(e.clientX - dragStart.current);
+        }}
+        onPointerUp={() => {
+          if (dragX > 72) answer(true);
+          else if (dragX < -72) answer(false);
+          else setDragX(0);
+          dragStart.current = null;
+        }}
+        onPointerCancel={() => { setDragX(0); dragStart.current = null; }}
+      >
+        <p className="health-swipe-group">{card.group}</p>
+        <h3 className="health-swipe-title">{card.label}</h3>
+        <p className="health-swipe-hint">{card.hint}</p>
+        <p className="health-swipe-count">{index + 1} of {deck.length}</p>
+        {dragX > 24 && <span className="health-swipe-stamp is-yes">I have it</span>}
+        {dragX < -24 && <span className="health-swipe-stamp is-no">I don&apos;t</span>}
+      </div>
+      <div className="health-swipe-actions">
+        <button type="button" className="btn-secondary" onClick={() => answer(false)}>
+          ← I don&apos;t have it
         </button>
-        {pref.enabled && (
-          <div className="fade-in-up" style={{ marginTop: '0.8rem', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
-            <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
-              <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>Every</span>
-              <span className="segmented" role="group" aria-label="Reminder interval" style={{ padding: '0.2rem' }}>
-                {[1, 2, 3].map((h) => (
-                  <button key={h} type="button" aria-pressed={pref.intervalHours === h}
-                    className={`tab-btn ${pref.intervalHours === h ? 'tab-btn-active' : 'tab-btn-inactive'}`}
-                    style={{ padding: '0.35rem 0.9rem', fontSize: 'var(--fs-caption)' }}
-                    onClick={() => setPref({ intervalHours: h })}>
-                    {h}h
-                  </button>
-                ))}
-              </span>
-              <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>from</span>
-              <select aria-label="First reminder hour" value={pref.startHour}
-                onChange={(e) => setPref({ startHour: Number(e.target.value) })}
-                style={{ padding: '0.4rem 0.5rem', borderRadius: '0.6rem' }}>
-                {[6, 7, 8, 9, 10].map((h) => <option key={h} value={h}>{h}:00</option>)}
-              </select>
-              <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>to</span>
-              <select aria-label="Last reminder hour" value={pref.endHour}
-                onChange={(e) => setPref({ endHour: Number(e.target.value) })}
-                style={{ padding: '0.4rem 0.5rem', borderRadius: '0.6rem' }}>
-                {[18, 19, 20, 21, 22].map((h) => <option key={h} value={h}>{h}:00</option>)}
-              </select>
-            </div>
-            <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
-              <a className="btn-secondary" style={{ padding: '0.6rem 1.1rem', textDecoration: 'none' }}
-                href={googleCalendarWaterLink(pref)} target="_blank" rel="noreferrer"
-                onClick={() => setPref({ method: pref.method === 'notification' ? 'both' : 'calendar' })}>
-                Add to Google Calendar
-              </a>
-              <button type="button" className="btn-secondary" style={{ padding: '0.6rem 1.1rem' }}
-                onClick={downloadIcs}>
-                Download calendar file (.ics)
-              </button>
-              <button type="button" className="btn-secondary" style={{ padding: '0.6rem 1.1rem' }}
-                onClick={() => { setPref({ method: pref.method === 'calendar' ? 'both' : 'notification' }); void enableNotifications(); }}>
-                Enable browser notifications
-              </button>
-            </div>
-            <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)', lineHeight: 1.6 }}>
-              Calendar reminders reach your phone reliably, even with Zaiq
-              closed. Browser notifications work while Zaiq is open — always-on
-              phone push arrives with the app version later. Switch this off
-              any time; we will not keep asking.
-            </p>
-            {notifNote && (
-              <p role="status" style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6 }}>
-                {notifNote}
-              </p>
-            )}
-          </div>
-        )}
+        <button type="button" className="btn-primary" onClick={() => answer(true)}>
+          I have it →
+        </button>
       </div>
     </div>
   );
@@ -599,19 +511,39 @@ function WaterIntake({
 
 // ── Step definitions ──────────────────────────────────────────
 
+// Step 4 runs as sequential cards: basics, usual meals one slot at
+// a time, tastes, religion, healthy additions one group at a time,
+// then water. Back and Continue name the neighbouring card.
+const PREF_STAGES = [
+  { id: 'basics', label: 'Location & budget' },
+  { id: 'breakfast', label: 'Usual breakfast' },
+  { id: 'lunch', label: 'Usual lunch' },
+  { id: 'snack', label: 'Usual snack' },
+  { id: 'dinner', label: 'Usual dinner' },
+  { id: 'tastes', label: 'Foods you love' },
+  { id: 'religion', label: 'Religion' },
+  { id: 'drinks', label: 'Drinks' },
+  { id: 'protein', label: 'Protein' },
+  { id: 'fibre', label: 'Fibre & volume' },
+  { id: 'fats', label: 'Healthy fats' },
+  { id: 'water', label: 'Water' },
+] as const;
+
 const STEPS = [
   { id: 1, label: 'Profile', icon: UserIcon },
   { id: 2, label: 'Goals', icon: TargetIcon },
   { id: 3, label: 'Lifestyle', icon: ActivityIcon },
   { id: 4, label: 'Preferences', icon: GlobeIcon },
   { id: 5, label: 'Health', icon: LeafIcon },
-  { id: 6, label: 'Your plan', icon: SparklesIcon },
+  { id: 6, label: 'Create profile', icon: SparklesIcon },
 ];
 
-const GOALS: { value: Goal; label: string; desc: string; icon: typeof FlameIcon }[] = [
+const PRIMARY_GOALS: { value: PrimaryGoal; label: string; desc: string; icon: typeof FlameIcon }[] = [
   { value: 'lose_weight', label: 'Lose weight', desc: 'Burn fat with a sustainable calorie deficit', icon: FlameIcon },
   { value: 'gain_weight', label: 'Gain weight / muscle', desc: 'Build lean mass with a steady calorie surplus', icon: DumbbellIcon },
   { value: 'maintain', label: 'Maintain weight', desc: 'Stay where you are while eating well', icon: ScaleIcon },
+];
+const SECONDARY_GOALS: { value: SecondaryGoal; label: string; desc: string; icon: typeof FlameIcon }[] = [
   { value: 'improve_health', label: 'Improve overall health', desc: 'More energy, better immunity, longevity', icon: LeafIcon },
   { value: 'athletic', label: 'Athletic performance', desc: 'Fuel training, performance and recovery', icon: TrophyIcon },
 ];
@@ -632,7 +564,6 @@ const METABOLISM_OPTIONS: { value: 'very-slow' | 'slow' | 'average' | 'fast' | '
   { value: 'slow', label: 'Slow', desc: 'I eat little but my weight barely moves' },
   { value: 'average', label: 'Average', desc: 'What I eat is roughly what I get' },
   { value: 'fast', label: 'Fast', desc: 'I can eat quite a bit and stay steady' },
-  { value: 'very-fast', label: 'Very fast', desc: 'I could eat a feast and still not gain weight' },
 ];
 
 const BUDGET_OPTIONS: { value: BudgetTier; label: string; desc: string }[] = [
@@ -654,7 +585,7 @@ const CUISINE_OPTIONS: { value: CuisineMix; label: string; desc: string }[] = [
 // keep visible defaults because they only shape food choice, and the
 // sleep/stress sliders always show their current value.
 const initProfile: Partial<UserProfile> = {
-  name: '',
+  name: '', secondaryGoals: [],
   dietaryRestrictions: [], allergies: [], location: '',
   budget: 'moderate', cuisineMix: 'local',
   sleepHours: 7, stressLevel: 3,
@@ -671,12 +602,16 @@ const initProfile: Partial<UserProfile> = {
 export default function OnboardingPage() {
   const router = useRouter();
   const [step, setStep] = useState(1);
+  const [prefStage, setPrefStage] = useState(0);
+  const [existingPlanId, setExistingPlanId] = useState<string | undefined>(undefined);
+  const [healthStage, setHealthStage] = useState<'swipe' | 'other'>('swipe');
   const [showIntro, setShowIntro] = useState(true);
   const [profile, setProfile] = useState<Partial<UserProfile>>(initProfile);
   const [generating, setGenerating] = useState(false);
   const [userId, setUserId] = useState('');
   const [saveError, setSaveError] = useState('');
-  const [estimatingBodyType, setEstimatingBodyType] = useState(false);
+  const [bodyEstimateStage, setBodyEstimateStage] = useState<'idle' | 'checking' | 'analyzing' | 'done' | 'failed'>('idle');
+  const estimatingBodyType = bodyEstimateStage === 'checking' || bodyEstimateStage === 'analyzing';
   const [showErrors, setShowErrors] = useState(false);
   const [heightUnit, setHeightUnit] = useState<'cm' | 'ft'>('cm');
   // Feet/inches hold the typed text itself, not a value derived from
@@ -685,25 +620,37 @@ export default function OnboardingPage() {
   const [heightFeet, setHeightFeet] = useState('');
   const [heightInches, setHeightInches] = useState('');
   const [weightUnit, setWeightUnit] = useState<'kg' | 'lb'>('kg');
-  const [googlePhoto, setGooglePhoto] = useState('');
   const [aiEstimatedBodyType, setAiEstimatedBodyType] = useState(false);
+  const [estimatedBodyType, setEstimatedBodyType] = useState<BodyTypeValue | undefined>(undefined);
   // Body photo lives only in this component's state — analysed once for
   // the body-type estimate, never written to the profile or cloud.
   const [bodyPhoto, setBodyPhoto] = useState<string | undefined>(undefined);
   const [bodyEstimateFailed, setBodyEstimateFailed] = useState(false);
+  const [bodyEstimateFailedStage, setBodyEstimateFailedStage] = useState<'checking' | 'analyzing'>('analyzing');
   const estimateSeq = useRef(0);
 
   // AI body-type estimate from the body photo — pre-selects the closest
   // figure. The user always confirms or changes it. The profile photo
   // (Google or uploaded) is never sent here.
   const estimateBodyType = async (photoDataUrl: string | undefined) => {
-    const payload = bodyPhotoPayload(photoDataUrl);
-    if (!payload) return;
     const seq = ++estimateSeq.current;
-    setEstimatingBodyType(true);
+    // Real stages only: checking while the photo is prepared locally,
+    // analyzing while the request is in flight, done when its result
+    // has been parsed. No invented progress.
+    setBodyEstimateStage('checking');
     setAiEstimatedBodyType(false);
+    setEstimatedBodyType(undefined);
     setBodyEstimateFailed(false);
+    const payload = bodyPhotoPayload(photoDataUrl);
+    if (!payload) {
+      if (seq === estimateSeq.current) { setBodyEstimateFailedStage('checking'); setBodyEstimateFailedStage('analyzing'); setBodyEstimateStage('failed'); setBodyEstimateFailed(true); }
+      return;
+    }
+    // Let the checking state paint before the request starts.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    if (seq !== estimateSeq.current) return;
     try {
+      setBodyEstimateStage('analyzing');
       const res = await authedFetch('/api/estimate-body-type', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -711,20 +658,21 @@ export default function OnboardingPage() {
         signal: AbortSignal.timeout(40000),
       });
       if (seq !== estimateSeq.current) return; // a newer photo superseded this
-      if (!res.ok) { setBodyEstimateFailed(true); return; }
+      if (!res.ok) { setBodyEstimateFailedStage('analyzing'); setBodyEstimateStage('failed'); setBodyEstimateFailed(true); return; }
       const data = await res.json();
       const t = parseBodyTypeEstimate(data);
       const analysis = parseBodyAnalysis(data);
       if (t) {
         setProfile((p) => ({ ...p, bodyType: t, ...(analysis ? { bodyAnalysis: analysis } : {}) }));
+        setEstimatedBodyType(t);
         setAiEstimatedBodyType(true);
+        setBodyEstimateStage('done');
       } else {
+        setBodyEstimateFailedStage('analyzing'); setBodyEstimateStage('failed');
         setBodyEstimateFailed(true);
       }
     } catch {
-      if (seq === estimateSeq.current) setBodyEstimateFailed(true);
-    } finally {
-      if (seq === estimateSeq.current) setEstimatingBodyType(false);
+      if (seq === estimateSeq.current) { setBodyEstimateFailedStage('analyzing'); setBodyEstimateStage('failed'); setBodyEstimateFailed(true); }
     }
   };
 
@@ -737,8 +685,9 @@ export default function OnboardingPage() {
       // Removed: cancel any in-flight estimate; the figure selection
       // stays as the user's own choice from here.
       estimateSeq.current += 1;
-      setEstimatingBodyType(false);
+      setBodyEstimateStage('idle');
       setAiEstimatedBodyType(false);
+      setEstimatedBodyType(undefined);
     }
   };
 
@@ -753,12 +702,25 @@ export default function OnboardingPage() {
       // Prefill what Google actually gives: name and profile photo.
       // Gender and age are not in the openid/email/profile scopes, so
       // they are asked below — never guessed.
-      if (session.photoUrl) setGooglePhoto(session.photoUrl);
-      setProfile((p) => ({
-        ...p,
-        name: session.name,
-        photoUrl: p.photoUrl ?? session.photoUrl,
-      }));
+      // Returning to finish a profile: load what is already saved so
+      // only the missing pieces need answers.
+      getLatestPlan(session.userId).then((saved) => {
+        if (cancelled) return;
+        if (saved) {
+          setExistingPlanId(saved.id);
+          setProfile((p) => ({ ...saved.profile, photoUrl: saved.profile.photoUrl ?? p.photoUrl }));
+        } else {
+          setProfile((p) => ({
+            ...p,
+            name: session.name,
+            photoUrl: p.photoUrl ?? session.photoUrl,
+          }));
+        }
+      }).catch(() => {
+        if (!cancelled) {
+          setProfile((p) => ({ ...p, name: session.name, photoUrl: p.photoUrl ?? session.photoUrl }));
+        }
+      });
     });
     return () => { cancelled = true; };
   }, [router]);
@@ -797,70 +759,79 @@ export default function OnboardingPage() {
     });
   };
 
-  const handleGenerate = useCallback(async () => {
-    // Adults-only hard stop — no plan is generated or submitted under 18,
-    // even if step state was somehow advanced past step 1.
+  // Final step creates the profile. A plan is personalized only at
+  // 100% information; below that the profile records exactly what is
+  // missing and the dashboard prompts for it before personalizing.
+  const handleCreateProfile = useCallback(async () => {
     if (!isAdultAge(profile.age)) {
-      setSaveError('Zaiq is for adults aged 18 and over, so we can\'t create a plan.');
+      setSaveError('Zaiq is for adults aged 18 and over, so we can\'t create a profile.');
       setStep(1);
       return;
     }
     setGenerating(true);
     setSaveError('');
     try {
-      const fullProfile = {
+      const base = {
         ...profile,
-        // Untouched healthy-addition cards keep their sensible defaults;
-        // anything the user toggled is already materialised on profile.
         healthyAdditions: profile.healthyAdditions
           ?? (profile.goal ? defaultHealthyAdditionIds(profile as UserProfile) : []),
         waterGlassesPerDay: profile.waterGlassesPerDay ?? 6,
+        waterReminder: { ...(profile.waterReminder ?? { intervalHours: 2, startHour: 8, endHour: 20, method: 'calendar' as const }), enabled: false },
       } as UserProfile;
-      // Reminder preference also lives locally so the dashboard can
-      // honour it; reset clears zaiq_ keys.
-      try {
-        if (fullProfile.waterReminder?.enabled) {
-          localStorage.setItem('zaiq_water_reminder', JSON.stringify(fullProfile.waterReminder));
-        }
-      } catch { /* private mode — profile copy still saved */ }
+      const fullProfile = withProfileCompletion(base);
+      const complete = fullProfile.profileCompletion!.percent >= 100;
       const calculations = computeAll(fullProfile);
-      // The meal engine (all regional food databases) is heavy — load it
-      // only now, so steps 1–4 stay light and fast on mobile.
       const { generateDietPlan } = await import('@/lib/ai-engine');
       const plan = await generateDietPlan(fullProfile, calculations, undefined, undefined, userId);
-      await savePlan(userId, fullProfile, plan);
+      if (complete) {
+        fullProfile.profileCompletion = {
+          ...fullProfile.profileCompletion!,
+          personalizedAt: new Date().toISOString(),
+        };
+      }
+      if (existingPlanId) {
+        await updatePlanProfile(existingPlanId, fullProfile);
+        await updatePlan(existingPlanId, plan);
+      } else {
+        await savePlan(userId, fullProfile, plan);
+      }
       router.push('/dashboard');
     } catch (err) {
       setGenerating(false);
-      setSaveError(err instanceof Error ? err.message : 'Could not save your plan. Please try again.');
+      setSaveError(err instanceof Error ? err.message : 'Could not create your profile. Please try again.');
     }
-  }, [profile, userId, router]);
+  }, [profile, userId, router, existingPlanId]);
 
   useEffect(() => {
-    if (step === 6) handleGenerate();
-  }, [step, handleGenerate]);
+    if (step === 6) handleCreateProfile();
+  }, [step, handleCreateProfile]);
 
   // Reset scroll when the step changes — otherwise the new step's heading
   // can end up hidden under the sticky header.
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  }, [step]);
+  }, [step, prefStage]);
 
   // Range checks run on the typed values, not just HTML min/max —
   // typed input bypasses those. BMI only appears from real, in-range
   // height and weight.
   const inRange = (v: number | undefined, lo: number, hi: number) =>
     v != null && Number.isFinite(v) && v >= lo && v <= hi;
+  const missingStep1 = {
+    name: !profile.name?.trim(),
+    gender: !profile.gender,
+    dob: !inRange(profile.age, MINIMUM_AGE, 100),
+    height: !inRange(profile.heightCm, 120, 230),
+    weight: !inRange(profile.weightKg, 30, 300),
+    targetWeight: profile.targetWeightKg != null && !inRange(profile.targetWeightKg, 30, 300),
+  };
   const step1Errors: string[] = [
-    ...(!profile.name?.trim() ? ['Add your name.'] : []),
-    ...(!profile.gender ? ['Pick a gender — the calorie equations differ.'] : []),
-    ...(profile.age != null && Number.isFinite(profile.age) && profile.age < MINIMUM_AGE
-      ? ['Zaiq is for adults aged 18 and over.']
-      : !inRange(profile.age, MINIMUM_AGE, 100) ? ['Date of birth needs to give an age between 18 and 100.'] : []),
-    ...(!inRange(profile.heightCm, 120, 230) ? [heightUnit === 'ft' ? 'Height needs to be between 3\u203211\u2033 and 7\u20327\u2033.' : 'Height needs to be between 120 and 230 cm.'] : []),
-    ...(!inRange(profile.weightKg, 30, 300) ? [weightUnit === 'lb' ? 'Weight needs to be between 66 and 661 lb.' : 'Weight needs to be between 30 and 300 kg.'] : []),
-    ...(profile.targetWeightKg != null && !inRange(profile.targetWeightKg, 30, 300)
-      ? [weightUnit === 'lb' ? 'Target weight needs to be between 66 and 661 lb, or left blank.' : 'Target weight needs to be between 30 and 300 kg, or left blank.'] : []),
+    ...(missingStep1.name ? ['Full name'] : []),
+    ...(missingStep1.gender ? ['Gender'] : []),
+    ...(missingStep1.dob ? ['Date of birth'] : []),
+    ...(missingStep1.height ? ['Height'] : []),
+    ...(missingStep1.weight ? ['Weight'] : []),
+    ...(missingStep1.targetWeight ? ['Target weight'] : []),
   ];
   const bmi = inRange(profile.weightKg, 30, 300) && inRange(profile.heightCm, 120, 230)
     ? calculateBMI(profile.weightKg!, profile.heightCm!) : null;
@@ -877,21 +848,20 @@ export default function OnboardingPage() {
     if (targetBmi < 18.5) {
       return {
         level: 'danger' as const,
-        title: 'Let’s talk about this target',
-        body: `At ${targetWeightKg} kg and ${heightCm} cm, your BMI would be ${targetBmi.toFixed(1)} — below the healthy range of 18.5–24.9. Under 18.5 is classed as underweight, which is linked to nutrient deficiencies, loss of muscle and bone density, weakened immunity and hormonal disruption — and chasing it with a steep deficit can do real harm.`,
-        suggestion: `For your height, a healthy weight sits around ${lowKg}–${highKg} kg.`,
-        foot: 'If you have a medical reason for this target, please work with a doctor or dietitian. Your plan will still be paced safely.',
+        title: 'Target below healthy range',
+        body: `Healthy for your height is around ${lowKg} to ${highKg} kg.`,
+        suggestion: 'Your plan stays paced safely.',
+        foot: 'See a doctor if this target is medical.',
       };
     }
     const changeKg = Math.abs(weightKg - targetWeightKg);
     if ((changeKg / weightKg) * 100 >= 25 && changeKg >= 15) {
       const weeks = Math.ceil(changeKg / 0.5);
-      const losing = targetWeightKg < weightKg;
       return {
         level: 'caution' as const,
-        title: 'A big journey — let’s pace it right',
-        body: `${changeKg} kg is a major ${losing ? 'weight loss' : 'weight gain'}. At a safe rate of about 0.5 kg per week, that’s roughly a ${weeks}-week path.`,
-        suggestion: `Your plan paces it so you ${losing ? 'lose fat, not muscle' : 'gain lean mass, not just weight'} — and keep the result.`,
+        title: 'A big change. Pace it safely.',
+        body: `${changeKg} kg at about 0.5 kg a week is roughly ${weeks} weeks.`,
+        suggestion: 'Your plan paces it safely.',
         foot: null as string | null,
       };
     }
@@ -900,16 +870,34 @@ export default function OnboardingPage() {
 
   const stepErrors = (): string[] => {
     if (step === 1) return step1Errors;
-    if (step === 2) return profile.goal ? [] : ['Pick the goal your plan should be built around.'];
-    if (step === 3) return profile.activityLevel ? [] : ['Pick the activity level closest to your week.'];
+    if (step === 2) return profile.goal ? [] : ['Goal'];
+    if (step === 3) return profile.activityLevel ? [] : ['Activity level'];
     return [];
   };
   const canProceed = (): boolean => stepErrors().length === 0;
   const goNext = () => {
     if (!canProceed()) { setShowErrors(true); return; }
     setShowErrors(false);
+    if (step === 4 && prefStage < PREF_STAGES.length - 1) {
+      setPrefStage(prefStage + 1);
+      return;
+    }
     setStep((s) => s + 1);
   };
+  const goBack = () => {
+    setShowErrors(false);
+    if (step === 4 && prefStage > 0) { setPrefStage(prefStage - 1); return; }
+    if (step > 1) setStep((s) => s - 1);
+    else router.push('/');
+  };
+  const backLabel = step === 4 && prefStage > 0
+    ? `Back to ${PREF_STAGES[prefStage - 1].label.toLowerCase()}`
+    : step === 1 ? 'Home' : 'Back';
+  const nextLabel = step === 5
+    ? 'Create profile'
+    : step === 4 && prefStage < PREF_STAGES.length - 1
+      ? `Continue to ${PREF_STAGES[prefStage + 1].label.toLowerCase()}`
+      : 'Continue';
 
   const MOODS = ['Calm', 'Okay', 'Stressed', 'High', 'Burned out'];
 
@@ -941,15 +929,14 @@ export default function OnboardingPage() {
           <p className="onboard-intro-kicker">{firstName ? `Hey ${firstName}` : 'Welcome to Zaiq'}</p>
           <h1 className="onboard-intro-title">Let&apos;s create<br />your <em>profile</em></h1>
           <p className="onboard-intro-sub">
-            Six short steps. Your food, your body, your rules —
-            the plan bends around you, never the other way.
+            Six short steps. Your food, your body, your rules. The plan bends around you, never the other way.
           </p>
           <button type="button" className="btn-primary onboard-intro-begin"
             onClick={() => setShowIntro(false)} autoFocus>
             Begin
           </button>
           <p className="onboard-intro-note">
-            Photo optional and never analysed. Skip anything you like.
+            Skip anything you like.
           </p>
         </main>
       </div>
@@ -984,7 +971,7 @@ export default function OnboardingPage() {
             ))}
           </div>
           <button type="button" className="onboard-identity" onClick={() => setStep(1)}
-            aria-label="Your profile photo and name — back to step 1 to edit">
+            aria-label="Your name, back to step 1 to edit">
             {profile.photoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={profile.photoUrl} alt="" className="onboard-avatar" />
@@ -995,7 +982,7 @@ export default function OnboardingPage() {
             )}
             <span className="onboard-identity-text">
               <strong>{profile.name || 'Your profile'}</strong>
-              <small>Profile photo is optional — never analysed</small>
+              <small>Back to step 1</small>
             </span>
           </button>
           <div className="progress-bar-track">
@@ -1019,7 +1006,8 @@ export default function OnboardingPage() {
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
-              <div>
+              <section className="glass-card" aria-label="Your details" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+              <div className={showErrors && missingStep1.name ? 'field-error' : undefined}>
                 <label className="input-label" htmlFor="profile-name">Full name</label>
                 <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                   <input id="profile-name" className="input-field" placeholder="Your name" style={{ marginBottom: 0, flex: 1 }}
@@ -1028,7 +1016,7 @@ export default function OnboardingPage() {
                 </div>
               </div>
 
-              <div>
+              <div className={showErrors && missingStep1.gender ? 'field-error' : undefined}>
                 <span className="input-label">Gender</span>
                 <div style={{ display: 'flex', gap: '0.6rem' }}>
                   {(['male', 'female', 'other'] as Gender[]).map((g) => (
@@ -1043,12 +1031,9 @@ export default function OnboardingPage() {
               </div>
 
               <div className="body-grid">
-                <div className="body-field dob-field">
+                <div className={`body-field dob-field ${showErrors && missingStep1.dob ? 'field-error' : ''}`}>
                   <div className="body-field-head">
                     <label className="input-label" style={{ marginBottom: 0 }}>🎂 Date of birth</label>
-                    {profile.age != null && Number.isFinite(profile.age) && (
-                      <span className="dob-age-pill">{profile.age} yrs young</span>
-                    )}
                   </div>
                   <div className="dob-selects">
                     {(() => {
@@ -1076,7 +1061,7 @@ export default function OnboardingPage() {
                     })()}
                   </div>
                 </div>
-                <div className="body-field">
+                <div className={`body-field ${showErrors && missingStep1.height ? 'field-error' : ''}`}>
                   <div className="body-field-head">
                     <label className="input-label" htmlFor="profile-height" style={{ marginBottom: 0 }}>Height</label>
                     <span className="segmented" role="group" aria-label="Height unit" style={{ padding: '0.15rem' }}>
@@ -1107,7 +1092,7 @@ export default function OnboardingPage() {
                     </div>
                   )}
                 </div>
-                <div className="body-field">
+                <div className={`body-field ${showErrors && missingStep1.weight ? 'field-error' : ''}`}>
                   <div className="body-field-head">
                     <label className="input-label" htmlFor="profile-weight" style={{ marginBottom: 0 }}>Weight</label>
                     <span className="segmented" role="group" aria-label="Weight unit" style={{ padding: '0.15rem' }}>
@@ -1129,7 +1114,7 @@ export default function OnboardingPage() {
                       : weightUnit === 'kg' ? +e.target.value
                       : Math.round((+e.target.value / 2.20462) * 10) / 10)} />
                 </div>
-                <div className="body-field">
+                <div className={`body-field ${showErrors && missingStep1.targetWeight ? 'field-error' : ''}`}>
                   <div className="body-field-head">
                     <label className="input-label" htmlFor="profile-target-weight" style={{ marginBottom: 0 }}>Target weight</label>
                     <span className="body-field-unit">{weightUnit} · optional</span>
@@ -1144,18 +1129,8 @@ export default function OnboardingPage() {
                 </div>
               </div>
 
-              {profile.age != null && Number.isFinite(profile.age) && profile.age < MINIMUM_AGE && (
-                <div role="alert" className="glass-card" style={{
-                  padding: '1rem 1.2rem', borderLeft: '4px solid #dc2626',
-                  fontSize: 'var(--fs-caption)', lineHeight: 1.65,
-                }}>
-                  <strong>Zaiq is for adults aged 18 and over.</strong>{' '}
-                  Calorie targets here are adult equations, so we can&apos;t create a plan
-                  for anyone under 18 — and nothing you entered is submitted. If
-                  you&apos;re under 18, please talk to a doctor or dietitian about
-                  nutrition guidance that fits your age.
-                </div>
-              )}
+              </section>
+
 
               {targetConsult && (
                 <div className="glass-card" style={{
@@ -1210,38 +1185,69 @@ export default function OnboardingPage() {
                 </div>
               )}
 
+              <section className="glass-card" aria-label="Body type" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
               <div>
-                <span className="input-label" style={{ marginBottom: '0.6rem', display: 'block' }}>
-                  Profile photo
+                <span className="input-label" style={{ marginBottom: '0.35rem', display: 'block' }}>
+                  Which figure is closest to your body type?
                 </span>
-                <PhotoUpload value={profile.photoUrl} onChange={(v) => update('photoUrl', v)} />
-                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', marginTop: 'var(--sp-1)', lineHeight: 1.5 }}>
-                  {googlePhoto && profile.photoUrl === googlePhoto
-                    ? 'This is your Google profile photo — replace or remove it anytime. '
-                    : ''}
-                  Your profile photo is only shown in the app. It is never analysed.
+                {estimatingBodyType && (
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-accent)', fontWeight: 600, marginBottom: 'var(--sp-1)', lineHeight: 1.6 }}>
+                  Thinking…
                 </p>
+                )}
+                <BodyTypePicker value={profile.bodyType} estimatedValue={estimatedBodyType} gender={profile.gender} onChange={(v) => { setAiEstimatedBodyType(v === estimatedBodyType); update('bodyType', v); }} />
+                {estimatedBodyType && !estimatingBodyType && (
+                  <div role="status" style={{ marginTop: 'var(--sp-2)', padding: 'var(--sp-2)', borderRadius: '1rem', background: 'var(--color-surface2)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--sp-1)' }}>
+                    <span style={{ padding: '0.15rem 0.45rem', borderRadius: '999px', background: 'var(--color-accent)', color: '#fff', fontSize: 'var(--fs-caption)', fontWeight: 800 }}>EST</span>
+                    <strong style={{ fontSize: 'var(--fs-body)', textTransform: 'capitalize' }}>{estimatedBodyType}</strong>
+                    <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>
+                      {profile.bodyType === estimatedBodyType ? 'This figure is picked.' : 'Your pick is different.'}
+                    </span>
+                    <span style={{ display: 'inline-flex', gap: 'var(--sp-1)', marginLeft: 'auto' }}>
+                      <button type="button" className="btn-primary" style={{ padding: '0.5rem 1rem' }} onClick={() => { update('bodyType', estimatedBodyType); setAiEstimatedBodyType(true); }}>Confirm</button>
+                      <button type="button" className="btn-secondary" style={{ padding: '0.5rem 1rem' }} onClick={() => setAiEstimatedBodyType(false)}>Change</button>
+                    </span>
+                    <span style={{ flexBasis: '100%', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>Change means pick any other figure above. Your pick wins.</span>
+                  </div>
+                )}
               </div>
+
 
               <div>
                 <span className="input-label" style={{ marginBottom: '0.6rem', display: 'block' }}>
-                  Body photo <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}>(optional, separate from your profile photo)</span>
+                  Optional: share a photo
                 </span>
                 <PhotoUpload variant="body" value={bodyPhoto} onChange={handleBodyPhoto} />
                 <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', marginTop: 'var(--sp-1)', lineHeight: 1.5 }}>
-                  A full-figure photo helps the AI estimate your body type and pre-select
-                  the closest figure below — you confirm or change it. It&apos;s an estimate,
-                  not a measurement. The photo is analysed once and discarded; it is never
-                  stored in your profile or the cloud, only the body type you confirm is saved.
-                  Skip it and pick a figure yourself if you prefer.
+                  Only for an estimate. Separate from profile photo. Analysed once, discarded, never stored.
                 </p>
+                {bodyEstimateStage !== 'idle' && (
+                  <ol className="body-estimate-status" aria-live="polite" aria-label="Body photo analysis status">
+                    {([
+                      ['checking', 'Checking photo'],
+                      ['analyzing', 'Analyzing body'],
+                      ['done', 'Done'],
+                    ] as const).map(([stage, label], i) => {
+                      const order = ['checking', 'analyzing', 'done'];
+                      const current = bodyEstimateStage === 'failed' ? order.indexOf(bodyEstimateFailedStage) : order.indexOf(bodyEstimateStage);
+                      const state = bodyEstimateStage === 'failed' && i === current ? 'failed' : i < current || bodyEstimateStage === 'done' ? 'complete' : i === current ? 'active' : 'waiting';
+                      return (
+                        <li key={stage} className={`body-estimate-step is-${state}`} aria-current={state === 'active' ? 'step' : undefined}>
+                          <span className="body-estimate-marker" aria-hidden="true">{state === 'complete' ? '✓' : state === 'failed' ? '!' : ''}</span>
+                          <span>{state === 'failed' ? 'Could not finish' : label}{state === 'active' ? '…' : ''}</span>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
                 {bodyEstimateFailed && !estimatingBodyType && (
                   <p style={{ fontSize: 'var(--fs-caption)', color: '#d97706', marginTop: 'var(--sp-1)', lineHeight: 1.5 }}>
                     We couldn&apos;t estimate from that photo — no problem, just pick the
-                    closest figure below yourself.
+                    closest figure above yourself.
                   </p>
                 )}
               </div>
+
 
               {profile.bodyAnalysis && !estimatingBodyType && (
                 <div style={{ background: 'var(--color-surface2)', borderRadius: '0.8rem', padding: '0.9rem 1rem', fontSize: 'var(--fs-caption)', lineHeight: 1.6 }}>
@@ -1262,41 +1268,16 @@ export default function OnboardingPage() {
                 </div>
               )}
 
-              <div>
-                <span className="input-label" style={{ marginBottom: '0.35rem', display: 'block' }}>
-                  Which figure is closest to your body type?
-                </span>
-                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', marginBottom: 'var(--sp-1)', lineHeight: 1.6 }}>
-                  This refines your calorie math — the figure maps to an estimated body-fat percentage,
-                  which tunes your BMR beyond height and weight alone.
-                  {estimatingBodyType && (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', marginLeft: '0.5rem', color: 'var(--color-accent)', fontWeight: 600 }}>
-                      <span className="spinner" style={{ width: 12, height: 12, borderWidth: 2 }} />
-                      Analyzing your body photo…
-                    </span>
-                  )}
-                  {!estimatingBodyType && aiEstimatedBodyType && (
-                    <span style={{ display: 'block', marginTop: '0.4rem', color: 'var(--color-accent)', fontWeight: 600 }}>
-                      AI estimate from your body photo — confirm it or pick a different figure.
-                    </span>
-                  )}
-                </p>
-                <BodyTypePicker value={profile.bodyType} gender={profile.gender} onChange={(v) => { setAiEstimatedBodyType(false); update('bodyType', v); }} />
-              </div>
 
               <div>
                 <span className="input-label" style={{ marginBottom: '0.35rem', display: 'block' }}>
                   How is your metabolism?
                 </span>
-                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', marginBottom: 'var(--sp-1)', lineHeight: 1.6 }}>
-                  Pick the one that sounds most like you — for example, do you eat very little and stay
-                  the same, or could you eat a feast and still not gain? Your answer nudges your daily
-                  calorie target up or down.
-                </p>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                   {METABOLISM_OPTIONS.map((m) => (
                     <button key={m.value} type="button"
-                      className={`option-card ${profile.metabolism === m.value ? 'selected' : ''}`}
+                      aria-pressed={profile.metabolism === m.value}
+                      className={`option-card metabolism-option ${profile.metabolism === m.value ? 'selected' : ''}`}
                       onClick={() => update('metabolism', m.value)}
                       style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.2rem' }}>
                       <span style={{ fontWeight: 700, fontSize: 'var(--fs-caption)' }}>{m.label}</span>
@@ -1305,18 +1286,19 @@ export default function OnboardingPage() {
                   ))}
                 </div>
               </div>
+              </section>
             </div>
           </div>
         )}
 
         {step === 2 && (
           <div className="fade-in-up" key="s2">
-            <h2 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>What's your main goal?</h2>
+            <h2 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>What's your goal?</h2>
             <p style={{ color: 'var(--color-muted)', marginBottom: '1.75rem', fontSize: 'var(--fs-body)' }}>
               Your entire plan is built around this objective.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem', marginBottom: '1.75rem' }}>
-              {GOALS.map((g) => (
+              {PRIMARY_GOALS.map((g) => (
                 <button key={g.value} type="button"
                   className={`option-card ${profile.goal === g.value ? 'selected' : ''}`}
                   onClick={() => update('goal', g.value)}>
@@ -1338,6 +1320,33 @@ export default function OnboardingPage() {
                   )}
                 </button>
               ))}
+              {SECONDARY_GOALS.map((g) => {
+                const on = (profile.secondaryGoals ?? []).includes(g.value);
+                return (
+                <button key={g.value} type="button" aria-pressed={on}
+                  className={`option-card ${on ? 'selected' : ''}`}
+                  onClick={() => update('secondaryGoals', on
+                    ? (profile.secondaryGoals ?? []).filter((x) => x !== g.value)
+                    : [...(profile.secondaryGoals ?? []), g.value])}>
+                  <span style={{
+                    width: 40, height: 40, borderRadius: 11, flexShrink: 0,
+                    background: on ? 'var(--color-accent)' : 'var(--color-surface2)',
+                    color: on ? '#fff' : 'var(--color-muted)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    transition: 'all 140ms ease',
+                  }}>
+                    <g.icon size={19} />
+                  </span>
+                  <span>
+                    <span style={{ display: 'block', fontWeight: 650, marginBottom: '0.15rem', fontSize: 'var(--fs-body)' }}>{g.label}</span>
+                    <span style={{ display: 'block', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>{g.desc}</span>
+                  </span>
+                  {on && (
+                    <span style={{ marginLeft: 'auto', color: 'var(--color-accent)' }}><CheckIcon size={18} /></span>
+                  )}
+                </button>
+                );
+              })}
             </div>
 
             <div>
@@ -1482,13 +1491,13 @@ export default function OnboardingPage() {
         )}
 
         {step === 4 && (
-          <div className="fade-in-up" key="s4">
-            <h2 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>Preferences & location</h2>
+          <div className="fade-in-up" key={`s4-${PREF_STAGES[prefStage].id}`}>
+            <h2 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>{PREF_STAGES[prefStage].label}</h2>
             <p style={{ color: 'var(--color-muted)', marginBottom: '1.75rem', fontSize: 'var(--fs-body)' }}>
-              We'll shape meals around your budget, taste and what's available near you.
+              Card {prefStage + 1} of {PREF_STAGES.length}
             </p>
-
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.4rem' }}>
+              {PREF_STAGES[prefStage].id === 'basics' && (<>
               <div>
                 <span className="input-label" id="pref-location-label">Country / city / region</span>
                 <div role="group" aria-labelledby="pref-location-label" style={{ marginTop: '0.45rem' }}>
@@ -1502,7 +1511,6 @@ export default function OnboardingPage() {
                   onChange={(loc) => update('coarseLocation', loc)}
                 />
               </div>
-
               <div>
                 <span className="input-label" style={{ marginBottom: '0.6rem', display: 'block' }}>Food budget</span>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.6rem' }}>
@@ -1517,7 +1525,6 @@ export default function OnboardingPage() {
                   ))}
                 </div>
               </div>
-
               <div>
                 <span className="input-label" style={{ marginBottom: '0.6rem', display: 'block' }}>Cuisine style</span>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.6rem' }}>
@@ -1532,26 +1539,25 @@ export default function OnboardingPage() {
                   ))}
                 </div>
               </div>
+              </>)}
 
-              <div>
-                <span className="input-label" style={{ marginBottom: '0.6rem', display: 'block' }}>
-                  What you usually eat <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}>— keep, discard, edit or add cards; your plan is built around the kept ones</span>
-                </span>
+              {(['breakfast', 'lunch', 'snack', 'dinner'] as const).includes(PREF_STAGES[prefStage].id as never) && (
                 <UsualMealCards
                   cards={profile.usualMeals ?? []}
                   location={profile.location || ''}
+                  slot={PREF_STAGES[prefStage].id as UsualMealSlot}
                   onChange={(cards) => setProfile((p) => ({ ...p, usualMeals: cards, ...usualMealsToLegacy(cards) }))}
                 />
-              </div>
+              )}
 
+              {PREF_STAGES[prefStage].id === 'tastes' && (<>
               <ChipTagInput
                 label="Foods you love"
-                hint="tap × to remove"
+                hint="comma or space separated"
                 value={profile.favoriteFoods || ''}
                 onChange={(v) => update('favoriteFoods', v)}
-                placeholder="e.g. paneer"
+                placeholder="e.g. paneer, cucumber rajma"
               />
-
               <div>
                 <label className="input-label" htmlFor="habit-cuisine" style={{ marginBottom: '0.5rem', display: 'block' }}>Favourite cuisines <span style={{ fontWeight: 400, opacity: 0.7 }}>(pick as many as you like)</span></label>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', marginBottom: '0.6rem' }}>
@@ -1574,45 +1580,69 @@ export default function OnboardingPage() {
                   <MicButton value={profile.favoriteCuisine || ''} onValue={(t) => update('favoriteCuisine', t)} label="Dictate your favourite cuisines" />
                 </div>
               </div>
-
               <ChipSelectWithOther
                 label="Diet preference"
                 options={DIETARY_OPTIONS}
                 values={profile.dietaryRestrictions || []}
-                onToggle={(v) => toggleArray('dietaryRestrictions', v)}
+                onToggle={(v) => { toggleArray('dietaryRestrictions', v); update('dietAnswered', true); }}
                 placeholder="e.g. Jain, pescatarian…"
               />
-
+              <button type="button" aria-pressed={!!profile.dietAnswered && !(profile.dietaryRestrictions ?? []).length}
+                className={`chip ${profile.dietAnswered && !(profile.dietaryRestrictions ?? []).length ? 'chip-selected' : ''}`}
+                style={{ alignSelf: 'flex-start' }}
+                onClick={() => setProfile((p) => ({ ...p, dietaryRestrictions: [], dietAnswered: true }))}>
+                No preference
+              </button>
               <ChipTagInput
                 label="Foods you avoid"
                 hint="never in your plan, even if a card mentions them"
                 value={profile.foodsToAvoid || ''}
-                onChange={(v) => update('foodsToAvoid', v)}
+                onChange={(v) => { update('foodsToAvoid', v); if (v) update('allergyAnswered', true); }}
                 placeholder="e.g. mushroom"
               />
-
               <ChipSelectWithOther
                 label="Food allergies"
                 options={ALLERGY_OPTIONS}
                 values={profile.allergies || []}
-                onToggle={(v) => toggleArray('allergies', v)}
+                onToggle={(v) => { toggleArray('allergies', v); update('allergyAnswered', true); }}
                 placeholder="e.g. sesame, mustard…"
               />
+              <button type="button" aria-pressed={!!profile.allergyAnswered && !(profile.allergies ?? []).length && !profile.foodsToAvoid}
+                className={`chip ${profile.allergyAnswered && !(profile.allergies ?? []).length && !profile.foodsToAvoid ? 'chip-selected' : ''}`}
+                style={{ alignSelf: 'flex-start' }}
+                onClick={() => setProfile((p) => ({ ...p, allergies: [], foodsToAvoid: '', allergyAnswered: true }))}>
+                No allergies, nothing avoided
+              </button>
+              </>)}
 
-              <ReligionQuestion
-                value={profile.religion}
-                onChange={(r) => update('religion', r)}
-              />
+              {PREF_STAGES[prefStage].id === 'religion' && (
+                <ReligionQuestion
+                  value={profile.religion}
+                  skipped={profile.religionSkipped}
+                  onChange={(patch) => setProfile((p) => ({ ...p, ...patch }))}
+                />
+              )}
 
-              <HealthyAdditions
-                profile={profile}
-                onChange={(ids) => update('healthyAdditions', ids)}
-              />
+              {PREF_STAGES[prefStage].id === 'drinks' && (
+                <HealthyAdditions profile={profile} group="Drinks" onChange={(ids) => update('healthyAdditions', ids)} />
+              )}
+              {PREF_STAGES[prefStage].id === 'protein' && (
+                <HealthyAdditions profile={profile} group="Protein" onChange={(ids) => update('healthyAdditions', ids)} />
+              )}
+              {PREF_STAGES[prefStage].id === 'fibre' && (
+                <HealthyAdditions profile={profile} group="Fibre & volume" onChange={(ids) => update('healthyAdditions', ids)} />
+              )}
+              {PREF_STAGES[prefStage].id === 'fats' && (<>
+                <HealthyAdditions profile={profile} group="Healthy fats" onChange={(ids) => update('healthyAdditions', ids)} />
+                <HealthyAdditions profile={profile} group="Everyday staples" onChange={(ids) => update('healthyAdditions', ids)} />
+              </>)}
 
-              <WaterIntake
-                profile={profile}
-                onChange={(patch) => setProfile((p) => ({ ...p, ...patch }))}
-              />
+              {PREF_STAGES[prefStage].id === 'water' && (
+                <WaterIntake
+                  profile={profile}
+                  onChange={(patch) => setProfile((p) => ({ ...p, ...patch }))}
+                />
+              )}
             </div>
           </div>
         )}
@@ -1621,13 +1651,39 @@ export default function OnboardingPage() {
           <div className="fade-in-up" key="s5">
             <h2 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>Health, if you want to share it</h2>
             <p style={{ color: 'var(--color-muted)', marginBottom: '1.75rem', fontSize: 'var(--fs-body)' }}>
-              Optional — skip anything. It only helps Zaiq encourage the
-              right foods and limit the wrong ones for you.
+              Swipe right if you have it, left if you don&apos;t. Arrow keys work too.
             </p>
-            <MedicalHealth
-              value={profile}
-              onChange={(patch) => setProfile((p) => ({ ...p, ...patch }))}
-            />
+            {healthStage === 'swipe' && !profile.healthSkipped ? (
+              <HealthSwipe
+                profile={profile}
+                onChange={(patch) => setProfile((p) => ({ ...p, ...patch }))}
+                onSkip={() => {
+                  setProfile((p) => ({ ...p, healthSkipped: true, healthAnswered: false }));
+                  setHealthStage('other');
+                }}
+                onDone={() => setHealthStage('other')}
+              />
+            ) : (
+              <section className="glass-card seq-card" aria-label="Anything else">
+                <h3 className="seq-card-title">Anything else?</h3>
+                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                  <input className="input-field" style={{ marginBottom: 0, flex: 1 }}
+                    value={profile.medicalConditionsOther || ''}
+                    onChange={(e) => update('medicalConditionsOther', e.target.value)}
+                    placeholder="Type it here, optional" maxLength={200}
+                    aria-label="Anything else about your health" />
+                  <MicButton value={profile.medicalConditionsOther || ''}
+                    onValue={(t) => update('medicalConditionsOther', t)}
+                    label="Dictate other conditions" />
+                </div>
+                {!profile.healthSkipped && (
+                  <button type="button" className="btn-secondary" style={{ marginTop: '1rem', padding: '0.6rem 1.1rem' }}
+                    onClick={() => setHealthStage('swipe')}>
+                    Back to health cards
+                  </button>
+                )}
+              </section>
+            )}
           </div>
         )}
 
@@ -1642,21 +1698,21 @@ export default function OnboardingPage() {
               <BrainIcon size={36} />
             </div>
             <h2 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>
-              {profile.name ? `Building ${profile.name.split(' ')[0]}'s personalized plan` : 'Building your personalized plan'}
+              {profile.name ? `Creating ${profile.name.split(' ')[0]}'s profile` : 'Creating your profile'}
             </h2>
             <p style={{ color: 'var(--color-muted)', marginBottom: '2.25rem', fontSize: 'var(--fs-body)' }}>
-              Analyzing your profile and crafting your 7-day meal plan.
+              Saving your answers and checking what is still missing.
             </p>
 
             <div style={{ margin: '0 auto 1.25rem', width: 34, height: 34 }}>
               <LoaderRing size={34} />
             </div>
-            {generating && <div style={{ marginTop: '1rem', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>Putting your week together…</div>}
+            {generating && <div style={{ marginTop: '1rem', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>Creating your profile…</div>}
             {saveError && (
               <div className="error-box" style={{ maxWidth: 380, margin: '1.5rem auto 0', textAlign: 'left' }}>
                 {saveError}
                 <div style={{ marginTop: '0.75rem' }}>
-                  <button className="btn-secondary" onClick={handleGenerate} style={{ padding: '0.6rem 1.2rem' }}>
+                  <button className="btn-secondary" onClick={handleCreateProfile} style={{ padding: '0.6rem 1.2rem' }}>
                     Try again
                   </button>
                 </div>
@@ -1668,7 +1724,7 @@ export default function OnboardingPage() {
         {showErrors && stepErrors().length > 0 && (
           <div className="error-box" role="alert" style={{ marginTop: '1.75rem', alignItems: 'flex-start' }}>
             <div>
-              <strong>Almost there:</strong>
+              <strong>Can&apos;t proceed, please fill all the required boxes</strong>
               <ul style={{ margin: '0.35rem 0 0', paddingLeft: '1.1rem' }}>
                 {stepErrors().map((e) => <li key={e}>{e}</li>)}
               </ul>
@@ -1684,14 +1740,14 @@ export default function OnboardingPage() {
             borderTop: '1px solid var(--color-border)',
           }}>
             <button type="button" className="btn-secondary" id="onboarding-back"
-              onClick={() => { setShowErrors(false); if (step > 1) setStep((s) => s - 1); else router.push('/'); }}
+              onClick={goBack}
               style={{ padding: '0.7rem 1.4rem' }}>
-              <ArrowLeftIcon size={16} /> {step === 1 ? 'Home' : 'Back'}
+              <ArrowLeftIcon size={16} /> {backLabel}
             </button>
             <button type="button" className="btn-primary" id="onboarding-next"
               onClick={goNext} aria-disabled={!canProceed()}
               style={{ padding: '0.7rem 1.6rem' }}>
-              {step === 5 ? <><SparklesIcon size={16} /> Generate my plan</> : <>Continue <ArrowRightIcon size={16} /></>}
+              {step === 5 ? <><SparklesIcon size={16} /> Create profile</> : <>{nextLabel} <ArrowRightIcon size={16} /></>}
             </button>
           </div>
         )}

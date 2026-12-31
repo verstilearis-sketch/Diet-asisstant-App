@@ -1,5 +1,6 @@
 // ── Smart AI Diet Plan Engine — Enhanced Regional Food Database ──────────────
-import type { UserProfile, Calculations, BudgetTier, CuisineMix, Goal } from './calculations';
+import { effectiveGoals } from './calculations.ts';
+import type { UserProfile, Calculations, BudgetTier, CuisineMix, Goal } from './calculations.ts';
 import { usualMealAnchorBoost } from './usual-meals';
 import { healthyAdditionBoost } from './healthy-additions';
 import { medicalBoost, medicalSummaryLines } from './medical';
@@ -1913,7 +1914,7 @@ type Rng = () => number;
 export function planSeedFor(profile: UserProfile, userId?: string): number {
   const parts = [
     profile.age, profile.heightCm, profile.weightKg, profile.targetWeightKg ?? '',
-    profile.goal, profile.activityLevel, profile.exerciseType ?? '', profile.exerciseFrequency ?? '',
+    profile.goal, (profile.secondaryGoals ?? []).join(','), profile.activityLevel, profile.exerciseType ?? '', profile.exerciseFrequency ?? '',
     profile.exerciseDuration ?? '', profile.sleepHours ?? '', profile.stressLevel ?? '',
     profile.workType ?? '', profile.workMix ?? '',
     profile.usualBreakfast ?? '', profile.usualLunch ?? '', profile.usualDinner ?? '',
@@ -2425,8 +2426,9 @@ export async function generateDietPlan(
   const rng = mulberry32(planSeedFor(profile, userId) + (seedSalt || 0));
   const pools = buildMealPools(region);
   // High-protein goals get extra protein weighting in meal scoring
-  const proteinWeight = profile.goal === 'lose_weight' ? 0.36
-    : (profile.goal === 'gain_weight' || profile.goal === 'athletic') ? 0.38 : 0.30;
+  const goals = effectiveGoals(profile);
+  const proteinWeight = goals.includes('athletic') || profile.goal === 'gain_weight' ? 0.38
+    : profile.goal === 'lose_weight' ? 0.36 : 0.30;
 
   const recent: Record<MealType, string[]> = { breakfast: [], lunch: [], dinner: [], snack: [] };
   // Fallback tracking: how many slots had no dish at all, and what had to
@@ -2539,7 +2541,7 @@ export async function generateDietPlan(
     ...(parseAvoids(profile.foodsToAvoid).includes('fish') || (profile.allergies || []).some((a) => /fish|seafood/i.test(a)) || (profile.dietaryRestrictions ?? []).some((r) => ['vegan','vegetarian'].includes(r))
       ? ['Omega-3 Algae Oil (1–2g EPA+DHA) — plant-based, supports heart health']
       : ['Omega-3 Fish Oil (1–2g EPA+DHA) — reduces inflammation, supports heart health']),
-    (goal === 'gain_weight' || goal === 'athletic') && !(profile.medicalConditions ?? []).some((m) => /kidney/i.test(m)) ? 'Creatine Monohydrate (5g/day) — most research-backed supplement for performance' : 'Magnesium Glycinate (300mg before bed) — improves sleep and reduces cortisol',
+    (goal === 'gain_weight' || effectiveGoals(profile).includes('athletic')) && !(profile.medicalConditions ?? []).some((m) => /kidney/i.test(m)) ? 'Creatine Monohydrate (5g/day) — most research-backed supplement for performance' : 'Magnesium Glycinate (300mg before bed) — improves sleep and reduces cortisol',
     'Probiotic (10B+ CFU) — supports gut health and immunity',
   ];
 
@@ -2587,7 +2589,7 @@ export async function generateDietPlan(
     : cuisineMix === 'international'
       ? 'full of flavors from around the world'
       : `blending ${regionName} staples with international variety`;
-  const summary = `Your ${budgetLabel[budget]} plan is ${mixLabel}. At ${calculations.dailyCalorieGoal} kcal/day with ${calculations.proteinG}g protein · ${calculations.carbsG}g carbs · ${calculations.fatG}g fat — you're on track to meet your ${goal.replace('_', ' ')} goal.`;
+  const summary = `Your ${budgetLabel[budget]} plan is ${mixLabel}. At ${calculations.dailyCalorieGoal} kcal/day with ${calculations.proteinG}g protein · ${calculations.carbsG}g carbs · ${calculations.fatG}g fat — you're on track to meet your ${effectiveGoals(profile).map((g) => g.replace(/_/g, ' ')).join(' + ')} goals.`;
 
   return { summary, weeklyPlan, tips, hydrationPlan, supplementSuggestions, shoppingList, calorieEquivalences, progressMilestones, region };
 }
@@ -2727,6 +2729,13 @@ function getTips(profile: UserProfile, c: Calculations, region: string): string[
       `Eat the rainbow across the week: different colored vegetables (greens, reds, oranges) cover different micronutrients your ${regionName} meals might otherwise miss.`,
       `Slow down at meals — putting your fork down between bites and chewing 20–30 times improves satiety signals and digestion more than any supplement.`,
     );
+  }
+
+  if (effectiveGoals(profile).includes('athletic') && goal !== 'athletic') {
+    tips.push(`Training fuel: a carb rich meal 2 to 3 hours before hard sessions, then protein within the hour after. Your ${protein}g protein target already accounts for performance.`);
+  }
+  if (effectiveGoals(profile).includes('improve_health')) {
+    tips.push(`For overall health, fibre and colour do the quiet work: vegetables or fruit at every meal, and dal, sprouts or whole grains daily.`);
   }
 
   // ── Region-aware food guidance ──

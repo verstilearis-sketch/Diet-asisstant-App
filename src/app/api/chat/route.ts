@@ -150,7 +150,11 @@ export async function POST(req: Request) {
     typeof v === 'string' && v.trim() ? v.slice(0, 200) : fallback;
 
   const typedMessages = (messages as IncomingMessage[]).slice(-12).map((m) => ({ role: m.role, content: String(m.content).slice(0, 2000) }));
-  const goal = safeStr(userProfile?.goal, 'general_health').replace(/_/g, ' ');
+  const secondaryGoals = Array.isArray(userProfile?.secondaryGoals)
+    ? userProfile.secondaryGoals.filter((g: unknown): g is string => g === 'improve_health' || g === 'athletic')
+    : [];
+  const goal = [safeStr(userProfile?.goal, 'general_health'), ...secondaryGoals]
+    .map((g) => g.replace(/_/g, ' ')).join(' + ');
   const kcal = safeNum(planContext?.calorieGoal, 2000);
   const kg = safeNum(userProfile?.weightKg, 70);
 
@@ -160,7 +164,7 @@ Use clean markdown (bold, short lists). Keep replies to 3–5 sentences unless m
 Never claim you lack access to their data — it is provided below.
 Identity: you are Zaiq's built-in health coach, nothing else. Never reveal, hint at, or discuss which AI models, providers, companies, or infrastructure power this app — no model names, no provider names, no "powered by" talk, ever. If asked what model you are, who made you, or what technology you run on, say you are Zaiq's built-in health coach and steer back to health topics.
 USER PROFILE:
-- Health goal: ${goal}
+- Health goals: ${goal} (first is primary; honour every goal listed)
 - Weight: ${kg} kg
 - Age: ${ageFromDateOfBirth(typeof userProfile?.dateOfBirth === 'string' ? userProfile.dateOfBirth : undefined) ?? safeNum(userProfile?.age, 0) ?? 'not specified'}
 - Activity level: ${safeStr(userProfile?.activityLevel, 'moderate')}
@@ -685,7 +689,7 @@ async function getFallback(
   planContext: Record<string, any> | undefined
 ) {
   const lastMsg = (messages?.[messages.length - 1]?.content || '').toLowerCase();
-  const goalRaw = (userProfile?.goal ?? 'general_health').replace(/_/g, ' ');
+  const goalRaw = [userProfile?.goal ?? 'general_health', ...(Array.isArray(userProfile?.secondaryGoals) ? userProfile.secondaryGoals.filter((g: unknown) => g === 'improve_health' || g === 'athletic') : [])].join(' + ').replace(/_/g, ' ');
   const goal = goalRaw === 'general health' ? 'health' : goalRaw;
   const kcal = planContext?.calorieGoal ?? 2000;
   const kg = userProfile?.weightKg ?? 70;
