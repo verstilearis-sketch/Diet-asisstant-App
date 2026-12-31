@@ -99,10 +99,6 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
           </div>
         </div>
       )}
-
-      <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)', marginTop: 'var(--sp-1)' }}>
-        Used only to personalize meal suggestions — never shared.
-      </p>
     </div>
   );
 }

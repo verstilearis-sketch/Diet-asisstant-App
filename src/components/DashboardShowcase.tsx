@@ -13,12 +13,11 @@ import {
 import { CalorieGauge, CountUp } from './CalorieGauge';
 import { SparklesIcon, XIcon } from './icons';
 import { FoodIcon } from './FoodIcon';
-import { WaterUnitToggle, useWaterUnit } from './WaterUnit';
-import { formatWater, litersToGlasses } from '@/lib/water';
 import {
   MOOD_PARTS, MOOD_SCALE, moodGrid, moodLabel, moodPartForHour,
   moodScores, type MoodPart, type MoodScore,
 } from '@/lib/mood';
+import type { MealChangeOption } from '@/lib/usual-meals';
 
 const EXPO = [0.16, 1, 0.3, 1] as const;
 type Scope = 'today' | 'week' | 'tomorrow';
@@ -45,6 +44,11 @@ interface Props {
   onOpenMeals: () => void;
   onMoodCheckIn?: (part: MoodPart, score: MoodScore) => void;
   onLogMeal?: (index: number) => void;
+  /** Per meal index: usual options and home inventory choices. */
+  changeOptions?: { usual: MealChangeOption[]; inventory: MealChangeOption[] }[];
+  onChangeMeal?: (index: number, option: MealChangeOption) => void;
+  /** Returns a plain reason when the suggestion is not possible. */
+  onOwnSuggestion?: (index: number, text: string) => string | null;
   tomorrowMeals?: ShowcaseMeal[];
   /** home = compact dashboard + Wrapped entry; insights = maps,
    *  milestones and Wrapped; full = everything (default). */
@@ -55,7 +59,7 @@ function Tile({
   tone, label, value, decimals = 0, suffix = '', sub, delay, display,
 }: {
   tone: string; label: string; value: number; decimals?: number;
-  suffix?: string; sub: string; delay: number; display?: string;
+  suffix?: string; sub?: string; delay: number; display?: string;
 }) {
   const reduce = useReducedMotion();
   return (
@@ -66,20 +70,23 @@ function Tile({
       transition={{ duration: 0.9, ease: EXPO, delay }}
     >
       <div className="metric-label">{label}</div>
-      <div style={{ fontSize: 'var(--fs-display)', fontWeight: 800, letterSpacing: '-0.035em', lineHeight: 1.15, marginTop: '0.3rem' }}>
+      <div className="kpi-tile-value">
         {display ?? <CountUp value={value} decimals={decimals} suffix={suffix} />}
       </div>
-      <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', marginTop: 'var(--sp-1)', lineHeight: 1.5 }}>{sub}</div>
+      {sub && <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', marginTop: 'var(--sp-1)', lineHeight: 1.5 }}>{sub}</div>}
     </motion.div>
   );
 }
 
 export function DashboardShowcase({
   logs, today, todayLog, calorieGoal, proteinTargetG, proteinTodayG,
-  waterTargetL, meals, onOpenTracker, onOpenMeals, onMoodCheckIn, onLogMeal, tomorrowMeals = [], variant = 'full',
+  waterTargetL, meals, onOpenTracker, onOpenMeals, onMoodCheckIn, onLogMeal,
+  changeOptions, onChangeMeal, onOwnSuggestion, tomorrowMeals = [], variant = 'full',
 }: Props) {
   const [scope, setScope] = useState<Scope>('today');
-  const [waterUnit] = useWaterUnit();
+  const [changeOpen, setChangeOpen] = useState<number | null>(null);
+  const [ownText, setOwnText] = useState('');
+  const [ownError, setOwnError] = useState('');
   const [lens, setLens] = useState<number | null>(null);
   const [moodPart, setMoodPart] = useState<MoodPart>(() => moodPartForHour(new Date().getHours()));
   const [moodCell, setMoodCell] = useState<string | null>(null);
@@ -125,22 +132,22 @@ export function DashboardShowcase({
   const tomorrowProtein = tomorrowMeals.reduce((n, m) => n + (m.protein ?? 0), 0);
   const kpis = scope === 'today'
     ? [
-        { tone: 'tile-sky', label: 'Calories today', value: consumedToday, suffix: '', display: `${consumedToday.toLocaleString('en-IN')} / ${calorieGoal.toLocaleString('en-IN')}`, sub: 'kcal eaten / target' },
-        { tone: 'tile-mint', label: 'Protein today', value: Math.round(proteinTodayG), suffix: 'g', display: `${Math.round(proteinTodayG)} / ${proteinTargetG}g`, sub: 'eaten / target' },
-        { tone: 'tile-lemon', label: 'Water today', value: todayLog.waterLiters, decimals: 1, suffix: '', display: `${formatWater(todayLog.waterLiters, waterUnit)} / ${formatWater(waterTargetL, waterUnit)}`, sub: waterUnit === 'glasses' ? 'glasses drunk / target' : 'litres drunk / target' },
+        { tone: 'tile-sky', label: 'Calories today', value: consumedToday, suffix: '', display: `${consumedToday.toLocaleString('en-IN')} / ${calorieGoal.toLocaleString('en-IN')}` },
+        { tone: 'tile-mint', label: 'Protein today', value: Math.round(proteinTodayG), suffix: 'g', display: `${Math.round(proteinTodayG)} / ${proteinTargetG}g` },
+        { tone: 'tile-lemon', label: 'Water today', value: todayLog.waterLiters, decimals: 1, suffix: '', display: `${todayLog.waterLiters.toFixed(1)} / ${waterTargetL.toFixed(1)}`, sub: 'litres' },
         { tone: 'tile-coral', label: 'Day streak', value: currentStreak, suffix: currentStreak === 1 ? ' day' : ' days', sub: bestStreak > currentStreak ? `best so far: ${bestStreak} days` : 'your best run yet' },
       ]
     : scope === 'tomorrow'
     ? [
-        { tone: 'tile-sky', label: 'Calories tomorrow', value: tomorrowKcal, suffix: '', display: `${tomorrowKcal.toLocaleString('en-IN')} / ${calorieGoal.toLocaleString('en-IN')}`, sub: 'kcal planned / target' },
-        { tone: 'tile-mint', label: 'Protein tomorrow', value: Math.round(tomorrowProtein), suffix: 'g', display: `${Math.round(tomorrowProtein)} / ${proteinTargetG}g`, sub: 'planned / target' },
-        { tone: 'tile-lemon', label: 'Water tomorrow', value: waterTargetL, decimals: 1, suffix: '', display: formatWater(waterTargetL, waterUnit), sub: waterUnit === 'glasses' ? 'glasses target' : 'litres target' },
+        { tone: 'tile-sky', label: 'Calories tomorrow', value: tomorrowKcal, suffix: '', display: `${tomorrowKcal.toLocaleString('en-IN')} / ${calorieGoal.toLocaleString('en-IN')}` },
+        { tone: 'tile-mint', label: 'Protein tomorrow', value: Math.round(tomorrowProtein), suffix: 'g', display: `${Math.round(tomorrowProtein)} / ${proteinTargetG}g` },
+        { tone: 'tile-lemon', label: 'Water tomorrow', value: waterTargetL, decimals: 1, suffix: '', display: waterTargetL.toFixed(1), sub: 'litres' },
         { tone: 'tile-coral', label: 'Day streak', value: currentStreak, suffix: currentStreak === 1 ? ' day' : ' days', sub: 'log today to keep it going' },
       ]
     : [
         { tone: 'tile-sky', label: 'Days logged this week', value: windowLogs.length, suffix: '', display: `${windowLogs.length} / 7`, sub: 'days logged / days' },
         { tone: 'tile-mint', label: 'Meals logged', value: windowMeals, suffix: '', sub: 'real meals on the record' },
-        { tone: 'tile-lemon', label: 'Water-target days', value: windowWater, suffix: '', display: `${windowWater} / ${windowLogs.length || 0}`, sub: `hit ${formatWater(waterTargetL, waterUnit)} on those days` },
+        { tone: 'tile-lemon', label: 'Water-target days', value: windowWater, suffix: '', display: `${windowWater} / ${windowLogs.length || 0}`, sub: `hit ${waterTargetL.toFixed(1)} litres on those days` },
         { tone: 'tile-coral', label: 'Best streak', value: bestStreak, suffix: bestStreak === 1 ? ' day' : ' days', sub: currentStreak > 0 ? `current run: ${currentStreak} days` : 'log today to start a new run' },
       ];
 
@@ -164,7 +171,6 @@ export function DashboardShowcase({
             </button>
           ))}
         </div>
-        <WaterUnitToggle />
       </div>
 
       {/* KPI tiles */}
@@ -174,6 +180,131 @@ export function DashboardShowcase({
       </>)}
 
       <div className="showcase-grid">
+        {variant === 'home' && (<>
+        {/* Generated meal plan first: log only */}
+        <section className="glass-card" style={{ padding: '1.4rem' }} aria-label="Your meal plan for this week">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <h3 style={{ fontSize: 'var(--fs-body)' }}>Your meal plan for this week</h3>
+            <button type="button" className="btn-ghost" onClick={onOpenMeals} style={{ fontSize: 'var(--fs-caption)', padding: '0.35rem 0.8rem' }}>
+              Full week
+            </button>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', marginTop: '0.6rem' }}>
+            {meals.map((m, i) => {
+              const options = changeOptions?.[i];
+              const usual = (options?.usual ?? []).filter((o) => o.name !== m.name);
+              const inventory = (options?.inventory ?? []).filter((o) => o.name !== m.name);
+              const open = changeOpen === i;
+              const pick = (option: MealChangeOption) => {
+                onChangeMeal?.(i, option);
+                setChangeOpen(null);
+                setOwnText('');
+                setOwnError('');
+              };
+              return (
+                <div key={m.label}>
+                  <div className="meal-queue-row">
+                    <span className={`meal-queue-dot ${m.done ? 'is-done' : ''}`} aria-hidden="true" />
+                    <FoodIcon label={m.name} size={30} />
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: 'block', fontWeight: 650, fontSize: 'var(--fs-caption)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.name}</span>
+                      <span style={{ display: 'block', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>{m.label}{m.time ? ` · ${m.time}` : ''} · {m.calories} kcal</span>
+                    </span>
+                    {onChangeMeal && (
+                      <button type="button" className="btn-ghost"
+                        style={{ padding: '0.4rem 0.7rem', fontSize: 'var(--fs-caption)', flexShrink: 0 }}
+                        aria-expanded={open}
+                        onClick={() => { setChangeOpen(open ? null : i); setOwnError(''); }}>
+                        Change
+                      </button>
+                    )}
+                    <button type="button" className={m.done ? 'btn-ghost' : 'btn-secondary'}
+                      style={{ padding: '0.4rem 0.9rem', fontSize: 'var(--fs-caption)', flexShrink: 0 }}
+                      aria-pressed={m.done} onClick={() => onLogMeal?.(i)}>
+                      {m.done ? 'Logged ✓' : 'Log'}
+                    </button>
+                  </div>
+                  {open && (
+                    <div className="fade-in-up" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', padding: '0.6rem 0 0.9rem' }}>
+                      {usual.length > 0 && (
+                        <button type="button" className="btn-secondary"
+                          style={{ padding: '0.55rem 1rem', fontSize: 'var(--fs-caption)', alignSelf: 'flex-start' }}
+                          onClick={() => pick(usual[0])}>
+                          Regenerate this meal
+                        </button>
+                      )}
+                      {usual.map((o) => (
+                        <button key={o.name} type="button" className="inset-pane"
+                          style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', padding: '0.6rem 0.8rem', textAlign: 'left', cursor: 'pointer', width: '100%' }}
+                          onClick={() => pick(o)}>
+                          <FoodIcon label={o.name} size={28} />
+                          <span style={{ flex: 1, minWidth: 0 }}>
+                            <span style={{ display: 'block', fontWeight: 650, fontSize: 'var(--fs-caption)' }}>{o.name}</span>
+                            <span style={{ display: 'block', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>{o.calories} kcal · usual</span>
+                          </span>
+                        </button>
+                      ))}
+                      {inventory.length > 0 && (
+                        <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)', fontWeight: 650, marginTop: '0.3rem' }}>
+                          From your inventory
+                        </div>
+                      )}
+                      {inventory.map((o) => (
+                        <button key={o.name} type="button" className="inset-pane"
+                          style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', padding: '0.6rem 0.8rem', textAlign: 'left', cursor: 'pointer', width: '100%' }}
+                          onClick={() => pick(o)}>
+                          <FoodIcon label={o.name} size={28} />
+                          <span style={{ flex: 1, minWidth: 0 }}>
+                            <span style={{ display: 'block', fontWeight: 650, fontSize: 'var(--fs-caption)' }}>{o.name}</span>
+                            <span style={{ display: 'block', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>{o.calories} kcal · at home</span>
+                          </span>
+                        </button>
+                      ))}
+                      {onOwnSuggestion && (
+                        <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.3rem' }}>
+                          <input className="input" value={ownText} onChange={(e) => setOwnText(e.target.value)}
+                            placeholder="Your own suggestion" aria-label={`Your own suggestion for ${m.label}`}
+                            style={{ flex: 1, minWidth: 0 }} />
+                          <button type="button" className="btn-secondary"
+                            style={{ padding: '0.55rem 1rem', fontSize: 'var(--fs-caption)', flexShrink: 0 }}
+                            onClick={() => {
+                              const reason = onOwnSuggestion(i, ownText);
+                              if (reason) setOwnError(reason);
+                              else { setChangeOpen(null); setOwnText(''); setOwnError(''); }
+                            }}>
+                            Use mine
+                          </button>
+                        </div>
+                      )}
+                      {ownError && (
+                        <p role="status" style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-danger)', margin: 0 }}>{ownError}</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6, marginTop: '0.8rem' }}>
+            Your usual home food, portion by portion. Log each meal and calories count themselves.
+          </p>
+          <button type="button" className="btn-ghost" style={{ fontSize: 'var(--fs-caption)', padding: '0.4rem 0.9rem', marginTop: '0.4rem' }}
+            onClick={async () => {
+              if (!('Notification' in window)) return;
+              const perm = await Notification.requestPermission();
+              if (perm !== 'granted') return;
+              const starts: Record<string, number> = { Breakfast: 7, 'Morning snack': 10.5, Lunch: 12.5, 'Afternoon snack': 16, Dinner: 19 };
+              meals.forEach((m) => {
+                if (m.done || starts[m.label] == null) return;
+                const at = new Date(); at.setHours(Math.floor(starts[m.label]), (starts[m.label] % 1) * 60, 0, 0);
+                const wait = at.getTime() - Date.now();
+                if (wait > 0) window.setTimeout(() => new Notification(`${m.label}: ${m.name}`, { body: `${m.calories} kcal. Log it in Zaiq when you eat.` }), wait);
+              });
+            }}>
+            Notify me at meal times
+          </button>
+        </section>
+        </>)}
         {variant !== 'insights' && (<>
         {/* Gauge */}
         <section className="glass-card" style={{ padding: '1.4rem' }} aria-label="Today's calorie progress">
@@ -327,55 +458,6 @@ export function DashboardShowcase({
         </section>
         </>)}
 
-        {variant === 'home' && (<>
-        {/* Today's generated meal plan: log only */}
-        <section className="glass-card" style={{ padding: '1.4rem' }} aria-label="Your meal plan today">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <h3 style={{ fontSize: 'var(--fs-body)' }}>Your meal plan today</h3>
-            <button type="button" className="btn-ghost" onClick={onOpenMeals} style={{ fontSize: 'var(--fs-caption)', padding: '0.35rem 0.8rem' }}>
-              Full week
-            </button>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', marginTop: '0.6rem' }}>
-            {meals.map((m, i) => {
-              const isNext = false;
-              return (
-                <div key={m.label} className="meal-queue-row">
-                  <span className={`meal-queue-dot ${m.done ? 'is-done' : isNext ? 'is-next' : ''}`} aria-hidden="true" />
-                  <FoodIcon label={m.name} size={30} />
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontWeight: 650, fontSize: 'var(--fs-caption)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.name}</span>
-                    <span style={{ display: 'block', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>{m.label}{m.time ? ` · ${m.time}` : ''} · {m.calories} kcal</span>
-                  </span>
-                  <button type="button" className={m.done ? 'btn-ghost' : 'btn-secondary'}
-                    style={{ padding: '0.4rem 0.9rem', fontSize: 'var(--fs-caption)', flexShrink: 0 }}
-                    aria-pressed={m.done} onClick={() => onLogMeal?.(i)}>
-                    {m.done ? 'Logged ✓' : 'Log'}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-          <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6, marginTop: '0.8rem' }}>
-            Built from what you like, what you avoid, your allergies and health notes. Just log each meal and calories count themselves.
-          </p>
-          <button type="button" className="btn-ghost" style={{ fontSize: 'var(--fs-caption)', padding: '0.4rem 0.9rem', marginTop: '0.4rem' }}
-            onClick={async () => {
-              if (!('Notification' in window)) return;
-              const perm = await Notification.requestPermission();
-              if (perm !== 'granted') return;
-              const starts: Record<string, number> = { Breakfast: 7, 'Morning snack': 10.5, Lunch: 12.5, 'Afternoon snack': 16, Dinner: 19 };
-              meals.forEach((m) => {
-                if (m.done || starts[m.label] == null) return;
-                const at = new Date(); at.setHours(Math.floor(starts[m.label]), (starts[m.label] % 1) * 60, 0, 0);
-                const wait = at.getTime() - Date.now();
-                if (wait > 0) window.setTimeout(() => new Notification(`${m.label}: ${m.name}`, { body: `${m.calories} kcal. Log it in Zaiq when you eat.` }), wait);
-              });
-            }}>
-            Notify me at meal times
-          </button>
-        </section>
-        </>)}
       </div>
 
       {variant !== 'home' && (<>

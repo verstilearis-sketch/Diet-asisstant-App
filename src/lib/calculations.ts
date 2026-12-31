@@ -41,6 +41,8 @@ export interface UsualMealCard {
   kept: boolean;
   /** User edited a suggested card — region changes must preserve it. */
   edited?: boolean;
+  /** Deleted by the user. Kept as a tombstone so suggestions do not return. */
+  deleted?: boolean;
   /** Main/base component, e.g. "Rice", "Roti", "Girda / lavasa". */
   base?: string;
   /** Side as a category — exact sabzi usually does not move the plan. */

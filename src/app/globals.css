@@ -1682,6 +1682,19 @@ thead.sticky-header th {
   display: grid; gap: 1rem;
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
+/* Phone keeps the big bold p/q. On laptop the same display size
+   swamps a quarter-width tile, so it steps down and lightens. */
+.kpi-tile-value {
+  font-size: var(--fs-display); font-weight: 800;
+  letter-spacing: -0.035em; line-height: 1.15; margin-top: 0.3rem;
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 1024px) {
+  .kpi-tile-value {
+    font-size: var(--fs-title); font-weight: 650;
+    letter-spacing: -0.01em; line-height: 1.2;
+  }
+}
 .showcase-grid {
   display: grid; gap: 1rem;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1849,6 +1862,28 @@ thead.sticky-header th {
 }
 .chip:hover { transform: translateY(-1px); }
 .chip-selected { background: var(--pill); color: var(--on-pill); border-color: transparent; }
+.chip-deletable { padding-right: 0.25rem; cursor: default; }
+.chip-delete {
+  display: grid; place-items: center; flex-shrink: 0;
+  width: 44px; height: 44px; margin: -0.35rem -0.1rem -0.35rem 0;
+  border: none; border-radius: 999px; background: transparent;
+  color: var(--color-danger); cursor: pointer;
+}
+.chip-delete:hover, .chip-delete:focus-visible {
+  background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+}
+.chip-delete:active { transform: scale(.92); }
+.usual-card-delete {
+  display: grid; place-items: center; flex-shrink: 0;
+  width: 44px; height: 44px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 45%, transparent);
+  background: color-mix(in srgb, var(--color-danger) 8%, transparent);
+  color: var(--color-danger); cursor: pointer;
+}
+.usual-card-delete:hover, .usual-card-delete:focus-visible {
+  background: color-mix(in srgb, var(--color-danger) 16%, transparent);
+}
+.usual-card-delete:active { transform: scale(.92); }
 .usual-card {
   display: flex; align-items: center; gap: 0.5rem;
   padding: 0.5rem 0.5rem 0.5rem 1rem; border-radius: 1rem;
@@ -2874,17 +2909,27 @@ small, .metric-label, .caption { font-size: var(--fs-caption); }
 .seq-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.55rem; }
 .religion-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; }
 .religion-tabs .chip { min-height: 48px; padding: 0.7rem 1.2rem; }
-.health-swipe-wrap { position: relative; max-width: 520px; margin: 0 auto; }
-.health-skip-dot {
-  position: absolute; top: -0.5rem; left: 0; z-index: 2;
-  display: inline-flex; align-items: center; gap: 0.35rem;
-  min-height: 44px; padding: 0.5rem 0.9rem; border-radius: 999px;
-  border: 1px solid var(--color-border); background: var(--glass-strong);
-  color: var(--color-muted); font: inherit; font-size: var(--fs-caption);
-  font-weight: 700; cursor: pointer;
+.health-swipe-wrap {
+  position: relative; max-width: 520px; margin: 0 auto;
+  display: flex; flex-direction: column;
 }
+/* Bold skip, left and above the swipe card, clear of it. The card
+   starts below it with real distance, never underneath it. */
+.swipe-skip {
+  align-self: flex-start;
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  min-height: 52px; margin-bottom: 1rem; padding: 0.65rem 1.4rem;
+  border-radius: 999px; border: 2px solid var(--color-border-strong);
+  background: var(--glass-strong); color: var(--color-text);
+  font: inherit; font-size: var(--fs-body); font-weight: 900;
+  letter-spacing: 0.01em; cursor: pointer;
+  box-shadow: var(--lg-edge), 0 12px 28px -18px rgba(35,74,58,.55);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.swipe-skip:active { transform: scale(.98); border-color: var(--color-accent); }
+.swipe-skip:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
 .health-swipe-card {
-  position: relative; min-height: 340px; padding: 3rem 1.5rem 2rem;
+  position: relative; width: 100%; min-height: 340px; padding: 2rem 1.5rem;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center; cursor: grab; user-select: none; -webkit-user-select: none;
   transition: transform 160ms ease;
@@ -2936,4 +2981,20 @@ small, .metric-label, .caption { font-size: var(--fs-caption); }
   .showcase-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .showcase-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .capture-btn { min-height: 48px; }
+}
+
+.food-swipe-wrap { width: 100%; }
+.food-swipe-card { min-height: 430px; }
+.food-swipe-title { margin-top: 1rem; }
+.diet-card-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.6rem;
+}
+.diet-card {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 0.5rem; min-height: 64px; padding: 0.8rem 1rem;
+  text-align: left; font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) {
+  .food-swipe-card { transition: none; }
 }
