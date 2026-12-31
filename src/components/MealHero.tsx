@@ -2,12 +2,12 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { MicButton } from './VoiceInput';
-import { CameraIcon, BarcodeIcon, TrashIcon } from './icons';
+import { CameraIcon, BarcodeIcon, TrashIcon, UtensilsIcon } from './icons';
 import { FoodIcon, stripLeadingEmoji } from './FoodIcon';
 import type { UserProfile } from '@/lib/calculations';
 import {
   SLOT_LABEL, greetingFor, mealOptions, orderGuidance,
-  type MealSlot,
+  type MealOption, type MealSlot,
 } from '@/lib/meal-hero';
 import { hourInTimezone } from '@/lib/local-time';
 
@@ -18,7 +18,7 @@ import { hourInTimezone } from '@/lib/local-time';
 
 export function MealHero({
   slot, timezone, profile, planned, logged, inventory, region, occasionNote,
-  onLog, onCamera, onBarcode,
+  onLog, onShowRecipe, onCamera, onBarcode,
 }: {
   slot: MealSlot;
   timezone: string;
@@ -29,6 +29,7 @@ export function MealHero({
   region?: string;
   occasionNote?: string;
   onLog: (name: string, calories: number, proteinG: number, text: string) => void;
+  onShowRecipe: (option: MealOption) => void;
   onCamera: () => void;
   onBarcode: () => void;
 }) {
@@ -128,6 +129,11 @@ export function MealHero({
             <div className="meal-option-actions">
               <button type="button" className="btn-primary" onClick={() => onLog(o.title, o.calories, o.proteinG, `${SLOT_LABEL[slot]} option`)}>
                 Log this {slot}
+              </button>
+              <button type="button" className="btn-secondary"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-1)' }}
+                onClick={() => onShowRecipe(o)}>
+                <UtensilsIcon size={14} /> Recipe
               </button>
             </div>
           </article>

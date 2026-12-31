@@ -43,6 +43,7 @@ import { ensureMicPermission, MIC_DENIED_GUIDANCE } from '@/lib/mic-permission';
 import { appendSession, buildDataExport, exportRangeStart, parseUserAgent, type SessionRecord } from '@/lib/account-data';
 import { MicButton } from '@/components/VoiceInput';
 import { MealHero } from '@/components/MealHero';
+import RecipeModal, { prefetchRecipe } from '@/components/RecipeModal';
 import { FoodCapture } from '@/components/FoodCapture';
 import { MedicalHealth, type MedicalValue } from '@/components/MedicalHealth';
 import { PhotoUpload } from '@/components/PhotoUpload';
@@ -170,8 +171,6 @@ export default function DashboardPage() {
   const [scanError, setScanError] = useState<string | null>(null);
   const [learnBusy, setLearnBusy] = useState(false);
   const [shuffleBusy, setShuffleBusy] = useState(false);
-  const [generateBusy, setGenerateBusy] = useState(false);
-  const [trackerFocus, setTrackerFocus] = useState<'protein' | 'water' | null>(null);
   const [personalizeBusy, setPersonalizeBusy] = useState(false);
   const [personalizeNote, setPersonalizeNote] = useState('');
   const [learnings, setLearnings] = useState<string[] | null>(null);
@@ -196,6 +195,7 @@ export default function DashboardPage() {
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
   const [showNewPlanConfirm, setShowNewPlanConfirm] = useState(false);
   const [shuffleError, setShuffleError] = useState('');
+  const [recipeMeal, setRecipeMeal] = useState<Meal | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -260,6 +260,17 @@ export default function DashboardPage() {
       return { ...d, mealsCompleted: meals };
     });
     setSaveState('idle');
+  };
+
+  // Home meal plan: one tap logs it and calories count themselves.
+  const logPlannedMeal = async (index: number) => {
+    if (!draftLog || !savedPlan) return;
+    const meals = [...draftLog.mealsCompleted];
+    meals[index] = !meals[index];
+    const updated = { ...draftLog, mealsCompleted: meals };
+    setDraftLog(updated);
+    setDailyLog(updated);
+    try { await saveDailyLog(savedPlan.userId, updated); } catch { setSaveState('error'); }
   };
 
   const hasUnsaved = !!draftLog && !!dailyLog && JSON.stringify(draftLog) !== JSON.stringify(dailyLog);
@@ -717,38 +728,6 @@ export default function DashboardPage() {
     }
   };
 
-  const handleGenerateTomorrowPlan = async () => {
-    if (!savedPlan || generateBusy) return;
-    setGenerateBusy(true);
-    try {
-      const salt = (savedPlan.plan.seedSalt || 0) + 1;
-      const fresh = await generateDietPlan(
-        savedPlan.profile,
-        { ...baseCalcs, dailyCalorieGoal: dailyGoal },
-        undefined,
-        salt,
-        savedPlan.userId,
-      );
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      const planStartsOn = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
-      const updated = {
-        ...fresh,
-        seedSalt: salt,
-        planStartsOn,
-        adaptiveTarget: savedPlan.plan.adaptiveTarget,
-        festivalMode: savedPlan.plan.festivalMode,
-        swapHistory: savedPlan.plan.swapHistory,
-      };
-      setSavedPlan({ ...savedPlan, plan: updated });
-      await updatePlan(savedPlan.id, updated);
-    } catch (e) {
-      console.error('Generate tomorrow plan failed:', e);
-    } finally {
-      setGenerateBusy(false);
-    }
-  };
-
   const handleSignOut = async () => {
     try {
       const res = await authedFetch('/api/session-log', {
@@ -793,15 +772,14 @@ export default function DashboardPage() {
   const handleSwapMeal = async (
     slotKey: 'breakfast' | 'morningSnack' | 'lunch' | 'afternoonSnack' | 'dinner',
     newMeal: Meal,
-    dayIndex = activeDay,
   ) => {
     if (!savedPlan) return;
-    const oldMeal = savedPlan.plan.weeklyPlan[dayIndex][slotKey];
-    const dayPlan = { ...savedPlan.plan.weeklyPlan[dayIndex], [slotKey]: newMeal };
+    const oldMeal = savedPlan.plan.weeklyPlan[activeDay][slotKey];
+    const dayPlan = { ...savedPlan.plan.weeklyPlan[activeDay], [slotKey]: newMeal };
     const meals = [dayPlan.breakfast, dayPlan.morningSnack, dayPlan.lunch, dayPlan.afternoonSnack, dayPlan.dinner];
     const updated = { ...dayPlan, totalCalories: meals.reduce((a, m) => a + m.calories, 0) };
     const weeklyPlan = [...savedPlan.plan.weeklyPlan];
-    weeklyPlan[dayIndex] = updated;
+    weeklyPlan[activeDay] = updated;
     // Taste learning: remember what was swapped out and what replaced it.
     const swapHistory = recordSwap(savedPlan.plan.swapHistory, oldMeal, newMeal, slotKey);
     const newPlan = { ...savedPlan.plan, weeklyPlan, swapHistory };
@@ -822,22 +800,22 @@ export default function DashboardPage() {
     prepTime: 'Home', emoji: '', tags: [],
   });
 
+  const handleChangeMeal = (index: number, option: MealChangeOption) => {
+    void handleSwapMeal(MEAL_META[index].key, optionToMeal(option));
+  };
+
+  const handleOwnSuggestion = (index: number, text: string): string | null => {
+    if (!savedPlan) return 'Not possible right now.';
+    const result = ownSuggestionMeal(savedPlan.profile, SLOT_OF[MEAL_META[index].key], text);
+    if (!result.possible) return result.reason;
+    void handleSwapMeal(MEAL_META[index].key, optionToMeal(result.meal));
+    return null;
+  };
+
   const handleResetAll = async () => {
     await resetAllData();
     router.replace('/');
   };
-
-  useEffect(() => {
-    if (activeTab !== 'tracker' || !trackerFocus) return;
-    const id = trackerFocus === 'water' ? 'water-log' : 'protein-log';
-    const t = window.setTimeout(() => {
-      const el = document.getElementById(id);
-      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      if (el instanceof HTMLInputElement) el.focus({ preventScroll: true });
-      setTrackerFocus(null);
-    }, 80);
-    return () => window.clearTimeout(t);
-  }, [activeTab, trackerFocus]);
 
   useEffect(() => {
     if (!showResetConfirm && !showNewPlanConfirm) return;
@@ -904,6 +882,32 @@ export default function DashboardPage() {
     };
   }, [savedPlan]);
 
+  // Prefetch the selected day's recipes in the background (one at a
+  // time, after a short idle delay) so tapping Recipe opens instantly.
+  // Must stay above the loading early-return — hooks order (React #310).
+  useEffect(() => {
+    if (!savedPlan) return;
+    const day = savedPlan.plan.weeklyPlan[activeDay];
+    const meals = MEAL_META.map((m) => day?.[m.key]).filter(Boolean) as Meal[];
+    if (!meals.length) return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      for (const meal of meals) {
+        if (cancelled) return;
+        prefetchRecipe(
+          meal,
+          (savedPlan.plan.region || 'global').replace(/-/g, ' '),
+          [...(savedPlan.profile.dietaryRestrictions ?? []), ...(savedPlan.profile.allergies ?? [])],
+        );
+        await new Promise((r) => window.setTimeout(r, 1200));
+      }
+    }, 1500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [activeDay, savedPlan]);
+
   if (loading || !savedPlan || !dailyLog || !draftLog) {
     // Fresh sign-in handoff: keep the exact same loading screen the
     // callback showed, so it feels like one continuous page.
@@ -935,9 +939,6 @@ export default function DashboardPage() {
     return { dislikes, likes: [], proteinBoostSlots: [], learnings: [], updatedAt: '' };
   })();
   const selectedDayPlan = plan.weeklyPlan[activeDay];
-  const todayPlanIndex = (new Date().getDay() + 6) % 7;
-  const tomorrowPlanIndex = (todayPlanIndex + 1) % plan.weeklyPlan.length;
-  const tomorrowDayPlan = plan.weeklyPlan[tomorrowPlanIndex];
 
   const userTimezone = profile.coarseLocation?.timezone || deviceTimezone();
   const heroSlot: MealSlot = slotNow(userTimezone);
@@ -1191,33 +1192,29 @@ export default function DashboardPage() {
                 + (dailyLog.extraMeals || []).reduce((a, m) => a + m.proteinG, 0)
               }
               waterTargetL={calcs.waterLiters}
-              meals={MEAL_META.map((m) => ({
+              meals={MEAL_META.map((m, i) => ({
                 label: m.label, time: m.time,
-                name: tomorrowDayPlan[m.key]?.name ?? m.label,
-                calories: tomorrowDayPlan[m.key]?.calories ?? 0,
-                protein: tomorrowDayPlan[m.key]?.protein ?? 0,
-                done: false,
+                name: selectedDayPlan[m.key]?.name ?? m.label,
+                calories: selectedDayPlan[m.key]?.calories ?? 0,
+                protein: selectedDayPlan[m.key]?.protein ?? 0,
+                done: !!dailyLog.mealsCompleted[i],
               }))}
               tomorrowMeals={MEAL_META.map((m) => {
-                const tm = tomorrowDayPlan[m.key];
+                const tm = plan.weeklyPlan[(activeDay + 1) % plan.weeklyPlan.length]?.[m.key];
                 return { label: m.label, time: m.time, name: tm?.name ?? m.label, calories: tm?.calories ?? 0, protein: tm?.protein ?? 0, done: false };
               })}
               onOpenTracker={() => setActiveTab('tracker')}
               onOpenMeals={() => setActiveTab('meals')}
-              onGeneratePlan={() => void handleGenerateTomorrowPlan()}
-              generateBusy={generateBusy}
-              onEditProtein={() => { setTrackerFocus('protein'); setActiveTab('tracker'); }}
-              onEditWater={() => { setTrackerFocus('water'); setActiveTab('tracker'); }}
+              onLogMeal={(i) => void logPlannedMeal(i)}
               changeOptions={MEAL_META.map((m) => ({
                 usual: usualPlanOptions(profile, SLOT_OF[m.key]),
                 inventory: inventoryMealOptions(profile, SLOT_OF[m.key], plan.shoppingList ?? []),
               }))}
-              onChangeMeal={(i, option) => void handleSwapMeal(MEAL_META[i].key, optionToMeal(option), tomorrowPlanIndex)}
-              onOwnSuggestion={(i, text) => {
-                const result = ownSuggestionMeal(profile, SLOT_OF[MEAL_META[i].key], text);
-                if (!result.possible) return result.reason;
-                void handleSwapMeal(MEAL_META[i].key, optionToMeal(result.meal), tomorrowPlanIndex);
-                return null;
+              onChangeMeal={handleChangeMeal}
+              onOwnSuggestion={handleOwnSuggestion}
+              onShowRecipe={(i) => {
+                const meal = selectedDayPlan[MEAL_META[i].key];
+                if (meal) setRecipeMeal(meal);
               }}
               variant="home"
             />
@@ -1289,6 +1286,11 @@ export default function DashboardPage() {
               region={profile.location}
               occasionNote={plan.festivalMode ? `occasion: ${plan.festivalMode.name} (${plan.festivalMode.type})` : undefined}
               onLog={logHeroMeal}
+              onShowRecipe={(o) => setRecipeMeal({
+                name: o.title, description: o.detail,
+                calories: o.calories, protein: o.proteinG,
+                carbs: 0, fat: 0, prepTime: o.time, emoji: '', tags: [],
+              })}
               onCamera={() => setCaptureOpen(true)}
               onBarcode={() => setScanOpen(true)}
             />
@@ -1349,6 +1351,7 @@ export default function DashboardPage() {
                     profile={profile}
                     why={why}
                     inventory={plan.shoppingList ?? []}
+                    onShowRecipe={setRecipeMeal}
                     onSwap={handleSwapMeal}
                   />
                 );
@@ -1437,7 +1440,7 @@ export default function DashboardPage() {
                   onKeyDown={(e) => { if (e.key === 'Enter') handleEstimateMeal(); }}
                   placeholder="e.g. 2 rotis, dal, 1 glass lassi"
                   maxLength={500}
-                  id="protein-log" aria-label="Describe what you ate"
+                  aria-label="Describe what you ate"
                 />
                 <MicButton value={extraText} onValue={setExtraText} label="Dictate what you ate" polish polishContext="meal-log" />
                 <button
@@ -1608,7 +1611,7 @@ export default function DashboardPage() {
                     <span style={{ fontWeight: 750, color: 'var(--color-accent)', fontVariantNumeric: 'tabular-nums' }}>{formatWater(draftLog.waterLiters, waterUnit)}</span>
                   </span>
                 </div>
-                <input id="water-log" type="range" min={0} max={6} step={0.25} value={draftLog.waterLiters}
+                <input type="range" min={0} max={6} step={0.25} value={draftLog.waterLiters}
                   onChange={(e) => updateDraft({ waterLiters: +e.target.value })} />
                 <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)', marginTop: 'var(--sp-1)', textAlign: 'right' }}>Target: {formatWater(calcs.waterLiters, waterUnit)}</div>
               </div>
@@ -2315,6 +2318,15 @@ export default function DashboardPage() {
         <HealthAgentChat plan={savedPlan} userName={userName} />
       </ChatErrorBoundary>
 
+      {recipeMeal && (
+        <RecipeModal
+          meal={recipeMeal}
+          region={(savedPlan.plan.region || 'global').replace(/-/g, ' ')}
+          restrictions={[...(savedPlan.profile.dietaryRestrictions ?? []), ...(savedPlan.profile.allergies ?? [])]}
+          onClose={() => setRecipeMeal(null)}
+        />
+      )}
+
       {showNewPlanConfirm && (
         <div className="modal-overlay" onClick={() => setShowNewPlanConfirm(false)} role="dialog" aria-modal="true" aria-label="Confirm new plan">
           <div className="glass-card" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 400, padding: '1.5rem' }}>
@@ -2562,7 +2574,7 @@ function RecentSessionsList({ records }: { records: SessionRecord[] }) {
 }
 
 function MealCard({
-  meta, meal, slotType, profile, taste, why, inventory = [], onSwap,
+  meta, meal, slotType, profile, taste, why, inventory = [], onShowRecipe, onSwap,
 }: {
   meta: (typeof MEAL_META)[number];
   meal: Meal;
@@ -2571,6 +2583,7 @@ function MealCard({
   taste?: TasteProfile;
   why: string;
   inventory?: string[];
+  onShowRecipe: (meal: Meal) => void;
   onSwap: (slotKey: 'breakfast' | 'morningSnack' | 'lunch' | 'afternoonSnack' | 'dinner', meal: Meal) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -2614,6 +2627,17 @@ function MealCard({
           <ChevronDownIcon size={16} style={{ color: 'var(--color-faint)', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 180ms ease' }} />
         </span>
       </button>
+      {/* Always visible — the recipe must never hide behind the expand. */}
+      <div style={{ display: 'flex', marginTop: '0.75rem' }}>
+        <button type="button" className="btn-secondary"
+          style={{
+            padding: '0.55rem 1.1rem', minHeight: 44, fontSize: 'var(--fs-caption)',
+            display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-1)',
+          }}
+          onClick={() => onShowRecipe(meal)}>
+          <UtensilsIcon size={14} /> Recipe
+        </button>
+      </div>
       {open && (
         <div className="fade-in-up" style={{ marginTop: '0.9rem', paddingTop: '0.9rem', borderTop: '1px solid var(--color-border)', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65 }}>
           {meal.description}

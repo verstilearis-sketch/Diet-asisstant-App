@@ -116,7 +116,7 @@ export function mealOptions(args: {
   if (available.length && options.length < 4) {
     push({
       id: 'available', title: `From what's around: ${available.slice(0, 3).join(', ')}`,
-      detail: 'Tap Design my recipe and Zaiq builds this slot from exactly these.',
+      detail: 'Tap Recipe and Zaiq builds this slot from exactly these.',
       calories: planned ? Math.round(planned.calories) : 400,
       proteinG: planned ? Math.round(planned.protein) : 15,
       time: 'you choose', source: 'available',
