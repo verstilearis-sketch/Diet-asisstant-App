@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { ZaiqIcon } from '@/components/icons';
+import { SunIcon, ZaiqIcon } from '@/components/icons';
 import { PointerSpotlight } from './PointerSpotlight';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -130,7 +130,10 @@ export function DashboardShell({
         )}
 
         <div className="dash-sidebar-foot">
-          <div className="dash-theme-row"><span>Theme</span><ThemeToggle /></div>
+          <div className="dash-theme-row">
+            <span className="dash-theme-label"><SunIcon size={17} /><span>Theme</span></span>
+            <ThemeToggle />
+          </div>
           {bottomActions.map((a) => (
             <button
               key={a.label}

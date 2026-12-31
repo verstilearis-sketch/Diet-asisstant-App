@@ -2536,6 +2536,7 @@ thead.sticky-header th {
   gap: 1rem; padding: 0.5rem 0.5rem 0.5rem;
   font-size: var(--fs-caption); font-weight: 600; color: var(--color-muted);
 }
+.dash-theme-label { display: inline-flex; align-items: center; gap: 0.5rem; }
 .dash-topbar-theme { margin-left: 1rem; }
 @media (max-width: 1023px) {
   .dash-topbar-theme { margin-left: auto; }
@@ -3230,59 +3231,61 @@ small, .metric-label, .caption { font-size: var(--fs-caption); }
   }
 }
 
-/* ── Drawer Theme row reachable on phones (31 Dec 2026) ────────
-   Slex: "when I try to access the theme button here I can't.
-   It's way down." Root cause: the floating dock (z-index 70)
-   sat ABOVE the drawer (60) and its scrim (55), so the dock
-   covered the drawer's bottom rows and stole their taps; the
-   drawer also had only 1rem bottom padding, so the Theme row
-   ended underneath the dock / browser chrome even scrolled to
-   the end. Fix, phone/tablet drawer widths only: scrim and
-   drawer lift above the dock, the drawer foot (Theme row)
-   pins sticky to the drawer bottom with safe-area clearance
-   inside it, flex children stop shrinking so the list scrolls
-   honestly, and theme buttons get a full 44px tap target.
-   Desktop sidebar untouched. */
+/* ── Drawer Theme row merged with the menu (31 Dec 2026) ───────
+   Slex, repeatedly: "Merge it with others, like other options
+   we have in the sidebar. I don't want it to be different from
+   others." Theme is just another sidebar option on phones:
+   in normal flow at the end of the list, transparent (drawer
+   glass shows through — no white band, no pinned foot, no
+   divider), icon + label in the menu rows' column, compact
+   toggle flush right. NOTE: commit cf23c16 did this once and
+   a concurrent push from a stale tree (7cdf90d, swipe cards)
+   silently reverted it — that is why the band came back.
+   Invisible reachability kept from his first complaint
+   ("I can't access the theme button, it's way down"): dock
+   z-index 70 sat above drawer 60 / scrim 55 and stole taps,
+   so scrim/drawer lift above it, and bottom scroll clearance
+   lets the last row scroll clear of dock / browser chrome.
+   Desktop sidebar untouched (its foot has no band treatment,
+   just the original footer divider Slex called organized). */
 @media (max-width: 1023px) {
   .dash-scrim { z-index: 75; }
   .dash-sidebar {
     z-index: 80;
-    padding-bottom: 0;
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
     scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
   }
   .dash-sidebar > * { flex-shrink: 0; }
+  /* In-flow like every other option: no pin, no surface, no
+     divider — just the same 0.5rem gap the nav rows use.
+     Explicit transparent/static so no base or stale rule can
+     resurrect the band. */
   .dash-sidebar-foot {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
-    margin-top: auto;
-    /* Bleed to the drawer edges and wear the drawer's own sage
-       glass, so the pinned foot reads as part of the drawer —
-       not a white block bolted onto it. Glass tokens carry the
-       dark values too. */
-    margin-inline: -1rem;
-    padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--color-border);
-    background: var(--lg-sheen), color-mix(in srgb, var(--glass-2) 88%, transparent);
-    backdrop-filter: var(--lg-blur);
-    -webkit-backdrop-filter: var(--lg-blur);
+    position: static;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
-  /* Same rhythm as a menu row: 52px tall, body-size label sitting
-     in the menu labels' column (icon 17px + gap), toggle flush
-     with the menu rows' right edge. */
+  /* Identical treatment to .dash-nav-item at this width:
+     52px row, 0.5rem 1rem padding, body-size 550 label. */
   .dash-theme-row {
     min-height: 52px;
-    padding: 0 0 0 calc(1rem + 25px);
+    padding: 0.5rem 1rem;
     font-size: var(--fs-body);
     font-weight: 550;
     color: var(--color-muted);
+    background: transparent;
   }
-  /* Compact toggle in the drawer: 46px pill, 40px segments —
-     still a full tap target, no longer half the drawer wide. */
+  /* Compact toggle: 40px pill total, 34px segments. Higher
+     specificity than the coarse-pointer 44px rule below, so
+     it cannot be inflated back. */
   .dash-sidebar-foot .theme-toggle { padding: 3px; gap: 2px; }
   .dash-sidebar-foot .theme-toggle .tab-btn {
-    width: 40px; height: 40px;
-    min-width: 40px; min-height: 40px;
+    width: 34px; height: 34px;
+    min-width: 34px; min-height: 34px;
     padding: 0;
   }
   .dash-sidebar-foot .theme-toggle .tab-btn:hover { padding: 0; }
