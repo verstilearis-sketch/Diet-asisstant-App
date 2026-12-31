@@ -12,6 +12,8 @@ export interface DashNavItem {
   group?: string;
   icon: (props: { size?: number }) => React.ReactNode;
   badge?: string | number;
+  /** Phone dock keeps only the daily four; everything else lives in the menu drawer. */
+  dock?: boolean;
 }
 
 export interface DashAction {
@@ -174,7 +176,7 @@ export function DashboardShell({
 
       {/* Mobile dock — same destinations as the sidebar/top bar */}
       <nav className="dash-dock" aria-label="Dashboard">
-        {nav.map((item) => (
+        {nav.filter((item) => item.dock).map((item) => (
           <button
             key={item.id}
             type="button"

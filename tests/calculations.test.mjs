@@ -105,3 +105,18 @@ test('timeline months and legacy weeks give the same goal', () => {
   const none = calculateDailyCalorieGoal(2900, 'lose_weight', { ...man, targetWeightKg: 80 });
   assert.ok(none >= 1500);
 });
+
+test('secondary goals combine with primary, legacy sole goal still works', async () => {
+  const { effectiveGoals, hasGoal } = await import('../src/lib/calculations.ts');
+  assert.deepEqual(effectiveGoals({ goal: 'lose_weight', secondaryGoals: ['improve_health', 'athletic'] }),
+    ['lose_weight', 'improve_health', 'athletic']);
+  assert.deepEqual(effectiveGoals({ goal: 'athletic' }), ['athletic']);
+  assert.equal(hasGoal({ goal: 'maintain', secondaryGoals: ['athletic'] }, 'athletic'), true);
+  // Primary owns calorie direction; athletic raises protein share.
+  const plain = computeAll({ ...base, goal: 'maintain' });
+  const athletic = computeAll({ ...base, goal: 'maintain', secondaryGoals: ['athletic', 'improve_health'] });
+  assert.equal(athletic.dailyCalorieGoal, plain.dailyCalorieGoal);
+  assert.ok(athletic.proteinG > plain.proteinG);
+  const loseAthletic = computeAll({ ...base, secondaryGoals: ['athletic'] });
+  assert.equal(loseAthletic.dailyCalorieGoal, computeAll(base).dailyCalorieGoal);
+});

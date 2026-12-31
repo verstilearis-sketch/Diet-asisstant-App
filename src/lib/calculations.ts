@@ -3,7 +3,23 @@
 
 export type Gender = 'male' | 'female' | 'other';
 export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
-export type Goal = 'lose_weight' | 'gain_weight' | 'maintain' | 'improve_health' | 'athletic';
+export type PrimaryGoal = 'lose_weight' | 'gain_weight' | 'maintain';
+export type SecondaryGoal = 'improve_health' | 'athletic';
+export type Goal = PrimaryGoal | SecondaryGoal;
+
+/** Every goal the user picked: one primary plus any secondary goals.
+ *  Legacy profiles stored improve_health/athletic as the sole goal;
+ *  those keep working as-is. */
+export function effectiveGoals(profile: Pick<UserProfile, 'goal' | 'secondaryGoals'>): Goal[] {
+  const goals: Goal[] = [profile.goal];
+  for (const g of profile.secondaryGoals ?? []) {
+    if ((g === 'improve_health' || g === 'athletic') && !goals.includes(g)) goals.push(g);
+  }
+  return goals;
+}
+export function hasGoal(profile: Pick<UserProfile, 'goal' | 'secondaryGoals'>, goal: Goal): boolean {
+  return effectiveGoals(profile).includes(goal);
+}
 export type BudgetTier = 'budget' | 'moderate' | 'premium';
 export type CuisineMix = 'local' | 'mixed' | 'international';
 
@@ -48,6 +64,8 @@ export interface UserProfile {
   weightKg: number;
   targetWeightKg?: number;
   goal: Goal;
+  /** Extra goals that ride along with the primary: health, athletic. */
+  secondaryGoals?: SecondaryGoal[];
   /** Legacy field: timeline in weeks. New profiles use timelineMonths. */
   timeline?: number;
   /** Goal timeline in months — the current source of truth. */
@@ -112,6 +130,16 @@ export interface UserProfile {
   medicalNotSure?: boolean;
   /** Optional lab values the user confirmed; report itself never stored. */
   medicalMarkers?: import('./medical').MedicalMarkers;
+  /** Religion step explicitly skipped — a complete answer, stored as such. */
+  religionSkipped?: boolean;
+  /** Health step answered (swipe deck finished) or explicitly skipped. */
+  healthAnswered?: boolean;
+  healthSkipped?: boolean;
+  /** Diet / allergy questions answered with "none" rather than left blank. */
+  dietAnswered?: boolean;
+  allergyAnswered?: boolean;
+  /** Completion state recorded with the profile (percent, missing, skips). */
+  profileCompletion?: import('./profile-completion').ProfileCompletion;
 }
 
 export interface Calculations {
@@ -303,10 +331,12 @@ export function calculateDailyCalorieGoal(
   }
 }
 
-export function calculateMacros(calories: number, goal: Goal, weightKg: number, bodyAnalysis?: UserProfile['bodyAnalysis']): { proteinG: number; carbsG: number; fatG: number } {
+export function calculateMacros(calories: number, goal: Goal | Goal[], weightKg: number, bodyAnalysis?: UserProfile['bodyAnalysis']): { proteinG: number; carbsG: number; fatG: number } {
   let proteinPct: number, carbsPct: number, fatPct: number;
 
-  switch (goal) {
+  const goals = Array.isArray(goal) ? goal : [goal];
+  const primary = goals[0];
+  switch (primary) {
     case 'lose_weight':
       proteinPct = 0.35; carbsPct = 0.35; fatPct = 0.30; break;
     case 'gain_weight':
@@ -317,6 +347,9 @@ export function calculateMacros(calories: number, goal: Goal, weightKg: number, 
     default:
       proteinPct = 0.25; carbsPct = 0.45; fatPct = 0.30; break;
   }
+  // Athletic alongside a primary goal raises protein share; the
+  // primary goal still owns the calorie direction.
+  if (goals.includes('athletic')) proteinPct = Math.max(proteinPct, 0.30);
 
   // ISSN-aligned ceiling: meta-analyses (Morton et al. 2018) show no added benefit
   // beyond ~2.2 g/kg/day even in a deficit; excess protein just displaces carbs/fat.
@@ -353,7 +386,7 @@ export function computeAll(profile: UserProfile): Calculations {
     * metabolismFactor(profile.metabolism),
   );
   const dailyCalorieGoal = calculateDailyCalorieGoal(tdee, profile.goal, profile);
-  const macros = calculateMacros(dailyCalorieGoal, profile.goal, profile.weightKg, profile.bodyAnalysis);
+  const macros = calculateMacros(dailyCalorieGoal, effectiveGoals(profile), profile.weightKg, profile.bodyAnalysis);
   const waterLiters = calculateWater(profile.weightKg, profile.activityLevel);
   const weeklyWeightChangeKg = Math.round(((dailyCalorieGoal - tdee) * 7) / 7700 * 100) / 100;
 

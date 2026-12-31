@@ -21,12 +21,14 @@ import {
 } from '@/lib/mood';
 
 const EXPO = [0.16, 1, 0.3, 1] as const;
-type Scope = 'today' | 'week' | 'month';
+type Scope = 'today' | 'week' | 'tomorrow';
 
 export interface ShowcaseMeal {
   label: string;
   name: string;
   calories: number;
+  protein?: number;
+  time?: string;
   done: boolean;
 }
 
@@ -42,16 +44,18 @@ interface Props {
   onOpenTracker: () => void;
   onOpenMeals: () => void;
   onMoodCheckIn?: (part: MoodPart, score: MoodScore) => void;
+  onLogMeal?: (index: number) => void;
+  tomorrowMeals?: ShowcaseMeal[];
   /** home = compact dashboard + Wrapped entry; insights = maps,
    *  milestones and Wrapped; full = everything (default). */
-  variant?: 'home' | 'insights' | 'full';
+  variant?: 'home' | 'insights' | 'mood' | 'wrapped' | 'full';
 }
 
 function Tile({
-  tone, label, value, decimals = 0, suffix = '', sub, delay,
+  tone, label, value, decimals = 0, suffix = '', sub, delay, display,
 }: {
   tone: string; label: string; value: number; decimals?: number;
-  suffix?: string; sub: string; delay: number;
+  suffix?: string; sub: string; delay: number; display?: string;
 }) {
   const reduce = useReducedMotion();
   return (
@@ -63,7 +67,7 @@ function Tile({
     >
       <div className="metric-label">{label}</div>
       <div style={{ fontSize: 'var(--fs-display)', fontWeight: 800, letterSpacing: '-0.035em', lineHeight: 1.15, marginTop: '0.3rem' }}>
-        <CountUp value={value} decimals={decimals} suffix={suffix} />
+        {display ?? <CountUp value={value} decimals={decimals} suffix={suffix} />}
       </div>
       <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', marginTop: 'var(--sp-1)', lineHeight: 1.5 }}>{sub}</div>
     </motion.div>
@@ -72,7 +76,7 @@ function Tile({
 
 export function DashboardShowcase({
   logs, today, todayLog, calorieGoal, proteinTargetG, proteinTodayG,
-  waterTargetL, meals, onOpenTracker, onOpenMeals, onMoodCheckIn, variant = 'full',
+  waterTargetL, meals, onOpenTracker, onOpenMeals, onMoodCheckIn, onLogMeal, tomorrowMeals = [], variant = 'full',
 }: Props) {
   const [scope, setScope] = useState<Scope>('today');
   const [waterUnit] = useWaterUnit();
@@ -81,12 +85,6 @@ export function DashboardShowcase({
   const [moodCell, setMoodCell] = useState<string | null>(null);
   const [wrappedOpen, setWrappedOpen] = useState(false);
   const [wrappedStage, setWrappedStage] = useState(0);
-  const [waterReminderOn] = useState(() => {
-    try {
-      const raw = localStorage.getItem('zaiq_water_reminder');
-      return raw ? JSON.parse(raw)?.enabled === true : false;
-    } catch { return false; }
-  });
   const reduce = useReducedMotion();
 
   useEffect(() => {
@@ -111,7 +109,7 @@ export function DashboardShowcase({
   const heatDays = bars.slice(-7);
   const byDate = new Map(allLogs.map((l) => [l.date, l]));
 
-  const scopeDays = scope === 'today' ? 1 : scope === 'week' ? 7 : 30;
+  const scopeDays = scope === 'today' || scope === 'tomorrow' ? 1 : 7;
   const windowLogs = days.filter((l) => {
     const age = (Date.parse(today) - Date.parse(l.date)) / 86_400_000;
     return age >= 0 && age < scopeDays;
@@ -122,28 +120,37 @@ export function DashboardShowcase({
   const windowWater = windowLogs.filter((l) => waterTargetL > 0 && l.waterLiters >= waterTargetL).length;
   const consumedToday = meals.filter((m) => m.done).reduce((n, m) => n + m.calories, 0)
     + (todayLog.extraMeals ?? []).reduce((n, m) => n + m.calories, 0);
-  const nextMeal = meals.find((m) => !m.done);
 
+  const tomorrowKcal = tomorrowMeals.reduce((n, m) => n + m.calories, 0);
+  const tomorrowProtein = tomorrowMeals.reduce((n, m) => n + (m.protein ?? 0), 0);
   const kpis = scope === 'today'
     ? [
-        { tone: 'tile-sky', label: 'Calories today', value: consumedToday, suffix: '', sub: `of ${calorieGoal.toLocaleString('en-IN')} kcal target` },
-        { tone: 'tile-mint', label: 'Protein today', value: Math.round(proteinTodayG), suffix: 'g', sub: `of ${proteinTargetG}g target` },
-        { tone: 'tile-lemon', label: 'Water today', value: waterUnit === 'glasses' ? litersToGlasses(todayLog.waterLiters) : todayLog.waterLiters, decimals: 1, suffix: waterUnit === 'glasses' ? ' glasses' : 'L', sub: `of ${formatWater(waterTargetL, waterUnit)} target${waterReminderOn ? ' · reminders on' : ''}` },
-        { tone: 'tile-coral', label: 'Day streak', value: currentStreak, suffix: currentStreak === 1 ? ' day' : ' days', sub: bestStreak > currentStreak ? `best so far: ${bestStreak} days` : 'your best run yet — keep it gentle' },
+        { tone: 'tile-sky', label: 'Calories today', value: consumedToday, suffix: '', display: `${consumedToday.toLocaleString('en-IN')} / ${calorieGoal.toLocaleString('en-IN')}`, sub: 'kcal eaten / target' },
+        { tone: 'tile-mint', label: 'Protein today', value: Math.round(proteinTodayG), suffix: 'g', display: `${Math.round(proteinTodayG)} / ${proteinTargetG}g`, sub: 'eaten / target' },
+        { tone: 'tile-lemon', label: 'Water today', value: todayLog.waterLiters, decimals: 1, suffix: '', display: `${formatWater(todayLog.waterLiters, waterUnit)} / ${formatWater(waterTargetL, waterUnit)}`, sub: waterUnit === 'glasses' ? 'glasses drunk / target' : 'litres drunk / target' },
+        { tone: 'tile-coral', label: 'Day streak', value: currentStreak, suffix: currentStreak === 1 ? ' day' : ' days', sub: bestStreak > currentStreak ? `best so far: ${bestStreak} days` : 'your best run yet' },
+      ]
+    : scope === 'tomorrow'
+    ? [
+        { tone: 'tile-sky', label: 'Calories tomorrow', value: tomorrowKcal, suffix: '', display: `${tomorrowKcal.toLocaleString('en-IN')} / ${calorieGoal.toLocaleString('en-IN')}`, sub: 'kcal planned / target' },
+        { tone: 'tile-mint', label: 'Protein tomorrow', value: Math.round(tomorrowProtein), suffix: 'g', display: `${Math.round(tomorrowProtein)} / ${proteinTargetG}g`, sub: 'planned / target' },
+        { tone: 'tile-lemon', label: 'Water tomorrow', value: waterTargetL, decimals: 1, suffix: '', display: formatWater(waterTargetL, waterUnit), sub: waterUnit === 'glasses' ? 'glasses target' : 'litres target' },
+        { tone: 'tile-coral', label: 'Day streak', value: currentStreak, suffix: currentStreak === 1 ? ' day' : ' days', sub: 'log today to keep it going' },
       ]
     : [
-        { tone: 'tile-sky', label: scope === 'week' ? 'Days logged this week' : 'Days logged this month', value: windowLogs.length, suffix: '', sub: `out of the last ${scopeDays} days` },
+        { tone: 'tile-sky', label: 'Days logged this week', value: windowLogs.length, suffix: '', display: `${windowLogs.length} / 7`, sub: 'days logged / days' },
         { tone: 'tile-mint', label: 'Meals logged', value: windowMeals, suffix: '', sub: 'real meals on the record' },
-        { tone: 'tile-lemon', label: 'Water-target days', value: windowWater, suffix: '', sub: `hit ${formatWater(waterTargetL, waterUnit)} on those days` },
+        { tone: 'tile-lemon', label: 'Water-target days', value: windowWater, suffix: '', display: `${windowWater} / ${windowLogs.length || 0}`, sub: `hit ${formatWater(waterTargetL, waterUnit)} on those days` },
         { tone: 'tile-coral', label: 'Best streak', value: bestStreak, suffix: bestStreak === 1 ? ' day' : ' days', sub: currentStreak > 0 ? `current run: ${currentStreak} days` : 'log today to start a new run' },
       ];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      {(variant === 'home' || variant === 'full') && (<>
       {/* Scope segmented control */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
         <div className="segmented" role="tablist" aria-label="Dashboard scope">
-          {(['today', 'week', 'month'] as Scope[]).map((s) => (
+          {(['today', 'week', 'tomorrow'] as Scope[]).map((s) => (
             <button
               key={s}
               type="button"
@@ -158,17 +165,13 @@ export function DashboardShowcase({
           ))}
         </div>
         <WaterUnitToggle />
-        {nextMeal && (
-          <button type="button" className="btn-ghost" onClick={onOpenMeals} style={{ fontSize: 'var(--fs-caption)' }}>
-            Next up: {nextMeal.label} — {nextMeal.name}
-          </button>
-        )}
       </div>
 
       {/* KPI tiles */}
       <div className="showcase-kpis">
         {kpis.map((k, i) => <Tile key={k.label} {...k} delay={0.05 + i * 0.07} />)}
       </div>
+      </>)}
 
       <div className="showcase-grid">
         {variant !== 'insights' && (<>
@@ -247,6 +250,7 @@ export function DashboardShowcase({
         </section>
 
         </>)}
+        {(variant === 'mood' || variant === 'full') && (<>
         {/* Mood check-in + mood map */}
         <section className="glass-card" style={{ padding: '1.4rem' }} aria-label="Mood check-in and mood map">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '0.5rem' }}>
@@ -281,10 +285,10 @@ export function DashboardShowcase({
             One tap, three times a day — morning, day and night. Tap again any time to change it.
           </p>
 
-          {variant !== 'home' && (<>
+          {<>
           <h4 style={{ fontSize: 'var(--fs-caption)', margin: '1.2rem 0 0.7rem' }}>Mood map</h4>
           {(() => {
-            const cells = moodGrid(allLogs, today, scope === 'month' ? 35 : 7);
+            const cells = moodGrid(allLogs, today, 35);
             const active = cells.find((c) => c.date === moodCell);
             return (
               <>
@@ -319,36 +323,57 @@ export function DashboardShowcase({
               </>
             );
           })()}
-          </>)}
+          </>}
         </section>
+        </>)}
 
-        {variant !== 'insights' && (<>
-        {/* Today's meals queue */}
-        <section className="glass-card" style={{ padding: '1.4rem' }} aria-label="Today's meals">
+        {variant === 'home' && (<>
+        {/* Today's generated meal plan: log only */}
+        <section className="glass-card" style={{ padding: '1.4rem' }} aria-label="Your meal plan today">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <h3 style={{ fontSize: 'var(--fs-body)' }}>Today&apos;s meals</h3>
+            <h3 style={{ fontSize: 'var(--fs-body)' }}>Your meal plan today</h3>
             <button type="button" className="btn-ghost" onClick={onOpenMeals} style={{ fontSize: 'var(--fs-caption)', padding: '0.35rem 0.8rem' }}>
-              Full plan
+              Full week
             </button>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', marginTop: '0.6rem' }}>
             {meals.map((m, i) => {
-              const isNext = !m.done && meals.findIndex((x) => !x.done) === i;
+              const isNext = false;
               return (
                 <div key={m.label} className="meal-queue-row">
                   <span className={`meal-queue-dot ${m.done ? 'is-done' : isNext ? 'is-next' : ''}`} aria-hidden="true" />
                   <FoodIcon label={m.name} size={30} />
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ display: 'block', fontWeight: 650, fontSize: 'var(--fs-caption)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.name}</span>
-                    <span style={{ display: 'block', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>{m.label} · {m.calories} kcal</span>
+                    <span style={{ display: 'block', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>{m.label}{m.time ? ` · ${m.time}` : ''} · {m.calories} kcal</span>
                   </span>
-                  <span className={`badge ${m.done ? 'badge-green' : isNext ? 'badge-amber' : 'badge-grey'}`}>
-                    {m.done ? 'Logged' : isNext ? 'Next up' : 'Later'}
-                  </span>
+                  <button type="button" className={m.done ? 'btn-ghost' : 'btn-secondary'}
+                    style={{ padding: '0.4rem 0.9rem', fontSize: 'var(--fs-caption)', flexShrink: 0 }}
+                    aria-pressed={m.done} onClick={() => onLogMeal?.(i)}>
+                    {m.done ? 'Logged ✓' : 'Log'}
+                  </button>
                 </div>
               );
             })}
           </div>
+          <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6, marginTop: '0.8rem' }}>
+            Built from what you like, what you avoid, your allergies and health notes. Just log each meal and calories count themselves.
+          </p>
+          <button type="button" className="btn-ghost" style={{ fontSize: 'var(--fs-caption)', padding: '0.4rem 0.9rem', marginTop: '0.4rem' }}
+            onClick={async () => {
+              if (!('Notification' in window)) return;
+              const perm = await Notification.requestPermission();
+              if (perm !== 'granted') return;
+              const starts: Record<string, number> = { Breakfast: 7, 'Morning snack': 10.5, Lunch: 12.5, 'Afternoon snack': 16, Dinner: 19 };
+              meals.forEach((m) => {
+                if (m.done || starts[m.label] == null) return;
+                const at = new Date(); at.setHours(Math.floor(starts[m.label]), (starts[m.label] % 1) * 60, 0, 0);
+                const wait = at.getTime() - Date.now();
+                if (wait > 0) window.setTimeout(() => new Notification(`${m.label}: ${m.name}`, { body: `${m.calories} kcal. Log it in Zaiq when you eat.` }), wait);
+              });
+            }}>
+            Notify me at meal times
+          </button>
         </section>
         </>)}
       </div>
@@ -386,6 +411,7 @@ export function DashboardShowcase({
       </section>
 
       </>)}
+      {(variant === 'wrapped' || variant === 'full') && (<>
       {/* Monthly Wrapped — exclusive reveal */}
       <section className="wrapped-card" aria-label="Your monthly wrapped">
         <div className="eyebrow" style={{ color: 'var(--tile-lemon)' }}>Your month, wrapped</div>
@@ -541,6 +567,7 @@ export function DashboardShowcase({
           </motion.div>
         </div>
       )}
+      </>)}
     </div>
   );
 }

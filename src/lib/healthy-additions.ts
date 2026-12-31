@@ -1,4 +1,5 @@
-import type { Goal, UserProfile } from './calculations';
+import { effectiveGoals } from './calculations.ts';
+import type { Goal, UserProfile } from './calculations.ts';
 
 /**
  * "Healthy additions" — friendly yes/no cards in onboarding, shaped
@@ -76,7 +77,7 @@ export const HEALTHY_ADDITIONS: HealthyAddition[] = [
 ];
 
 type AdditionProfile = Pick<
-  UserProfile, 'goal' | 'dietaryRestrictions' | 'allergies' | 'foodsToAvoid' | 'location'
+  UserProfile, 'goal' | 'secondaryGoals' | 'dietaryRestrictions' | 'allergies' | 'foodsToAvoid' | 'location'
 >;
 
 function dietFlags(profile: AdditionProfile): { vegetarian: boolean; vegan: boolean } {
@@ -164,7 +165,7 @@ export function suggestHealthyAdditions(
 ): HealthyAddition[] {
   const allowed = HEALTHY_ADDITIONS.filter((a) => isAllowed(a, profile));
   const score = (a: HealthyAddition) =>
-    (a.goals.includes(profile.goal) ? 0 : a.goals.length === 0 ? 1 : 2)
+    (a.goals.some((g) => effectiveGoals(profile).includes(g)) ? 0 : a.goals.length === 0 ? 1 : 2)
     - (a.group === 'Drinks' && isRegionalDrink(a, profile) ? 0.5 : 0);
   return [...allowed].sort((a, b) => score(a) - score(b)).slice(0, limit);
 }
@@ -187,7 +188,7 @@ export function groupedHealthyAdditions(
         group,
         additions,
         relevant: additions.some(
-          (a) => a.goals.includes(profile.goal) || a.goals.length === 0,
+          (a) => a.goals.some((g) => effectiveGoals(profile).includes(g)) || a.goals.length === 0,
         ),
       };
     })
@@ -197,7 +198,7 @@ export function groupedHealthyAdditions(
 /** Sensible defaults: goal-matching cards start on. */
 export function defaultHealthyAdditionIds(profile: AdditionProfile): string[] {
   return suggestHealthyAdditions(profile)
-    .filter((a) => a.goals.includes(profile.goal) || a.goals.length === 0)
+    .filter((a) => a.goals.some((g) => effectiveGoals(profile).includes(g)) || a.goals.length === 0)
     .map((a) => a.id);
 }
 

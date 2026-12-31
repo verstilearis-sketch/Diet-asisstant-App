@@ -1,12 +1,10 @@
 'use client';
 
 /* ── Body-type figure picker ─────────────────────────────────────────────
-   5 illustrated figures per gender (male/female tabs). The user picks the
+   5 illustrated figures for the gender already chosen. The user picks the
    closest figure; it maps to an estimated body-fat % (see calculations.ts)
    which refines BMR via the Katch-McArdle equation.
 ------------------------------------------------------------------------ */
-
-import { useState } from 'react';
 
 export type BodyTypeValue = 'lean' | 'athletic' | 'average' | 'soft' | 'plus';
 
@@ -35,30 +33,21 @@ const FEMALE: FigureSpec[] = [
 
 export function BodyTypePicker({
   value,
+  estimatedValue,
   gender,
   onChange,
 }: {
   value?: BodyTypeValue;
+  estimatedValue?: BodyTypeValue;
   gender?: string;
   onChange: (v: BodyTypeValue) => void;
 }) {
-  const [tab, setTab] = useState<'male' | 'female'>(gender === 'female' ? 'female' : 'male');
-  const specs = tab === 'female' ? FEMALE : MALE;
+  if (gender !== 'male' && gender !== 'female') {
+    return <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>Choose male or female above to see figures.</p>;
+  }
+  const specs = gender === 'female' ? FEMALE : MALE;
   return (
     <div>
-      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
-        {(['male', 'female'] as const).map((g) => (
-          <button
-            key={g}
-            type="button"
-            onClick={() => setTab(g)}
-            className={`option-card ${tab === g ? 'selected' : ''}`}
-            style={{ flex: 1, justifyContent: 'center', textTransform: 'capitalize', padding: '0.6rem', fontWeight: 600, fontSize: 'var(--fs-caption)' }}
-          >
-            {g}
-          </button>
-        ))}
-      </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0.5rem' }}>
         {specs.map((s) => {
           const active = value === s.value;
@@ -75,13 +64,21 @@ export function BodyTypePicker({
                 background: active ? 'color-mix(in srgb, var(--color-accent) 8%, transparent)' : 'var(--color-surface)',
                 cursor: 'pointer',
                 transition: 'all 0.2s ease',
-                display: 'flex', flexDirection: 'column', alignItems: 'center',
+                display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative',
               }}
             >
+              {estimatedValue === s.value && (
+                <span aria-label="Estimated figure" style={{
+                  position: 'absolute', top: '0.35rem', right: '0.35rem', zIndex: 1,
+                  padding: '0.15rem 0.4rem', borderRadius: '999px',
+                  background: 'var(--color-accent)', color: '#fff',
+                  fontSize: 'var(--fs-caption)', fontWeight: 800, letterSpacing: '0.04em',
+                }}>EST</span>
+              )}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={s.src}
-                alt={`${s.label} ${tab} body type`}
+                alt={`${s.label} ${gender} body type`}
                 loading="lazy"
                 decoding="async"
                 draggable={false}
