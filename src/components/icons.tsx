@@ -127,3 +127,6 @@ export const DashboardIcon = ic(<><rect x="3" y="3" width="7" height="9" rx="1" 
 export const HomeIcon = ic(<><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /><path d="M9 22V12h6v10" /></>);
 export const BlogIcon = ic(<><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0V9" /><path d="M18 14h-8M15 18h-5M10 6h8v4h-8V6Z" /></>);
 export const ShieldIcon = ic(<><path d="M20 13c0 5-3.5 7.5-7.7 9a.6.6 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 .7-1c2.7-.8 5.3-2 6.7-3a1 1 0 0 1 1.2 0c1.4 1 4 2.2 6.7 3a1 1 0 0 1 .7 1Z" /></>);
+export const SmartphoneIcon = ic(<><rect x="7" y="2" width="10" height="20" rx="2" /><path d="M12 18h.01" /></>);
+export const TabletIcon = ic(<><rect x="5" y="2" width="14" height="20" rx="2" /><path d="M12 18h.01" /></>);
+export const MonitorIcon = ic(<><rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8M12 17v4" /></>);

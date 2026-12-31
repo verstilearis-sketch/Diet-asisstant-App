@@ -40,7 +40,7 @@ import {
 } from '@/lib/occasions';
 import { requestCoarseLocation, solarTimes, deviceTimezone } from '@/lib/local-time';
 import { ensureMicPermission, MIC_DENIED_GUIDANCE } from '@/lib/mic-permission';
-import { appendSession, buildDataExport, exportRangeStart, type SessionRecord } from '@/lib/account-data';
+import { appendSession, buildDataExport, exportRangeStart, parseUserAgent, type SessionRecord } from '@/lib/account-data';
 import { MicButton } from '@/components/VoiceInput';
 import { MealHero } from '@/components/MealHero';
 import { FoodCapture } from '@/components/FoodCapture';
@@ -72,6 +72,7 @@ import {
   SunIcon, MoonIcon, CookieIcon, ChevronDownIcon, CheckIcon,
   LogoutIcon, RefreshIcon, LaughIcon, SmileIcon, MehIcon, FrownIcon,
   FlameIcon, TrashIcon, PlusIcon, BarcodeIcon, CameraIcon, ActivityIcon, TargetIcon, PartyIcon,
+  SmartphoneIcon, TabletIcon, MonitorIcon, GlobeIcon,
 } from '@/components/icons';
 
 // ── Estimate caches: avoid repeat AI calls for the same text ──────
@@ -2229,22 +2230,7 @@ export default function DashboardPage() {
                 never to estimate earnings or set your price.
               </p>
               {(profile.sessionLog ?? []).length ? (
-                <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                  {[...(profile.sessionLog ?? [])].reverse().slice(0, 10).map((rec, i) => (
-                    <li key={`${rec.at}-${i}`} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', fontSize: 'var(--fs-caption)' }}>
-                      <span>
-                        <strong style={{ textTransform: 'capitalize' }}>{rec.event}</strong>
-                        {' · '}{rec.browser} on {rec.os}
-                        {rec.deviceModel !== 'unknown' ? ` · ${rec.deviceModel}` : ''}
-                        {rec.place ? ` · ${rec.place}` : ''}
-                      </span>
-                      <span style={{ color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums' }}>
-                        {new Date(rec.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                        {rec.ipMasked ? ` · ${rec.ipMasked}` : ''}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <RecentSessionsList records={profile.sessionLog ?? []} />
               ) : (
                 <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>
                   No sessions recorded yet — your next sign-in will appear here.
@@ -2434,6 +2420,109 @@ function ProfileSection({ title, children }: { title: string; children: React.Re
       </button>
       {open && <div className="fade-in-up" style={{ paddingBottom: '1.25rem' }}>{children}</div>}
     </section>
+  );
+}
+
+/** Meta-style "where you're logged in" rows for the session log. */
+function RecentSessionsList({ records }: { records: SessionRecord[] }) {
+  // Current device is recognised after mount (navigator is client-only):
+  // the newest login matching this browser/OS/device is "this device".
+  const [currentKey, setCurrentKey] = useState<string | null>(null);
+  useEffect(() => {
+    const me = parseUserAgent(navigator.userAgent);
+    const rows = [...records].reverse().slice(0, 10);
+    const match = rows.find((rec) =>
+      rec.event === 'login'
+      && rec.browser === me.browser
+      && rec.os === me.os
+      && rec.deviceType === me.deviceType
+      && (rec.deviceModel === 'unknown' || me.deviceModel === 'unknown' || rec.deviceModel === me.deviceModel));
+    setCurrentKey(match ? `${match.at}-${rows.indexOf(match)}` : null);
+  }, [records]);
+
+  const rows = [...records].reverse().slice(0, 10)
+    .map((rec, i) => ({ rec, key: `${rec.at}-${i}` }));
+  const ordered = currentKey
+    ? [...rows.filter((r) => r.key === currentKey), ...rows.filter((r) => r.key !== currentKey)]
+    : rows;
+
+  const deviceName = (rec: SessionRecord) => {
+    if (rec.deviceModel !== 'unknown') return rec.deviceModel;
+    if (rec.os !== 'unknown') {
+      const kind = rec.deviceType === 'phone' ? 'phone'
+        : rec.deviceType === 'tablet' ? 'tablet'
+        : rec.deviceType === 'computer' ? 'computer' : '';
+      return kind ? `${rec.os} ${kind}` : rec.os;
+    }
+    return rec.browser !== 'unknown' ? `${rec.browser} browser` : 'Unknown device';
+  };
+
+  const when = (rec: SessionRecord, isCurrent: boolean) => {
+    if (isCurrent) return 'Active now';
+    const mins = Math.max(0, Math.floor((Date.now() - new Date(rec.at).getTime()) / 60000));
+    if (mins < 1) return 'Just now';
+    if (mins < 60) return `${mins} min ago`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return hours === 1 ? '1 hour ago' : `${hours} hours ago`;
+    const days = Math.floor(hours / 24);
+    if (days < 30) return days === 1 ? 'Yesterday' : `${days} days ago`;
+    return new Date(rec.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+
+  const DeviceIcon = ({ type }: { type: SessionRecord['deviceType'] }) => (
+    type === 'phone' ? <SmartphoneIcon size={21} />
+      : type === 'tablet' ? <TabletIcon size={21} />
+      : type === 'computer' ? <MonitorIcon size={21} />
+      : <GlobeIcon size={21} />
+  );
+
+  return (
+    <ul className="session-list">
+      {ordered.map(({ rec, key }) => {
+        const isCurrent = key === currentKey;
+        const detail = [
+          rec.event === 'logout' ? 'Signed out' : null,
+          rec.browser !== 'unknown' ? rec.browser : null,
+          rec.place ?? rec.coarsePlace ?? null,
+          when(rec, isCurrent),
+          rec.ipMasked ?? null,
+        ].filter(Boolean).join(' · ');
+        return (
+          <li key={key} className="session-row">
+            <span className="session-icon" aria-hidden="true">
+              <DeviceIcon type={rec.deviceType} />
+            </span>
+            <span style={{ minWidth: 0, flex: 1 }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <strong style={{ fontSize: 'var(--fs-body)', fontWeight: 700, overflowWrap: 'anywhere' }}>
+                  {deviceName(rec)}
+                </strong>
+                {isCurrent && (
+                  <span style={{
+                    display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
+                    fontSize: 'var(--fs-caption)', fontWeight: 700,
+                    color: 'var(--color-accent-ink)', background: 'var(--color-accent-soft)',
+                    borderRadius: 999, padding: '0.12rem 0.6rem',
+                  }}>
+                    <span aria-hidden="true" style={{
+                      width: 7, height: 7, borderRadius: '50%', background: 'var(--color-accent)',
+                    }} />
+                    This device
+                  </span>
+                )}
+              </span>
+              <span style={{
+                display: 'block', marginTop: '0.15rem',
+                fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.55,
+                overflowWrap: 'anywhere',
+              }}>
+                {detail}
+              </span>
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
