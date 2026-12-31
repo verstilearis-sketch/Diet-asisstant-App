@@ -49,7 +49,7 @@ export function CalorieGauge({ consumed, goal }: { consumed: number; goal: numbe
 
   return (
     <div style={{ textAlign: 'center' }} role="img" aria-label={`${consumed} of ${goal} kilocalories logged today`}>
-      <svg viewBox="0 0 240 138" style={{ width: '100%', maxWidth: 260, display: 'block', margin: '0 auto' }} aria-hidden="true">
+      <svg viewBox="0 0 240 138" style={{ width: '100%', maxWidth: 320, display: 'block', margin: '0 auto' }} aria-hidden="true">
         <defs>
           <linearGradient id={`${id}g`} x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stopColor="#9ccdb2" />
@@ -57,12 +57,12 @@ export function CalorieGauge({ consumed, goal }: { consumed: number; goal: numbe
             <stop offset="100%" stopColor="#245640" />
           </linearGradient>
         </defs>
-        <path d="M30 125 A90 90 0 0 1 210 125" fill="none" stroke="var(--color-surface2)" strokeWidth={16} strokeLinecap="round" />
+        <path d="M30 125 A90 90 0 0 1 210 125" fill="none" stroke="var(--color-surface2)" strokeWidth={18} strokeLinecap="round" />
         <motion.path
           d="M30 125 A90 90 0 0 1 210 125"
           fill="none"
           stroke={`url(#${id}g)`}
-          strokeWidth={16}
+          strokeWidth={18}
           strokeLinecap="round"
           strokeDasharray={283}
           initial={false}
@@ -70,10 +70,10 @@ export function CalorieGauge({ consumed, goal }: { consumed: number; goal: numbe
           transition={{ duration: reduce ? 0 : 0.9, ease: EXPO }}
         />
       </svg>
-      <div style={{ marginTop: '-3.4rem' }}>
-        <div style={{ fontSize: 'var(--fs-display)', fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.1 }}>
+      <div style={{ marginTop: '-3.1rem' }}>
+        <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.1, whiteSpace: 'nowrap' }}>
           <CountUp value={consumed} />
-          <span style={{ fontSize: 'var(--fs-body)', fontWeight: 650, color: 'var(--color-muted)' }}> / {goal.toLocaleString('en-IN')} kcal</span>
+          <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 650, color: 'var(--color-muted)' }}> / {goal.toLocaleString('en-IN')} kcal</span>
         </div>
         <div className="metric-label" style={{ marginTop: '0.2rem' }}>
           {Math.round(pct * 100)}% of today&apos;s target

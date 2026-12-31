@@ -3,6 +3,7 @@ import { effectiveGoals } from './calculations.ts';
 import type { UserProfile, Calculations, BudgetTier, CuisineMix, Goal } from './calculations.ts';
 import { usualMealAnchorBoost, usualPlanOptions, inventoryMealOptions } from './usual-meals';
 import { healthyAdditionBoost } from './healthy-additions';
+import { balanceDayPortions } from './plan-balance';
 import { medicalBoost, medicalSummaryLines } from './medical';
 import type { TasteProfile } from './taste';
 import { USER_DISHES } from './user-dishes';
@@ -60,6 +61,8 @@ export interface DietPlan {
   /** Shuffle salt — each "Shuffle week" bumps it so the same profile
    *  yields a fresh plan instead of the deterministic one. */
   seedSalt?: number;
+  /** Date the generated plan starts, when generated from Home. */
+  planStartsOn?: string;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2476,9 +2479,22 @@ export async function generateDietPlan(
       let meal: Meal;
       let foodName: string;
       if (usualOptions.length) {
-        // Rotate the usual options through the week. The shared snack
-        // counter keeps morning and afternoon different when possible.
-        const option = usualOptions[usualNext[slot.type]++ % usualOptions.length];
+        // Rotate through usual and liked options, but let protein
+        // need pull a liked protein food into the day when required.
+        const next = usualNext[slot.type] % usualOptions.length;
+        const ranked = usualOptions.map((candidate, index) => {
+          const scale = Math.min(1.8, Math.max(0.6, target.cal / Math.max(candidate.calories, 1)));
+          const calFit = Math.abs(candidate.calories * scale - target.cal) / Math.max(target.cal, 1);
+          const proteinAfter = candidate.protein * scale;
+          const proteinFit = proteinAfter < target.protein
+            ? (target.protein - proteinAfter) / Math.max(target.protein, 1)
+            : Math.min(0.3, ((proteinAfter - target.protein) / Math.max(target.protein, 1)) * 0.3);
+          const rotation = ((index - next + usualOptions.length) % usualOptions.length) * 0.04;
+          const repeated = recent[slot.type].includes(candidate.name) ? 0.25 : 0;
+          return { candidate, index, score: calFit * 1.2 + proteinFit * 1.6 + rotation + repeated };
+        }).sort((a, b) => a.score - b.score);
+        const option = ranked[0].candidate;
+        usualNext[slot.type] = ranked[0].index + 1;
         usualSlotCount++;
         foodName = option.name;
         // Same home food, portion adjusted to the slot target.
@@ -2525,7 +2541,18 @@ export async function generateDietPlan(
       recent[slot.type].push(foodName);
       if (recent[slot.type].length > 10) recent[slot.type].shift();
     }
-    const meals = [picked.breakfast, picked.morningSnack, picked.lunch, picked.afternoonSnack, picked.dinner];
+    const balanced = balanceDayPortions(
+      [picked.breakfast, picked.morningSnack, picked.lunch, picked.afternoonSnack, picked.dinner],
+      calculations.dailyCalorieGoal,
+      calculations.proteinG,
+    );
+    [picked.breakfast, picked.morningSnack, picked.lunch, picked.afternoonSnack, picked.dinner] = balanced;
+    for (const meal of balanced) {
+      if (/^(Usual home food|A food you like|Your usual base)/.test(meal.description)) {
+        meal.description = 'From your usual or liked food. Portion set to cover your day.';
+      }
+    }
+    const meals = balanced;
     const totalCalories = meals.reduce((a, m) => a + m.calories, 0);
     // The plan shows its work: every meal gets a one-line reason derived from
     // the numbers behind it.
