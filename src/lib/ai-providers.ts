@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 
 // ── Shared AI provider chain: Groq first, then Gemini ───────────────
 // Used by the recipe and meal-parsing API routes. Callers pass their own
@@ -11,7 +11,7 @@ const GROQ_MODEL_PREFERENCE = [
   'openai/gpt-oss-20b',
   // qwen3-32b is gone from Groq (404s) — qwen3.8-27b is the current Qwen.
   'qwen/qwen3.8-27b',
-  'moonshotai/kimi-k2-instruct',
+  'openai/gpt-oss-120b', // production; kimi-k2 was decommissioned
 ].filter((m): m is string => !!m);
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 // OpenRouter: third link in the chain — separate free-model quota pool.
@@ -117,7 +117,7 @@ export async function tryGroq(
   if (!apiKey) return { ok: false, reason: 'GROQ_API_KEY not set' };
   try {
     const attempted = new Set<string>();
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < 3; attempt++) {
       const model = await pickGroqModel(apiKey);
       if (attempted.has(model)) break;
       attempted.add(model);
@@ -132,6 +132,9 @@ export async function tryGroq(
           ],
           temperature: opts.temperature ?? 0.3,
           max_tokens: opts.maxTokens ?? 1000,
+          // gpt-oss/qwen are reasoning models: without this, hidden
+          // reasoning eats the token budget and replies come back empty.
+          reasoning_effort: 'low',
           stream: false,
         }),
       }, 1); // one retry for transient blips, then fail over fast
@@ -145,7 +148,10 @@ export async function tryGroq(
         return { ok: true, reply, truncated };
       }
       const errText = (await res.text()).slice(0, 200);
-      if (res.status === 404 && /model_not_found|does not exist|decommissioned/i.test(errText)) {
+      // 429/5xx are per-model quotas on Groq — the next model has its own
+      // pool, so fail over within Groq instead of giving up on it.
+      if (res.status === 429 || res.status >= 500 ||
+          (res.status === 404 && /model_not_found|does not exist|decommissioned/i.test(errText))) {
         cachedGroqModel = null;
         // Discovery may be down too — try the next preferred model directly
         // instead of re-running discovery and landing on the same dead one.
@@ -176,7 +182,10 @@ export async function tryGemini(
         contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
         config: {
           systemInstruction: systemPrompt,
-          temperature: opts.temperature ?? 0.3,
+          // temperature is deprecated/ignored on Gemini 3.x; thinking
+          // level is the control now. LOW keeps first-token latency down
+          // and stops hidden thinking eating the output budget.
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           maxOutputTokens: opts.maxTokens ?? 1000,
         },
       }),
@@ -323,7 +332,7 @@ export async function tryOpenRouter(
   if (!apiKey) return { ok: false, reason: 'OPENROUTER_API_KEY not set' };
   try {
     const attempted = new Set<string>();
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < 3; attempt++) {
       const model = await pickOpenRouterModel(apiKey, OPENROUTER_MODEL_PREFERENCE, openRouterTextCache);
       if (!model || attempted.has(model)) break;
       attempted.add(model);
@@ -349,7 +358,9 @@ export async function tryOpenRouter(
         return { ok: true, reply, truncated };
       }
       const errText = (await res.text()).slice(0, 200);
-      if (res.status === 404 && /model_not_found|no such model|does not exist|decommissioned/i.test(errText)) {
+      // Free-model quotas are per model — rotate on 429/5xx as well as 404.
+      if (res.status === 429 || res.status >= 500 ||
+          (res.status === 404 && /model_not_found|no such model|does not exist|decommissioned/i.test(errText))) {
         openRouterTextCache.model = null;
         const next = OPENROUTER_MODEL_PREFERENCE.find((m) => !attempted.has(m));
         if (next) openRouterTextCache.model = next;
@@ -363,42 +374,74 @@ export async function tryOpenRouter(
   }
 }
 
-/** Pollinations.ai — keyless free last resort (GPT-OSS 20B). No API key, no
- *  signup, no card; a smaller model, so it sits at the very end of every text
- *  chain, ahead of only the offline reply. Always private:true so generations
- *  stay out of their public feed. Verified working 2026-10-05. */
+/** Pollinations — last resort. The anonymous Classic tier is now capped
+ *  per network (verified live 31 Dec 2026: HTTP 402 "30 replies a day per
+ *  network"), and serverless egress IPs are shared, so keyless calls from
+ *  production are effectively always exhausted. With POLLINATIONS_API_KEY
+ *  set (secret sk_ key from enter.pollinations.ai/keys) we use the keyed
+ *  gen.pollinations.ai endpoint, which has no per-IP cap; without a key we
+ *  still try Classic — it occasionally answers early in the UTC day. */
 export async function tryPollinations(
   systemPrompt: string,
   userPrompt: string,
   opts: { maxTokens?: number; temperature?: number; timeoutMs?: number } = {},
 ): Promise<Attempt> {
-  try {
-    const res = await fetchWithBackoff('https://text.pollinations.ai/openai', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: 'openai-fast',
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
-        ],
-        temperature: opts.temperature ?? 0.3,
-        max_tokens: opts.maxTokens ?? 1000,
-        private: true,
-        stream: false,
-      }),
-      // Roomy timeout: long generations (recipes) can take 45s+.
-      signal: AbortSignal.timeout(opts.timeoutMs ?? 25000),
-    }, 1);
-    if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` };
-    const data = await res.json();
-    const reply = data?.choices?.[0]?.message?.content?.trim();
-    if (!reply) return { ok: false, reason: 'empty response body' };
-    const truncated = data?.choices?.[0]?.finish_reason === 'length';
-    return { ok: true, reply, truncated };
-  } catch (err) {
-    return { ok: false, reason: `request failed — ${String(err).slice(0, 120)}` };
+  const apiKey = process.env.POLLINATIONS_API_KEY;
+  const attempts: { url: string; model: string; headers: Record<string, string> }[] = apiKey
+    ? [
+        {
+          url: 'https://gen.pollinations.ai/v1/chat/completions',
+          model: process.env.POLLINATIONS_MODEL || 'openai-fast',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        },
+        {
+          url: 'https://text.pollinations.ai/openai',
+          model: 'openai-fast',
+          headers: { 'Content-Type': 'application/json' },
+        },
+      ]
+    : [
+        { url: 'https://text.pollinations.ai/openai', model: 'openai-fast', headers: { 'Content-Type': 'application/json' } },
+        // Alias fallback: the classic alias mapping has broken before
+        // (400s for days in Dec 2026) while the alias kept working.
+        { url: 'https://text.pollinations.ai/openai', model: 'openai', headers: { 'Content-Type': 'application/json' } },
+      ];
+  let lastReason = 'no attempt made';
+  for (const a of attempts) {
+    try {
+      const res = await fetch(a.url, {
+        method: 'POST',
+        headers: a.headers,
+        body: JSON.stringify({
+          model: a.model,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+          temperature: opts.temperature ?? 0.3,
+          max_tokens: opts.maxTokens ?? 1000,
+          private: true,
+          stream: false,
+        }),
+        signal: AbortSignal.timeout(opts.timeoutMs ?? 25000),
+      });
+      if (!res.ok) {
+        lastReason = `HTTP ${res.status}`;
+        continue;
+      }
+      const data = await res.json();
+      const reply = data?.choices?.[0]?.message?.content?.trim();
+      if (!reply) {
+        lastReason = 'empty response body';
+        continue;
+      }
+      const truncated = data?.choices?.[0]?.finish_reason === 'length';
+      return { ok: true, reply, truncated };
+    } catch (err) {
+      lastReason = `request failed — ${String(err).slice(0, 120)}`;
+    }
   }
+  return { ok: false, reason: lastReason };
 }
 
 /** Vision via OpenRouter (fallback when Gemini vision is down). */
@@ -504,7 +547,7 @@ export async function tryGeminiVision(
           },
         ],
         config: {
-          temperature: opts.temperature ?? 0.2,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           maxOutputTokens: opts.maxTokens ?? 400,
         },
       }), 0, 25000,

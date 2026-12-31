@@ -63,10 +63,12 @@ export function foodKind(text: string): Kind {
 
 /* Specific renders win over the kind fallback. */
 const IMAGE_RULES: [FoodImageName, RegExp][] = [
+  ['infused-water', /\b(infused water|lemon water|detox water|cucumber water)\b/i],
   ['coffee', /\b(coffee|espresso|cappuccino|latte)\b/i],
   ['butter', /\b(butter|makhan)\b/i],
   ['yogurt', /\b(yogurt|yoghurt|curd|dahi|lassi|chaas|buttermilk)\b/i],
-  ['walnuts', /\b(walnut|akhrot)\b/i],
+  ['almonds', /\b(almonds?|badam)\b/i],
+  ['walnuts', /\b(walnuts?|akhrot)\b/i],
   ['carrot', /\b(carrot|gajar)\b/i],
   ['potato', /\b(potato|aloo)\b/i],
   ['onion', /\b(onion|pyaaz)\b/i],
@@ -79,9 +81,9 @@ const IMAGE_RULES: [FoodImageName, RegExp][] = [
 const KIND_IMAGE: Record<Kind, FoodImageName> = {
   egg: 'eggs', milk: 'milk', bowl: 'dal', nuts: 'almonds',
   oil: 'olive-oil', garlic: 'onion', tomato: 'tomato', veg: 'greens',
-  banana: 'banana', apple: 'apple', berries: 'apple', water: 'milk',
+  banana: 'banana', apple: 'apple', berries: 'apple', water: 'infused-water',
   spice: 'chili', bread: 'bread', cheese: 'paneer', beans: 'dal',
-  rice: 'rice', coconut: 'yogurt', leaf: 'greens', fish: 'fish',
+  rice: 'rice', coconut: 'infused-water', leaf: 'greens', fish: 'fish',
   wheat: 'bread', lemon: 'apple', meat: 'chicken', chicken: 'chicken',
   jar: 'honey', noodles: 'dal', corn: 'banana', avocado: 'greens',
   tea: 'green-tea', plate: 'rice',

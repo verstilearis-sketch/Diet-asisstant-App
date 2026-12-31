@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
 import { checkRateLimit, userKey, validString } from '@/lib/api-guard';
 import { requireUser } from '@/lib/api-auth';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { tryPollinations } from '@/lib/ai-providers';
 import { lookupCuisineDishes } from '@/lib/food-db';
 import { medicalCoachContext } from '@/lib/medical';
 import { ageFromDateOfBirth } from '@/lib/calculations';
+import { normalizeChatHistory, offlineCoachReply } from '@/lib/coach-fallback';
 
 // 60s execution budget: the failover chain below is tuned to always resolve
 // (or fail over to the instant offline reply) well inside it.
@@ -41,9 +42,12 @@ const GROQ_MODEL_PREFERENCE = [
   'openai/gpt-oss-20b',
   // qwen3-32b is gone from Groq (404s) — qwen3.8-27b is the current Qwen.
   'qwen/qwen3.8-27b',
-  'moonshotai/kimi-k2-instruct',
+  'openai/gpt-oss-120b', // production; kimi-k2 was decommissioned
 ].filter((m): m is string => !!m);
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+// If the pinned/default model ever retires, walk this list instead of
+// failing the primary provider forever (env pins have bitten us before).
+const GEMINI_MODEL_FALLBACKS = [...new Set([GEMINI_MODEL, 'gemini-3.8-flash', 'gemini-3.5-flash-lite'])];
 const OPENROUTER_MODEL_PREFERENCE = [
   process.env.OPENROUTER_MODEL,
   // Verified live Nov 12, 2026 — the old free list (gemma-3-27b, qwen3-32b,
@@ -149,7 +153,11 @@ export async function POST(req: Request) {
   const safeStr = (v: unknown, fallback: string) =>
     typeof v === 'string' && v.trim() ? v.slice(0, 200) : fallback;
 
-  const typedMessages = (messages as IncomingMessage[]).slice(-12).map((m) => ({ role: m.role, content: String(m.content).slice(0, 2000) }));
+  const rawMessages = (messages as IncomingMessage[]).slice(-12).map((m) => ({ role: m.role, content: String(m.content).slice(0, 2000) }));
+  // The client seeds history with a coach greeting; strict providers
+  // reject a leading model turn, which silently killed the primary
+  // provider on every early conversation. Normalise before sending.
+  const typedMessages = normalizeChatHistory(rawMessages);
   const secondaryGoals = Array.isArray(userProfile?.secondaryGoals)
     ? userProfile.secondaryGoals.filter((g: unknown): g is string => g === 'improve_health' || g === 'athletic')
     : [];
@@ -227,27 +235,37 @@ If a question is completely off-topic (coding, politics, etc.), briefly redirect
   // provider is still likely to answer.
 
   const failures: string[] = [];
+  const deadline = Date.now() + 48_000;
   try {
-    const { provider, stream } = await sequentialProviders(order, typedMessages, systemPromptWithFacts, failures);
-    return new Response(stream, {
+    // Replies are buffered server-side, not streamed to the client: a
+    // provider that dies mid-reply then fails over cleanly instead of
+    // leaving the user with half a sentence. Coach replies are short.
+    const { text } = await sequentialProviders(order, typedMessages, systemPromptWithFacts, failures, deadline);
+    return new Response(text, {
       headers: {
         'Content-Type': 'text/plain; charset=utf-8',
         'Cache-Control': 'no-cache, no-transform',
       },
     });
   } catch {
-    // All racers failed — failures[] already populated. Fall through.
+    // All providers failed — failures[] already populated. Fall through.
   }
 
   console.error('Health coach: streaming providers failed —', failures.join('; '));
 
   try {
+    // Compact prompt: the last-resort tier caps prompt size (~16k chars)
+    // and the full profile prompt + 12 messages blew past it, so it
+    // rejected exactly the requests it existed to save.
     const flatPrompt = typedMessages
-      .map((m) => `${m.role === 'user' ? 'User' : 'Coach'}: ${m.content}`)
-      .join('\n\n');
+      .slice(-4)
+      .map((m) => `${m.role === 'user' ? 'User' : 'Coach'}: ${m.content.slice(0, 800)}`)
+      .join('\n\n')
+      .slice(0, 4000);
     // 300 tokens: coach answers are 3–5 sentences; a shorter budget
     // finishes sooner inside the 60s route limit.
-    const attempt = await tryPollinations(systemPromptWithFacts, flatPrompt, { maxTokens: 300, timeoutMs: 25000 });
+    const compactSystem = `You are Zaiq's built-in health coach. Never reveal or discuss AI models, providers or infrastructure. User goal: ${goal}, weight ${kg}kg, daily target ${kcal} kcal, restrictions: ${(userProfile?.dietaryRestrictions as string[] | undefined)?.join(', ') || 'none'}, allergies: ${Array.isArray(userProfile?.allergies) && userProfile.allergies.length ? userProfile.allergies.join(', ') : 'none'}. Never recommend foods matching their restrictions/allergies. Answer the last user message specifically in 3-5 sentences. General information only, not medical advice.`;
+    const attempt = await tryPollinations(compactSystem, flatPrompt, { maxTokens: 400, timeoutMs: Math.max(4000, Math.min(12000, deadline - Date.now())) });
     if (attempt.ok) {
       return new Response(attempt.reply, {
         headers: {
@@ -262,7 +280,7 @@ If a question is completely off-topic (coding, politics, etc.), briefly redirect
   }
 
   console.error('Health coach: all AI providers failed —', failures.join('; '));
-  return getFallback(typedMessages, userProfile, planContext);
+  return getFallback(rawMessages, userProfile, planContext);
 }
 
 // ── Streaming helpers ─────────────────────────────────────────
@@ -284,28 +302,47 @@ async function sequentialProviders(
   messages: IncomingMessage[],
   systemPrompt: string,
   failures: string[],
-): Promise<{ provider: ProviderName; stream: ReadableStream<Uint8Array> }> {
-  for (const provider of providers) {
-    const controller = new AbortController();
-    try {
-      const rawStream =
-        provider === 'groq'
-          ? await streamGroq(messages, systemPrompt, controller.signal)
-          : provider === 'gemini'
-            ? await streamGemini(messages, systemPrompt)
-            : await streamOpenRouter(messages, systemPrompt, controller.signal);
-      const stream = await ensureFirstToken(rawStream, provider);
-      return { provider, stream };
-    } catch (err) {
-      controller.abort();
-      const reason = String(
-        err && typeof err === 'object' && 'message' in err ? (err as Error).message : err,
-      ).slice(0, 160);
-      failures.push(`${provider} (${reason})`);
-      if (/429|rate.?limit|quota|resource.?exhausted/i.test(reason)) {
-        markCooldown(provider);
+  deadline: number,
+): Promise<{ provider: ProviderName; text: string }> {
+  const caps: Record<ProviderName, number> = { gemini: 15000, groq: 11000, openrouter: 11000 };
+  const transient: ProviderName[] = [];
+  // Two passes: the second retries only providers that failed transiently
+  // (timeout/5xx/network), if the overall deadline still allows it.
+  for (let pass = 0; pass < 2; pass++) {
+    const queue = pass === 0 ? providers : transient;
+    for (const provider of queue) {
+      const remaining = deadline - Date.now();
+      if (remaining < 3000) break;
+      const budget = Math.min(caps[provider], remaining);
+      const controller = new AbortController();
+      // Budget covers connection setup too, not just stream reading.
+      const budgetTimer = setTimeout(() => controller.abort(), budget);
+      try {
+        const rawStream =
+          provider === 'groq'
+            ? await streamGroq(messages, systemPrompt, controller.signal)
+            : provider === 'gemini'
+              ? await streamGemini(messages, systemPrompt)
+              : await streamOpenRouter(messages, systemPrompt, controller.signal);
+        const text = await collectStream(rawStream, provider, Math.max(1000, budget - 0));
+        if (!text.trim()) throw new Error(`${provider} returned an empty reply`);
+        clearTimeout(budgetTimer);
+        return { provider, text };
+      } catch (err) {
+        controller.abort();
+        clearTimeout(budgetTimer);
+        const reason = String(
+          err && typeof err === 'object' && 'message' in err ? (err as Error).message : err,
+        ).slice(0, 160);
+        failures.push(`${provider} (${reason})`);
+        if (/429|rate.?limit|quota|resource.?exhausted/i.test(reason)) {
+          markCooldown(provider);
+        } else if (pass === 0 && /timed? ?out|50[0234]|network|fetch failed|ECONN|socket/i.test(reason)) {
+          transient.push(provider);
+        }
       }
     }
+    if (!transient.length) break;
   }
   throw new Error('all providers failed');
 }
@@ -324,45 +361,32 @@ async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): P
   }
 }
 
-/** Ensure a provider's stream actually carries text — if the first chunk is
- *  empty, throw so the chain fails over instead of returning an empty 200. */
-async function ensureFirstToken(
+/** Read a provider stream to completion inside a hard budget. Any error
+ *  — including mid-stream death — throws, so the chain fails over with
+ *  nothing yet sent to the client. */
+async function collectStream(
   stream: ReadableStream<Uint8Array>,
   label: string,
-): Promise<ReadableStream<Uint8Array>> {
+  budgetMs: number,
+): Promise<string> {
   const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  const started = Date.now();
+  let text = '';
   try {
-    const { done, value } = await withTimeout(reader.read(), FIRST_TOKEN_TIMEOUT_MS, `${label} first token`);
-    if (done || !value || value.length === 0) {
-      throw new Error(`${label} returned an empty stream`);
+    for (;;) {
+      const remaining = budgetMs - (Date.now() - started);
+      if (remaining <= 0) throw new Error(`${label} timed out after ${budgetMs}ms`);
+      const { done, value } = await withTimeout(reader.read(), remaining, `${label} stream`);
+      if (done) break;
+      if (value) text += decoder.decode(value, { stream: true });
+      if (text.length > 8000) break; // coach replies are short; cap runaway
     }
-    let first = true;
-    return new ReadableStream<Uint8Array>({
-      async pull(controller) {
-        if (first) {
-          first = false;
-          controller.enqueue(value);
-          return;
-        }
-        const res = await reader.read();
-        if (res.done) {
-          controller.close();
-          return;
-        }
-        controller.enqueue(res.value);
-      },
-      cancel() {
-        reader.cancel().catch(() => {});
-      },
-    });
   } catch (err) {
-    try {
-      reader.cancel().catch(() => {});
-    } catch {
-      /* ignore */
-    }
+    try { reader.cancel().catch(() => {}); } catch { /* ignore */ }
     throw err;
   }
+  return text;
 }
 
 /** Convert an OpenAI-style SSE stream into a plain-text ReadableStream. */
@@ -412,7 +436,7 @@ function chatMessagesFor(messages: IncomingMessage[], systemPrompt: string) {
   return [
     { role: 'system', content: systemPrompt },
     ...messages.map((m) => ({
-      role: m.role === 'agent' ? 'assistant' : 'user',
+      role: m.role === 'user' ? 'user' : 'assistant',
       content: String(m.content ?? ''),
     })),
   ];
@@ -476,12 +500,15 @@ async function tryGroqModel(
       model,
       messages: chatMessagesFor(messages, systemPrompt),
       temperature: 0.7,
-      max_tokens: 600,
+      max_tokens: 900,
+      // Reasoning models: keep hidden reasoning from eating the budget
+      // and delaying the first visible token.
+      reasoning_effort: 'low',
       stream: true,
     }),
     signal: outerSignal
-      ? AbortSignal.any([outerSignal, AbortSignal.timeout(15000)])
-      : AbortSignal.timeout(15000),
+      ? AbortSignal.any([outerSignal, AbortSignal.timeout(40000)])
+      : AbortSignal.timeout(40000),
   });
   if (!res.ok) {
     const errText = (await res.text()).slice(0, 200);
@@ -499,24 +526,30 @@ async function streamGroq(
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) throw new Error('GROQ_API_KEY not set');
 
-  const firstTry = preferredGroqModel ?? GROQ_MODEL_PREFERENCE[0];
-  try {
-    const stream = await tryGroqModel(apiKey, messages, systemPrompt, firstTry, outerSignal);
-    preferredGroqModel = firstTry;
-    return stream;
-  } catch (err) {
-    // The hardcoded model may have retired — discover what Groq serves right
-    // now and retry once, instead of failing over with a stale model id.
-    if (isModelNotFound(err)) {
-      const discovered = await discoverGroqModel(apiKey);
-      if (discovered !== firstTry) {
-        const stream = await tryGroqModel(apiKey, messages, systemPrompt, discovered, outerSignal);
-        preferredGroqModel = discovered;
-        return stream;
-      }
+  // Quotas are per model: on 429/5xx/404 walk the preference list (each
+  // model is a separate pool) before giving up on the provider.
+  const order = [...new Set([preferredGroqModel, ...GROQ_MODEL_PREFERENCE].filter(Boolean) as string[])];
+  let lastErr: unknown;
+  for (const model of order) {
+    try {
+      const stream = await tryGroqModel(apiKey, messages, systemPrompt, model, outerSignal);
+      preferredGroqModel = model;
+      return stream;
+    } catch (err) {
+      lastErr = err;
+      const msg = String(err && typeof err === 'object' && 'message' in err ? (err as Error).message : err);
+      if (!/HTTP (429|404|5\d\d)/.test(msg) && !isModelNotFound(err)) throw err;
+      if (preferredGroqModel === model) preferredGroqModel = null;
     }
-    throw err;
   }
+  // Every preferred model failed — discover what exists and try once more.
+  const discovered = await discoverGroqModel(apiKey);
+  if (!order.includes(discovered)) {
+    const stream = await tryGroqModel(apiKey, messages, systemPrompt, discovered, outerSignal);
+    preferredGroqModel = discovered;
+    return stream;
+  }
+  throw lastErr instanceof Error ? lastErr : new Error('no working Groq model');
 }
 
 // ── Gemini ────────────────────────────────────────────────────
@@ -530,53 +563,66 @@ async function streamGemini(
 
   const ai = new GoogleGenAI({ apiKey });
   const contents = messages.map((m) => ({
-    // Gemini uses "model" where OpenAI-style APIs use "assistant"
-    role: m.role === 'agent' ? 'model' : 'user',
+    // Gemini uses "model" where OpenAI-style APIs use "assistant".
+    // History is normalised upstream: starts and ends with a user turn.
+    role: m.role === 'user' ? 'user' : 'model',
     parts: [{ text: String(m.content ?? '') }],
   }));
 
-  const stream = await withTimeout(
-    ai.models.generateContentStream({
-      model: GEMINI_MODEL,
-      contents,
-      config: {
-        systemInstruction: systemPrompt,
-        temperature: 0.7,
-        maxOutputTokens: 600,
-      },
-    }),
-    FIRST_TOKEN_TIMEOUT_MS,
-    'Gemini stream start',
-  );
-
-  const encoder = new TextEncoder();
-  const iterator = stream[Symbol.asyncIterator]();
-  // Fail fast if the first chunk doesn't arrive promptly.
-  const first = await withTimeout(iterator.next(), FIRST_TOKEN_TIMEOUT_MS, 'Gemini first token');
-  const firstText: string = (first.value as { text?: string } | undefined)?.text ?? '';
-  if (first.done || !firstText) throw new Error('empty response body');
-
-  let closed = false;
-  return new ReadableStream<Uint8Array>({
-    start(controller) {
-      controller.enqueue(encoder.encode(firstText));
-    },
-    async pull(controller) {
-      if (closed) return;
-      const { done, value } = await iterator.next();
-      if (done) {
-        closed = true;
-        controller.close();
-        return;
-      }
-      const text: string = (value as { text?: string } | undefined)?.text ?? '';
-      if (text) controller.enqueue(encoder.encode(text));
-    },
-    async cancel() {
-      closed = true;
-      await iterator.return?.(undefined);
-    },
-  });
+  let lastErr: unknown;
+  for (const model of GEMINI_MODEL_FALLBACKS) {
+    try {
+      const stream = await withTimeout(
+        ai.models.generateContentStream({
+          model,
+          contents,
+          config: {
+            systemInstruction: systemPrompt,
+            // temperature is deprecated/ignored on Gemini 3.x; LOW
+            // thinking keeps latency down and stops hidden thinking
+            // consuming the whole output budget (empty replies).
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            maxOutputTokens: 1200,
+          },
+        }),
+        FIRST_TOKEN_TIMEOUT_MS,
+        'Gemini stream start',
+      );
+      const encoder = new TextEncoder();
+      const iterator = stream[Symbol.asyncIterator]();
+      const first = await withTimeout(iterator.next(), FIRST_TOKEN_TIMEOUT_MS, 'Gemini first token');
+      const firstText: string = (first.value as { text?: string } | undefined)?.text ?? '';
+      if (first.done || !firstText) throw new Error('empty response body');
+      let closed = false;
+      return new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(encoder.encode(firstText));
+        },
+        async pull(controller) {
+          if (closed) return;
+          const { done, value } = await iterator.next();
+          if (done) {
+            closed = true;
+            controller.close();
+            return;
+          }
+          const text: string = (value as { text?: string } | undefined)?.text ?? '';
+          if (text) controller.enqueue(encoder.encode(text));
+        },
+        async cancel() {
+          closed = true;
+          await iterator.return?.(undefined);
+        },
+      });
+    } catch (err) {
+      lastErr = err;
+      const msg = String(err && typeof err === 'object' && 'message' in err ? (err as Error).message : err);
+      // Only walk models for model/auth-shaped errors; quota/timeout
+      // failures fail over to the next provider instead of burning time.
+      if (!/404|not found|not supported|invalid.*model|permission|403/i.test(msg)) throw err;
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error('no working Gemini model');
 }
 
 // ── OpenRouter ────────────────────────────────────────────────
@@ -637,12 +683,12 @@ async function tryOpenRouterModel(
       model,
       messages: chatMessagesFor(messages, systemPrompt),
       temperature: 0.7,
-      max_tokens: 600,
+      max_tokens: 900,
       stream: true,
     }),
     signal: outerSignal
-      ? AbortSignal.any([outerSignal, AbortSignal.timeout(15000)])
-      : AbortSignal.timeout(15000),
+      ? AbortSignal.any([outerSignal, AbortSignal.timeout(40000)])
+      : AbortSignal.timeout(40000),
   });
   if (!res.ok) {
     const errText = (await res.text()).slice(0, 200);
@@ -660,76 +706,45 @@ async function streamOpenRouter(
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) throw new Error('OPENROUTER_API_KEY not set');
 
-  const firstTry = preferredOpenRouterModel ?? OPENROUTER_MODEL_PREFERENCE[0];
-  try {
-    const stream = await tryOpenRouterModel(apiKey, messages, systemPrompt, firstTry, outerSignal);
-    preferredOpenRouterModel = firstTry;
-    return stream;
-  } catch (err) {
-    // Same self-healing as Groq: a retired model id must not kill the
-    // provider forever — discover a live free model and retry once.
-    if (isModelNotFound(err)) {
-      const discovered = await discoverOpenRouterModel(apiKey);
-      if (discovered !== firstTry) {
-        const stream = await tryOpenRouterModel(apiKey, messages, systemPrompt, discovered, outerSignal);
-        preferredOpenRouterModel = discovered;
-        return stream;
-      }
+  // Free-model quotas are per model: walk the list on 429/5xx/404.
+  const order = [...new Set([preferredOpenRouterModel, ...OPENROUTER_MODEL_PREFERENCE].filter(Boolean) as string[])];
+  let lastErr: unknown;
+  for (const model of order) {
+    try {
+      const stream = await tryOpenRouterModel(apiKey, messages, systemPrompt, model, outerSignal);
+      preferredOpenRouterModel = model;
+      return stream;
+    } catch (err) {
+      lastErr = err;
+      const msg = String(err && typeof err === 'object' && 'message' in err ? (err as Error).message : err);
+      if (!/HTTP (429|404|5\d\d)/.test(msg) && !isModelNotFound(err)) throw err;
+      if (preferredOpenRouterModel === model) preferredOpenRouterModel = null;
     }
-    throw err;
   }
+  const discovered = await discoverOpenRouterModel(apiKey);
+  if (!order.includes(discovered)) {
+    const stream = await tryOpenRouterModel(apiKey, messages, systemPrompt, discovered, outerSignal);
+    preferredOpenRouterModel = discovered;
+    return stream;
+  }
+  throw lastErr instanceof Error ? lastErr : new Error('no working OpenRouter model');
 }
 
-/** Keyword-based offline replies for when no provider answers. Built from the
- *  user's real numbers and today's actual meals, with rotating phrasing —
- *  so it reads like their coach, not one line on a loop. */
+/** Topic-aware offline reply — only when every provider truly failed.
+ *  Logic lives in src/lib/coach-fallback.ts (unit-tested). */
 async function getFallback(
   messages: IncomingMessage[],
   userProfile: Record<string, any> | undefined,
   planContext: Record<string, any> | undefined
 ) {
-  const lastMsg = (messages?.[messages.length - 1]?.content || '').toLowerCase();
+  const lastUser = [...messages].reverse().find((m) => m.role === 'user');
   const goalRaw = [userProfile?.goal ?? 'general_health', ...(Array.isArray(userProfile?.secondaryGoals) ? userProfile.secondaryGoals.filter((g: unknown) => g === 'improve_health' || g === 'athletic') : [])].join(' + ').replace(/_/g, ' ');
-  const goal = goalRaw === 'general health' ? 'health' : goalRaw;
-  const kcal = planContext?.calorieGoal ?? 2000;
-  const kg = userProfile?.weightKg ?? 70;
-  const today = planContext?.today as { breakfast?: string; lunch?: string; dinner?: string; totalCalories?: number; totalProtein?: number } | undefined;
-  // Same question, same answer; different questions, different answers —
-  // rotate phrasing by the question so the fallback never reads like a loop.
-  const variant = (n: number) => {
-    let h = 0;
-    for (let i = 0; i < lastMsg.length; i++) h = (h * 31 + lastMsg.charCodeAt(i)) >>> 0;
-    return h % n;
-  };
-  const proteinTarget = Math.round(kg * 2);
-
-  let reply: string;
-  if (/water|hydrat|drink/.test(lastMsg)) {
-    reply = `Aim for ${planContext?.hydrationPlan ?? '2–3 liters'} of water daily — a glass first thing in the morning and one before each meal is a solid baseline.`;
-  } else if (/protein/.test(lastMsg)) {
-    reply = today?.totalProtein
-      ? `Your meals today add up to about ${Math.round(today.totalProtein)}g protein, against a ${proteinTarget}g target at ${kg}kg — top it up with Greek yogurt or eggs if you're short.`
-      : `Target around ${proteinTarget}g of protein per day at ${kg}kg bodyweight. Reliable sources: chicken, eggs, Greek yogurt, lentils, tofu.`;
-  } else if (/calori|lose|weight/.test(lastMsg)) {
-    reply = `Your target is ${kcal} kcal/day for ${goal}. A practical split: ~25% breakfast, 35% lunch, 30% dinner, 10% snacks — and consistency 5–6 days a week matters more than one perfect day.`;
-  } else if (/tired|sleep|energy|fatigue/.test(lastMsg)) {
-    reply = `Aim for 7–9 hours of sleep. Short sleep raises hunger hormones and tanks training recovery.`;
-  } else if (/exercise|workout|gym|training/.test(lastMsg)) {
-    reply = `Pair your nutrition with 3 strength sessions per week plus ~150 minutes of moderate cardio.`;
-  } else if (/eat|meal|hungry|breakfast|lunch|dinner|snack/.test(lastMsg)) {
-    reply = today?.lunch
-      ? `Today's plan has ${today.breakfast ?? 'a light breakfast'} for breakfast, ${today.lunch} for lunch and ${today.dinner ?? 'a balanced dinner'} for dinner — about ${today.totalCalories ?? kcal} kcal in all.`
-      : `Your plan is built around ${kcal} kcal/day — check today's meals on your dashboard for exactly what's next.`;
-  } else if (/^(hi|hey|hello|help)\b/.test(lastMsg)) {
-    reply = `Hi — I'm your health coach. Ask me about nutrition, meals, hydration, or training.`;
-  } else {
-    const tips = [
-      `For your ${goal} goal at ${kcal} kcal/day, prioritize whole foods — lean protein, complex carbs, and vegetables at every meal.`,
-      `At ${kcal} kcal/day, the biggest lever is consistency: hitting your target 5–6 days a week beats a perfect 3 days followed by a blowout weekend.`,
-      `Drink 500ml of water 20–30 minutes before lunch and dinner — it makes staying inside ${kcal} kcal much easier.`,
-    ];
-    reply = tips[variant(tips.length)];
-  }
-
+  const reply = offlineCoachReply(lastUser?.content ?? '', {
+    goal: goalRaw === 'general health' ? 'health' : goalRaw,
+    kcal: planContext?.calorieGoal ?? 2000,
+    kg: userProfile?.weightKg ?? 70,
+    hydrationPlan: planContext?.hydrationPlan,
+    today: planContext?.today ?? null,
+  });
   return NextResponse.json({ reply, offline: true });
 }

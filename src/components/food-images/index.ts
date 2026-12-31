@@ -16,6 +16,7 @@ export type FoodImageName =
   | 'green-tea'
   | 'greens'
   | 'honey'
+  | 'infused-water'
   | 'milk'
   | 'olive-oil'
   | 'onion'
@@ -42,6 +43,7 @@ const LOADERS: Record<FoodImageName, () => Promise<{ default: string }>> = {
   'green-tea': () => import('./green-tea'),
   greens: () => import('./greens'),
   honey: () => import('./honey'),
+  'infused-water': () => import('./infused-water'),
   milk: () => import('./milk'),
   'olive-oil': () => import('./olive-oil'),
   onion: () => import('./onion'),
