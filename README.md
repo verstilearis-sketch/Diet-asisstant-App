@@ -67,14 +67,20 @@ or overridden.
 1. **Sign in** — Google one-tap, or email sign-in/sign-up. Both paths have
    timeouts and automatic retry, so a slow phone network shows a clear
    message instead of an endless spinner.
-2. **Onboarding** — profile (age, height in cm or feet/inches, weight,
-   target weight), goals (lose, maintain or gain, and how fast), lifestyle
-   (activity level, work type, metabolism, sleep, stress), preferences
-   (region, cuisine mode, dietary preference, allergies, foods to avoid,
-   favourite foods and multiple favourite cuisines, budget, usual meals),
-   and an optional health step (medical conditions, lab markers). Adults
-   only — under-18s are blocked at onboarding. Selected options stay
-   clearly visible in both light and dark mode.
+2. **Onboarding** — profile (age in years, height in cm or feet/inches,
+   weight, target weight), goals (lose, maintain or gain, and how fast),
+   lifestyle (activity level, work type, metabolism, sleep, stress),
+   preferences (region, cuisine mode, dietary preference, allergies, foods
+   to avoid, favourite foods and multiple favourite cuisines, budget), and
+   an optional health step (medical conditions; lab values are added later,
+   never demanded during sign-up). Much of it is quick and visual: swipe
+   cards for foods you love, drinks and healthy additions, usual-meals
+   cards you keep or discard, religion-aware occasion tabs, and body-type
+   figures with plain labels. A completion meter tracks progress, the
+   final step is **Create profile**, and the plan personalises fully once
+   the profile is 100% complete. Adults only — under-18s are blocked at
+   onboarding. Selected options stay clearly visible in both light and
+   dark mode.
 3. **Your numbers** — BMI, BMR, TDEE and a daily calorie target are calculated
    and split into protein, carbohydrate and fat targets, plus a daily water
    goal.
@@ -149,14 +155,26 @@ or overridden.
 
 - Showcase dashboard with daily calorie and macro rings against target,
   meal cards, water tracker with reminders, weight log with trend chart.
+  A new plan starts tomorrow, so today is never rewritten under the user.
+- **Daily meal schedule** — the day written the way a diet plan is handed
+  over: early morning, movement, breakfast, brunch, lunch with options,
+  evening snack, dinner, before bed. It is built only from the user's
+  usual and loved foods and chosen healthy additions, adapts to the goal,
+  and allergies/avoid-lists remove lines from it.
+- A visible **Recipe** button on every meal card, meal option and home
+  meal row opens the recipe sheet (with Watch on YouTube) without needing
+  to expand anything first.
 - **Mood map/calendar** to spot patterns between mood, food and consistency.
 - **Weekly report** and a **Wrapped** summary of progress.
 - **Grocery inventory and shopping list** — track what is at home, get meal
   ideas from it, and a shopping list filtered by avoids, allergies, diet
   and budget (no eggs in the inventory of a user who avoids eggs).
 - **Festival and religious-occasion guidance** (see below).
-- **Accounts** — profile, data export, session management, and full data
-  deletion from inside the app. Resetting data also clears stored consent.
+- **Accounts** — profile (with profile photo), data export, session
+  management and full data deletion from inside the app. Recent sessions
+  are shown as clean device rows — device icon, browser, place, last
+  active, with the current device badged on top. Resetting data also
+  clears stored consent.
 - Streaks and gentle motivation, designed mobile-first since most users are
   on phones.
 
@@ -269,9 +287,15 @@ All AI features run behind a provider-routing layer with **sequential**
 fallback: our AI processing providers are tried one at a time, a backup is
 only called after a failure, and a keyless last resort runs only when
 everything else has failed — user data is never sprayed to every provider
-at once. The coach has a generous first-token budget, trimmed history and
-bounded retries so replies do not hang. AI endpoints require sign-in and
-are rate-guarded.
+at once. The coach chain is hardened for reliability: conversation history
+is normalised before sending, replies are buffered so a provider failing
+mid-reply fails over cleanly instead of truncating, models rotate within a
+provider when one hits its quota, and a bounded retry pass covers
+transient failures. If every provider is genuinely unreachable, a
+topic-aware offline reply still answers the actual question (creatine,
+protein, fasting, sleep and more, with the usual medical disclaimers)
+instead of a generic fallback. AI endpoints require sign-in and are
+rate-guarded.
 
 ## Health, Medical and Occasions
 
@@ -297,16 +321,29 @@ are rate-guarded.
 
 ## Design
 
-- Warm white background, pure white cards, brand green — with a full
-  **dark mode** (light, dark, or follow system).
-- **Liquid-glass** surfaces and an **Orbit hero** on the front page: a
-  spinning 3D ring of curved glass food cards, smaller on phones, clear of
-  the copy, respecting reduced-motion settings.
-- Real **3D food renders**, drawn food icons, and a consistent type system
-  (Fraunces display + Instrument body) with tinted glass cards in both
-  themes.
-- Phone-first polish throughout: dock fits small phones, safe-area insets,
-  16px inputs so mobile browsers do not zoom, labelled navigation.
+- Warm white background, pure white cards, brand green. **Light theme is
+  the default everywhere** — phone and laptop open looking the same; dark
+  mode or follow-system applies only when the user explicitly picks it in
+  the theme toggle, which sits in the sidebar list like every other
+  option.
+- **Liquid-glass** surfaces and an **Orbit hero** on the front page: a 3D
+  ring of curved glass food cards orbiting a central ZAIQ wordmark that
+  gently swings left-right, smaller on phones, clear of the copy,
+  respecting reduced-motion settings.
+- Real **3D food renders** — including a dedicated render for every drink
+  card (kahwa, noon chai, chaas, coconut water, infused water and more),
+  so each card shows its own food — drawn food icons, and a consistent
+  type system (Fraunces display + Instrument body) with tinted glass
+  cards in both themes.
+- **Swipe decks with proper physics** — foods-you-love, drinks and health
+  cards stick to the finger, tilt as they drag, fling off left or right
+  past the threshold, and snap back if released early, with the next card
+  rising underneath. Buttons trigger the same animation.
+- Phone-first polish throughout: a phone type scale (headings and numbers
+  sized for small screens, desktop unchanged), organised sign-up and
+  dashboard layouts at phone widths, dock fits small phones, safe-area
+  insets, 16px inputs so mobile browsers do not zoom, labelled
+  navigation.
 
 ## How Zaiq Is Different
 
@@ -343,7 +380,9 @@ are rate-guarded.
   short-lived, single-use one-time code (60 seconds) exchanged server-side;
   raw session tokens never travel in a URL.
 - Automated tests (`npm test`) covering calculations, medical logic,
-  barcode, body photo, height input, dictation, milestones and more
+  barcode, body photo, height input, dictation, milestones, onboarding
+  flow, usual meals, daily schedule, food images, theme defaults and
+  coach fallback behaviour
 - Deployed on Vercel with a daily keepalive job so the database never
   auto-pauses and interrupts sign-in
 
@@ -362,6 +401,10 @@ src/
     food-db.ts        Food database lookup and local-name matching
     ai-engine.ts      Meal generation, plan, shopping, supplements, tips
     ai-providers.ts   Sequential AI provider routing with fallback
+    coach-fallback.ts Coach history normalisation, topic-aware offline replies
+    daily-schedule.ts Daily meal schedule built from usual/loved foods
+    usual-meals.ts    Usual-meals cards: keep/discard, plan seeding
+    profile-completion.ts  Onboarding completion meter and gating
     recipe-lookup.ts  Instant recipe resolution order
     recipe-cache.ts   Shared recipe cache
     recipe-template.ts  No-AI template recipe engine
@@ -469,10 +512,16 @@ the schema file in the repo.
 Zaiq is live and actively being built and improved. There are no
 subscriptions right now.
 
-Recently shipped: instant recipes and logging, portion guides, medical/lab
-health step, liquid-glass orbit design with dark mode, voice dictation,
-camera/barcode logging, body-photo analysis, religious occasions for all
-religions, and the same-as-web Android shell.
+Recently shipped: redesigned onboarding (swipe decks with proper physics,
+usual-meals cards, completion meter, Create profile), daily meal schedule
+that adapts to the goal, plans starting tomorrow, a visible Recipe button
+on every meal, coach reliability overhaul with topic-aware offline
+replies, light theme by default with a proper phone type scale, organised
+phone layouts, Meta-style recent sessions, dedicated drink renders, and
+the same-as-web Android shell. Earlier: instant recipes and logging,
+portion guides, medical/lab health step, liquid-glass orbit design, voice
+dictation, camera/barcode logging, body-photo analysis, and religious
+occasions for all religions.
 
 Planned next:
 
