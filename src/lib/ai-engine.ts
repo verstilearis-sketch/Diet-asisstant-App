@@ -2276,8 +2276,8 @@ function pickSmart(
       s += medicalBoost(profile, f.name + ' ' + f.description);
       const favFoods = (profile.favoriteFoods || '').split(',').map((x) => x.trim()).filter(Boolean);
       if (favFoods.length && tasteMatchesAny(f.name, favFoods)) s += 0.2;
-      const favCuisine = (profile.favoriteCuisine || '').toLowerCase().trim();
-      if (favCuisine.length >= 3 && (f.name + ' ' + f.description).toLowerCase().includes(favCuisine)) s += 0.15;
+      const favCuisines = (profile.favoriteCuisine || '').split(',').map((x) => x.toLowerCase().trim()).filter((x) => x.length >= 3);
+      if (favCuisines.length && favCuisines.some((c) => (f.name + ' ' + f.description).toLowerCase().includes(c))) s += 0.15;
       scored.push({ f, s });
     }
   };

@@ -1529,21 +1529,25 @@ export default function OnboardingPage() {
               />
 
               <div>
-                <label className="input-label" htmlFor="habit-cuisine" style={{ marginBottom: '0.5rem', display: 'block' }}>Favourite cuisine</label>
+                <label className="input-label" htmlFor="habit-cuisine" style={{ marginBottom: '0.5rem', display: 'block' }}>Favourite cuisines <span style={{ fontWeight: 400, opacity: 0.7 }}>(pick as many as you like)</span></label>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', marginBottom: '0.6rem' }}>
-                  {CUISINE_CHIPS.map((c) => (
-                    <button key={c} type="button" aria-pressed={profile.favoriteCuisine === c}
-                      className={`chip ${profile.favoriteCuisine === c ? 'chip-selected' : ''}`}
-                      onClick={() => update('favoriteCuisine', profile.favoriteCuisine === c ? '' : c)}>
-                      {c}
-                    </button>
-                  ))}
+                  {CUISINE_CHIPS.map((c) => {
+                    const chosen = (profile.favoriteCuisine || '').split(',').map((x) => x.trim()).filter(Boolean);
+                    const on = chosen.includes(c);
+                    return (
+                      <button key={c} type="button" aria-pressed={on}
+                        className={`chip ${on ? 'chip-selected' : ''}`}
+                        onClick={() => update('favoriteCuisine', (on ? chosen.filter((x) => x !== c) : [...chosen, c]).join(', '))}>
+                        {c}
+                      </button>
+                    );
+                  })}
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                   <input id="habit-cuisine" className="input-field" style={{ marginBottom: 0, flex: 1 }}
                     value={profile.favoriteCuisine || ''} onChange={(e) => update('favoriteCuisine', e.target.value)}
-                    placeholder="Or type your own" maxLength={60} />
-                  <MicButton value={profile.favoriteCuisine || ''} onValue={(t) => update('favoriteCuisine', t)} label="Dictate your favourite cuisine" />
+                    placeholder="Or type your own, comma-separated" maxLength={120} />
+                  <MicButton value={profile.favoriteCuisine || ''} onValue={(t) => update('favoriteCuisine', t)} label="Dictate your favourite cuisines" />
                 </div>
               </div>
 
