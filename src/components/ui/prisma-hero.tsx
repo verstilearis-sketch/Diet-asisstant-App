@@ -124,7 +124,7 @@ export const ZaiqHero = () => {
               <Link
                 key={item.label}
                 href={item.href}
-                className="text-xs transition-colors md:text-sm"
+                className="text-[length:var(--fs-caption)] transition-colors md:text-[length:var(--fs-caption)]"
                 style={{ color: "rgba(225, 224, 204, 0.8)" }}
                 onMouseEnter={(e) => (e.currentTarget.style.color = "#E1E0CC")}
                 onMouseLeave={(e) => (e.currentTarget.style.color = "rgba(225, 224, 204, 0.8)")}
@@ -154,7 +154,7 @@ export const ZaiqHero = () => {
                 initial={{ y: 20, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 transition={{ duration: 0.8, delay: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                className="text-xs sm:text-sm md:text-base"
+                className="text-[length:var(--fs-caption)] sm:text-[length:var(--fs-caption)] md:text-[length:var(--fs-body)]"
                 style={{ lineHeight: 1.5, color: "rgba(225, 224, 204, 0.75)" }}
               >
                 A diet plan computed from your body, not copied from a template.
@@ -170,7 +170,7 @@ export const ZaiqHero = () => {
               >
                 <Link
                   href="/auth?mode=signup"
-                  className="group inline-flex items-center gap-2 self-start rounded-full py-1 pl-5 pr-1 text-sm font-medium text-black transition-all hover:gap-3 sm:text-base"
+                  className="group inline-flex items-center gap-2 self-start rounded-full py-1 pl-5 pr-1 text-[length:var(--fs-caption)] font-medium text-black transition-all hover:gap-3 sm:text-[length:var(--fs-body)]"
                   style={{ background: "#E1E0CC" }}
                 >
                   Get started
@@ -178,7 +178,7 @@ export const ZaiqHero = () => {
                     <ArrowRight className="h-4 w-4" style={{ color: "#E1E0CC" }} />
                   </span>
                 </Link>
-                <p className="text-xs" style={{ color: "rgba(225, 224, 204, 0.55)" }}>
+                <p className="text-[length:var(--fs-caption)]" style={{ color: "rgba(225, 224, 204, 0.55)" }}>
                   Free · 2-minute setup · No credit card
                 </p>
               </motion.div>

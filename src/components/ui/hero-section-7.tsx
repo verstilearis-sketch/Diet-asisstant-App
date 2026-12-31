@@ -74,13 +74,13 @@ export function FloatingFoodHero({
         ) : null}
         <h1
           className="hero-anim font-bold leading-[1.05] tracking-[-0.03em] text-[var(--color-text)]"
-          style={{ fontSize: "clamp(2.4rem, 6vw, 4.25rem)", animationDelay: "90ms" }}
+          style={{ fontSize: 'var(--fs-display)', animationDelay: "90ms" }}
         >
           {title}
         </h1>
         <p
           className="hero-anim mx-auto mt-6 max-w-xl text-[var(--color-muted)]"
-          style={{ fontSize: "clamp(1rem, 2vw, 1.2rem)", lineHeight: 1.7, animationDelay: "180ms" }}
+          style={{ fontSize: 'var(--fs-title)', lineHeight: 1.7, animationDelay: "180ms" }}
         >
           {description}
         </p>

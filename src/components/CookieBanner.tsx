@@ -42,16 +42,16 @@ export function CookieBanner() {
         padding: '0.75rem 1rem',
       }}
     >
-      <p style={{ fontSize: '0.85rem', color: 'var(--color-muted)', margin: '0 0 0.75rem', lineHeight: 1.5 }}>
+      <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', margin: '0 0 0.75rem', lineHeight: 1.5 }}>
         We use cookies to keep you signed in and remember your preferences.
       </p>
       <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end' }}>
         <button type="button" className="btn-ghost" onClick={() => choose('declined')}
-          style={{ padding: '0.45rem 1rem', fontSize: '0.82rem', minHeight: 44 }}>
+          style={{ padding: '0.45rem 1rem', fontSize: 'var(--fs-caption)', minHeight: 44 }}>
           Decline
         </button>
         <button type="button" className="btn-primary" onClick={() => choose('accepted')}
-          style={{ padding: '0.45rem 1rem', fontSize: '0.82rem', minHeight: 44 }}>
+          style={{ padding: '0.45rem 1rem', fontSize: 'var(--fs-caption)', minHeight: 44 }}>
           Accept
         </button>
       </div>

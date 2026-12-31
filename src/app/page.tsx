@@ -73,10 +73,10 @@ export default function LandingPage() {
       <SiteNav />
 
       <OrbitHero>
-        <Link href="/auth?mode=signup" prefetch={true} onPointerDown={warmAuth} className="btn-primary" style={{ fontSize: '1rem', padding: '0.95rem 2.1rem' }}>
+        <Link href="/auth?mode=signup" prefetch={true} onPointerDown={warmAuth} className="btn-primary" style={{ fontSize: 'var(--fs-body)', padding: '0.95rem 2.1rem' }}>
           Get started <ArrowRightIcon size={17} />
         </Link>
-        <p style={{ fontSize: '0.82rem', color: 'var(--color-muted)' }}>
+        <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>
           Free · 2-minute setup · No credit card
         </p>
       </OrbitHero>
@@ -85,7 +85,7 @@ export default function LandingPage() {
       <section className="container" style={{ paddingTop: '3rem', paddingBottom: '3rem' }}>
         <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
           <div className="eyebrow">Learn more</div>
-          <h2 style={{ fontSize: '1.6rem', fontWeight: 800, letterSpacing: '-0.02em' }}>Go deeper, on your terms.</h2>
+          <h2 style={{ fontSize: 'var(--fs-title)', fontWeight: 800, letterSpacing: '-0.02em' }}>Go deeper, on your terms.</h2>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.8rem', maxWidth: 900, margin: '0 auto' }}>
           {[
@@ -95,9 +95,9 @@ export default function LandingPage() {
           ].map((c) => (
             <Link key={c.href} href={c.href} className="glass-card glass-card-hover math-fade"
               style={{ padding: '1.4rem 1.3rem', textDecoration: 'none', color: 'inherit', display: 'block' }}>
-              <div style={{ fontSize: '1rem', fontWeight: 700, marginBottom: '0.35rem' }}>{c.title}</div>
-              <div style={{ fontSize: '0.85rem', color: 'var(--color-muted)', lineHeight: 1.6, marginBottom: '0.7rem' }}>{c.desc}</div>
-              <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--color-accent)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+              <div style={{ fontSize: 'var(--fs-body)', fontWeight: 700, marginBottom: 'var(--sp-1)' }}>{c.title}</div>
+              <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6, marginBottom: '0.7rem' }}>{c.desc}</div>
+              <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, color: 'var(--color-accent)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
                 Continue <ArrowRightIcon size={15} />
               </span>
             </Link>
@@ -109,16 +109,16 @@ export default function LandingPage() {
       {/* ── CTA ─────────────────────────────────────────── */}
       <section className="container" style={{ paddingTop: '3rem', paddingBottom: '6rem' }}>
         <div className="glass-card" style={{ maxWidth: 720, margin: '0 auto', padding: '3.25rem 2rem', textAlign: 'center', borderColor: 'color-mix(in srgb, var(--color-accent) 22%, transparent)' }}>
-          <h2 style={{ fontSize: '1.9rem', marginBottom: '0.75rem' }}>See your numbers.</h2>
-          <p style={{ color: 'var(--color-muted)', marginBottom: '1.75rem', fontSize: '1rem' }}>
+          <h2 style={{ fontSize: 'var(--fs-display)', marginBottom: 'var(--sp-1)' }}>See your numbers.</h2>
+          <p style={{ color: 'var(--color-muted)', marginBottom: '1.75rem', fontSize: 'var(--fs-body)' }}>
             Answer six short steps of questions and get a plan built on your body’s math.
           </p>
-          <Link href="/auth?mode=signup" prefetch={true} onPointerDown={warmAuth} className="btn-primary" style={{ fontSize: '1rem', padding: '0.95rem 2.5rem' }}>
+          <Link href="/auth?mode=signup" prefetch={true} onPointerDown={warmAuth} className="btn-primary" style={{ fontSize: 'var(--fs-body)', padding: '0.95rem 2.5rem' }}>
             Get started <ArrowRightIcon size={17} />
           </Link>
           <div style={{ display: 'flex', gap: '1.25rem', justifyContent: 'center', marginTop: '1.5rem', flexWrap: 'wrap' }}>
             {['Free', '2-minute setup', 'No credit card'].map((t) => (
-              <span key={t} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.82rem', color: 'var(--color-muted)' }}>
+              <span key={t} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>
                 <CheckIcon size={14} /> {t}
               </span>
             ))}
@@ -133,7 +133,7 @@ export default function LandingPage() {
           <span className="brand-mark" style={{ width: 38, height: 38 }}><ZaiqIcon size={22} /></span>
           <span style={{ width: 44, height: 1, background: 'var(--color-border-strong)' }} />
         </div>
-        <p style={{ color: 'var(--color-muted)', fontSize: '0.92rem', maxWidth: 560, margin: '0 auto', lineHeight: 1.7 }}>
+        <p style={{ color: 'var(--color-muted)', fontSize: 'var(--fs-body)', maxWidth: 560, margin: '0 auto', lineHeight: 1.7 }}>
           Designed &amp; Engineered by <strong style={{ color: 'var(--color-text)' }}>Salik Lone</strong>
           <br />Real math, Real food, and an unreasonable attention to detail.
         </p>

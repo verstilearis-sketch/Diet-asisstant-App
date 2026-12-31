@@ -58,8 +58,8 @@ export function ZaiqAppPreview() {
             Tuesday, your plan
           </div>
           <div className="mb-3 flex items-baseline justify-between">
-            <h3 className="text-lg font-bold">Today&apos;s meals</h3>
-            <span className="mono text-sm font-bold" style={{ color: "var(--color-text)" }}>
+            <h3 className="text-[length:var(--fs-title)] font-bold">Today&apos;s meals</h3>
+            <span className="mono text-[length:var(--fs-caption)] font-bold" style={{ color: "var(--color-text)" }}>
               2,050 <span style={{ color: "var(--color-faint)" }}>/ 2,100 kcal</span>
             </span>
           </div>

@@ -71,8 +71,8 @@ export function BodyEnergyFlow({ bmr, tdee, target, goalLabel }: BodyEnergyFlowP
 
   return (
     <div className="glass-card card-enter" style={{ padding: '1.4rem' }}>
-      <h3 style={{ fontSize: '0.98rem', marginBottom: '0.25rem' }}>Where your calories go</h3>
-      <p style={{ fontSize: '0.82rem', color: 'var(--color-muted)', margin: '0 0 1rem' }}>
+      <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>Where your calories go</h3>
+      <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', margin: '0 0 1rem' }}>
         Your plan, visualized.
       </p>
       <div className="energy-flow-wrap" style={{ display: 'flex', gap: '1.25rem', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -112,13 +112,13 @@ export function BodyEnergyFlow({ bmr, tdee, target, goalLabel }: BodyEnergyFlowP
                 width: 26, height: 26, borderRadius: '50%', flexShrink: 0,
                 background: `${s.color}22`, color: s.color,
                 display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '0.78rem', fontWeight: 800,
+                fontSize: 'var(--fs-caption)', fontWeight: 800,
               }}>
                 {i + 1}
               </span>
               <div>
-                <div style={{ fontSize: '0.87rem', fontWeight: 700 }}>{s.title}</div>
-                <div style={{ fontSize: '0.79rem', color: 'var(--color-muted)', lineHeight: 1.55, marginTop: '0.15rem' }}>{s.text}</div>
+                <div style={{ fontSize: 'var(--fs-caption)', fontWeight: 700 }}>{s.title}</div>
+                <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.55, marginTop: '0.15rem' }}>{s.text}</div>
               </div>
             </li>
           ))}

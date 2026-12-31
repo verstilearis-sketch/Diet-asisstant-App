@@ -78,13 +78,13 @@ export default function MoodCalendar({ userId }: { userId: string }) {
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.9rem' }}>
-        <h3 style={{ fontSize: '0.98rem', margin: 0 }}>Mood calendar</h3>
+        <h3 style={{ fontSize: 'var(--fs-body)', margin: 0 }}>Mood calendar</h3>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
           <button type="button" aria-label="Previous month" onClick={() => shiftMonth(-1)}
             style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-muted)', padding: '0.3rem' }}>
             <ChevronDownIcon size={16} style={{ transform: 'rotate(90deg)' } as React.CSSProperties} />
           </button>
-          <span style={{ fontSize: '0.85rem', fontWeight: 650, minWidth: 110, textAlign: 'center' }}>
+          <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 650, minWidth: 110, textAlign: 'center' }}>
             {MONTHS[viewM]} {viewY}
           </span>
           <button type="button" aria-label="Next month" onClick={() => shiftMonth(1)} disabled={isCurrentMonth}
@@ -96,7 +96,7 @@ export default function MoodCalendar({ userId }: { userId: string }) {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '0.3rem' }}>
         {DOWS.map((d) => (
-          <div key={d} style={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--color-faint)', textAlign: 'center', padding: '0.2rem 0' }}>
+          <div key={d} style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, color: 'var(--color-faint)', textAlign: 'center', padding: '0.2rem 0' }}>
             {d}
           </div>
         ))}
@@ -117,7 +117,7 @@ export default function MoodCalendar({ userId }: { userId: string }) {
                 borderColor: isSelected ? 'var(--color-accent)' : 'var(--color-border)',
                 color: c.inMonth ? 'var(--color-text)' : 'var(--color-faint)',
                 opacity: c.inMonth ? 1 : 0.35,
-                fontSize: meta ? '1.05rem' : '0.78rem',
+                fontSize: meta ? 'var(--fs-body)' : 'var(--fs-caption)',
                 fontWeight: isToday ? 800 : 500,
                 cursor: c.inMonth ? 'pointer' : 'default',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -131,7 +131,7 @@ export default function MoodCalendar({ userId }: { userId: string }) {
         })}
       </div>
 
-      <div style={{ marginTop: '0.9rem', fontSize: '0.82rem', color: 'var(--color-muted)', minHeight: '1.4em' }}>
+      <div style={{ marginTop: '0.9rem', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', minHeight: '1.4em' }}>
         {selectedMeta ? (
           <span>On <strong style={{ color: 'var(--color-text)' }}>{selected}</strong> you felt <strong style={{ color: selectedMeta.color }}>{selectedMeta.label}</strong> {selectedMeta.emoji}</span>
         ) : (
@@ -141,7 +141,7 @@ export default function MoodCalendar({ userId }: { userId: string }) {
 
       <div style={{ display: 'flex', gap: '0.8rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
         {Object.values(MOOD_META).map((m) => (
-          <span key={m.label} style={{ fontSize: '0.72rem', color: 'var(--color-faint)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+          <span key={m.label} style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
             {m.emoji} {m.label}
           </span>
         ))}

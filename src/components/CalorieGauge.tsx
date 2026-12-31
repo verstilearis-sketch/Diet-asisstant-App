@@ -71,9 +71,9 @@ export function CalorieGauge({ consumed, goal }: { consumed: number; goal: numbe
         />
       </svg>
       <div style={{ marginTop: '-3.4rem' }}>
-        <div style={{ fontSize: '1.9rem', fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.1 }}>
+        <div style={{ fontSize: 'var(--fs-display)', fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.1 }}>
           <CountUp value={consumed} />
-          <span style={{ fontSize: '0.95rem', fontWeight: 650, color: 'var(--color-muted)' }}> / {goal.toLocaleString('en-IN')} kcal</span>
+          <span style={{ fontSize: 'var(--fs-body)', fontWeight: 650, color: 'var(--color-muted)' }}> / {goal.toLocaleString('en-IN')} kcal</span>
         </div>
         <div className="metric-label" style={{ marginTop: '0.2rem' }}>
           {Math.round(pct * 100)}% of today&apos;s target

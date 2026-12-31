@@ -153,7 +153,7 @@ function CallbackHandler() {
             <AlertIcon size={16} /> {error}
           </div>
           {debug && (
-            <p style={{ fontSize: '0.72rem', color: 'var(--color-faint)', fontFamily: 'monospace', wordBreak: 'break-all', marginBottom: '1.25rem', textAlign: 'left' }}>
+            <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)', fontFamily: 'monospace', wordBreak: 'break-all', marginBottom: '1.25rem', textAlign: 'left' }}>
               Detail: {debug}
             </p>
           )}

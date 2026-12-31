@@ -19,10 +19,10 @@ export default function NotFound() {
         <div style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'center' }}>
           <ZaiqIcon size={56} />
         </div>
-        <h1 style={{ fontSize: 'clamp(2rem, 5vw, 3rem)', marginBottom: '0.75rem', color: 'var(--color-text)' }}>
+        <h1 style={{ fontSize: 'var(--fs-display)', marginBottom: 'var(--sp-1)', color: 'var(--color-text)' }}>
           Page not found
         </h1>
-        <p style={{ color: 'var(--color-muted)', fontSize: '0.95rem', lineHeight: 1.6, marginBottom: '2rem' }}>
+        <p style={{ color: 'var(--color-muted)', fontSize: 'var(--fs-body)', lineHeight: 1.6, marginBottom: 'var(--sp-6)' }}>
           This page wandered off the meal plan. Let&apos;s get you back on track.
         </p>
         <Link

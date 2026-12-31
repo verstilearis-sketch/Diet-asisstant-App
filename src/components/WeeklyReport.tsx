@@ -129,24 +129,24 @@ export function WeeklyReport({
   return (
     <div className="glass-card" style={{ padding: '1.4rem', gridColumn: '1 / -1' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.1rem' }}>
-        <h3 style={{ fontSize: '0.98rem', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0 }}>
+        <h3 style={{ fontSize: 'var(--fs-body)', display: 'flex', alignItems: 'center', gap: 'var(--sp-1)', margin: 0 }}>
           <BarChartIcon size={17} style={{ color: 'var(--color-accent)' }} /> Your week
         </h3>
-        <span style={{ fontSize: '0.75rem', color: 'var(--color-faint)' }}>{rangeLabel}</span>
+        <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)' }}>{rangeLabel}</span>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '0.7rem', marginBottom: '1.2rem' }}>
         {tiles.map((t, i) => (
           <div key={t.label} className={`tile ${['tile-sky', 'tile-mint', 'tile-lemon', 'tile-coral'][i % 4]}`} style={{ borderRadius: '0.9rem', padding: '0.8rem 0.9rem' }}>
-            <div style={{ fontSize: '1.25rem', fontWeight: 800, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>{t.value}</div>
-            <div style={{ fontSize: '0.72rem', fontWeight: 700, marginTop: '0.15rem' }}>{t.label}</div>
-            <div style={{ fontSize: '0.7rem', color: 'var(--color-muted)' }}>{t.sub}</div>
+            <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>{t.value}</div>
+            <div style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, marginTop: 'var(--sp-1)' }}>{t.label}</div>
+            <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>{t.sub}</div>
           </div>
         ))}
       </div>
 
       <div style={{ marginBottom: '1.1rem' }}>
-        <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--color-muted)', marginBottom: '0.5rem' }}>
+        <div style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, color: 'var(--color-muted)', marginBottom: '0.5rem' }}>
           Daily intake vs target
         </div>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.45rem', height: 96 }}>
@@ -167,19 +167,19 @@ export function WeeklyReport({
                     opacity: d.tracked ? 1 : 0.45,
                   }}
                 />
-                <span style={{ fontSize: '0.68rem', color: 'var(--color-muted)', fontWeight: 600 }}>{d.label}</span>
+                <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', fontWeight: 600 }}>{d.label}</span>
               </div>
             );
           })}
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.3rem' }}>
-          <span style={{ fontSize: '0.68rem', color: 'var(--color-faint)' }}>
+          <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)' }}>
             Target {targetKcal.toLocaleString('en-IN')} kcal/day
           </span>
         </div>
       </div>
 
-      <p style={{ fontSize: '0.86rem', color: 'var(--color-muted)', lineHeight: 1.65, margin: 0, paddingTop: '0.9rem', borderTop: '1px solid var(--color-border)' }}>
+      <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, margin: 0, paddingTop: '0.9rem', borderTop: '1px solid var(--color-border)' }}>
         {verdict(s, targetKcal, goal)}
         {s.weightChange != null && s.weightChange !== 0 && (
           <> Your scale moved <strong style={{ color: 'var(--color-text)' }}>{s.weightChange > 0 ? '+' : ''}{s.weightChange} kg</strong> across the week.</>

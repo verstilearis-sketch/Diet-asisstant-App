@@ -69,7 +69,7 @@ export function ChipSelectWithOther({
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addOther(); } }}
           />
           <MicButton value={otherText} onValue={setOtherText} label={`Dictate: ${label}`} />
-          <button type="button" className="btn-primary" style={{ padding: '0.6rem 1.1rem', fontSize: '0.85rem' }}
+          <button type="button" className="btn-primary" style={{ padding: '0.6rem 1.1rem', fontSize: 'var(--fs-caption)' }}
             onClick={addOther}>
             Add
           </button>

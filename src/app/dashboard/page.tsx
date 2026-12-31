@@ -1044,12 +1044,12 @@ export default function DashboardPage() {
       {/* ── Header ────────────────────────────────────── */}
         <div className="fade-in-up" style={{ marginBottom: '1.5rem' }}>
           <div>
-            <h1 style={{ fontSize: 'clamp(1.4rem, 2.8vw, 1.9rem)', marginBottom: '0.3rem' }}>
+            <h1 style={{ fontSize: 'var(--fs-display)', marginBottom: 'var(--sp-1)' }}>
               {firstName ? `${firstName}'s ${GOAL_LABELS[profile.goal] || 'nutrition'} plan` : `Your ${GOAL_LABELS[profile.goal] || 'nutrition'} plan`}
             </h1>
-            <p style={{ color: 'var(--color-muted)', fontSize: '0.9rem', maxWidth: 640 }}>{plan.summary.split('\n')[0]}</p>
+            <p style={{ color: 'var(--color-muted)', fontSize: 'var(--fs-caption)', maxWidth: 640 }}>{plan.summary.split('\n')[0]}</p>
             {savedPlan?.createdAt && (
-              <p style={{ color: 'var(--color-faint)', fontSize: '0.75rem', marginTop: '0.4rem' }}>
+              <p style={{ color: 'var(--color-faint)', fontSize: 'var(--fs-caption)', marginTop: 'var(--sp-1)' }}>
                 Last updated {new Date(savedPlan.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
               </p>
             )}
@@ -1060,18 +1060,18 @@ export default function DashboardPage() {
         {activeTab === 'home' && (
           <div className="fade-in-up" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div>
-              <h2 style={{ fontSize: 'clamp(1.3rem, 2.6vw, 1.7rem)', marginBottom: '0.2rem' }}>
+              <h2 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>
                 {dayGreeting}{firstName ? `, ${firstName}` : ''}
               </h2>
-              <p style={{ color: 'var(--color-muted)', fontSize: '0.9rem' }}>{todayLabel} · {GOAL_LABELS[profile.goal] || 'Your nutrition'} plan</p>
+              <p style={{ color: 'var(--color-muted)', fontSize: 'var(--fs-caption)' }}>{todayLabel} · {GOAL_LABELS[profile.goal] || 'Your nutrition'} plan</p>
             </div>
             {captureButtons}
 
             {pendingOccasion && (
               <section className="glass-card fade-in-up" style={{ padding: '1.25rem 1.4rem' }} aria-label="Occasion check">
                 <div className="eyebrow">A quick check</div>
-                <h3 style={{ fontSize: '1.05rem', margin: '0.35rem 0 0.5rem' }}>{confirmPrompt(pendingOccasion)}</h3>
-                <p style={{ fontSize: '0.88rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.9rem' }}>
+                <h3 style={{ fontSize: 'var(--fs-body)', margin: '0.35rem 0 0.5rem' }}>{confirmPrompt(pendingOccasion)}</h3>
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.9rem' }}>
                   {pendingOccasion.blurb} Zaiq only adapts your plan if you say yes.
                 </p>
                 <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
@@ -1089,7 +1089,7 @@ export default function DashboardPage() {
                   </button>
                 </div>
                 {plan.festivalMode?.festivalId === pendingOccasion.festivalId && (
-                  <ul style={{ margin: '0.9rem 0 0', paddingLeft: '1.1rem', fontSize: '0.86rem', color: 'var(--color-muted)', lineHeight: 1.65 }}>
+                  <ul style={{ margin: '0.9rem 0 0', paddingLeft: '1.1rem', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65 }}>
                     {occasionGuidance(pendingOccasion).map((tip) => <li key={tip}>{tip}</li>)}
                   </ul>
                 )}
@@ -1123,11 +1123,11 @@ export default function DashboardPage() {
               <div className="glass-card fade-in-up" style={{ padding: '1.1rem 1.25rem', borderLeft: '3px solid var(--color-accent)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginBottom: '0.45rem' }}>
                   <span className="badge badge-green">Target adapted</span>
-                  <span style={{ fontSize: '0.76rem', color: 'var(--color-faint)' }}>
+                  <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)' }}>
                     {new Date(plan.adaptiveTarget.adjustedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
                   </span>
                 </div>
-                <p style={{ fontSize: '0.86rem', color: 'var(--color-muted)', lineHeight: 1.65, margin: 0 }}>
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, margin: 0 }}>
                   {plan.adaptiveTarget.reason}
                 </p>
               </div>
@@ -1136,7 +1136,7 @@ export default function DashboardPage() {
             {!plan.adaptiveTarget && adaptation?.status === 'not-enough-data' && (adaptation.daysLogged ?? 0) >= 2 && (
               <div className="glass-card fade-in-up" style={{ padding: '1rem 1.25rem', display: 'flex', gap: '0.8rem', alignItems: 'flex-start' }}>
                 <span style={{ color: 'var(--color-muted)', marginTop: '0.1rem', flexShrink: 0 }}><BulbIcon size={18} /></span>
-                <p style={{ fontSize: '0.86rem', color: 'var(--color-muted)', lineHeight: 1.6, margin: 0 }}>
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6, margin: 0 }}>
                   <strong style={{ color: 'var(--color-text)' }}>Adaptive targets unlock soon.</strong>{' '}
                   Keep logging your meals{(adaptation.weighIns ?? 0) < 2 ? ' and weigh yourself a couple of times' : ''} — with about a week of data, your calorie target starts learning from your real progress.
                 </p>
@@ -1145,7 +1145,7 @@ export default function DashboardPage() {
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}>
               <div className="glass-card" style={{ padding: '1.4rem' }}>
-                <h3 style={{ marginBottom: '1.1rem', fontSize: '0.98rem' }}>Your profile</h3>
+                <h3 style={{ marginBottom: '1.1rem', fontSize: 'var(--fs-body)' }}>Your profile</h3>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.9rem' }}>
                   {[
                     { l: 'Age', v: effectiveAge(profile) ? `${effectiveAge(profile)} yrs` : '—' },
@@ -1156,7 +1156,7 @@ export default function DashboardPage() {
                     { l: 'Activity', v: activityLabel || '—' },
                   ].map((f) => (
                     <div key={f.l}>
-                      <div style={{ fontSize: '1.05rem', fontWeight: 750 }}>{f.v}</div>
+                      <div style={{ fontSize: 'var(--fs-body)', fontWeight: 750 }}>{f.v}</div>
                       <div className="metric-label" style={{ marginTop: '0.15rem' }}>{f.l}</div>
                     </div>
                   ))}
@@ -1164,8 +1164,8 @@ export default function DashboardPage() {
                 {targetW && targetW !== profile.weightKg && (
                   <div style={{ marginTop: '1.2rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.5rem' }}>
-                      <span style={{ fontSize: '0.85rem', fontWeight: 650 }}>Target: {targetW} kg</span>
-                      <span style={{ fontSize: '0.78rem', color: 'var(--color-muted)' }}>{journeyLabel}</span>
+                      <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 650 }}>Target: {targetW} kg</span>
+                      <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>{journeyLabel}</span>
                     </div>
                     <div className="progress-bar-track" style={{ height: 8 }}>
                       <div className="progress-bar-fill" style={{ width: `${journeyPct}%` }} />
@@ -1192,29 +1192,29 @@ export default function DashboardPage() {
               />
 
               <div className="glass-card" style={{ padding: '1.4rem' }}>
-                <h3 style={{ marginBottom: '0.6rem', fontSize: '0.98rem' }}>Today's progress</h3>
+                <h3 style={{ marginBottom: '0.6rem', fontSize: 'var(--fs-body)' }}>Today's progress</h3>
                 <div style={{ marginBottom: '1.1rem' }}>
                   <CalorieGauge consumed={calsConsumed} goal={calcs.dailyCalorieGoal} />
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem', marginBottom: '1.2rem' }}>
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-                      <span style={{ fontSize: '0.85rem', color: 'var(--color-muted)' }}>Calories</span>
-                      <span style={{ fontSize: '0.85rem', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{calsConsumed} / {calcs.dailyCalorieGoal} kcal</span>
+                      <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>Calories</span>
+                      <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{calsConsumed} / {calcs.dailyCalorieGoal} kcal</span>
                     </div>
                     <div className="progress-bar-track" style={{ height: 7 }}>
                       <div className="progress-bar-fill" style={{ width: `${caloriePct}%` }} />
                     </div>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.85rem', color: 'var(--color-muted)' }}>Water</span>
-                    <span style={{ fontSize: '0.85rem', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{formatWater(dailyLog.waterLiters, waterUnit)} / {formatWater(calcs.waterLiters, waterUnit)}</span>
+                    <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>Water</span>
+                    <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{formatWater(dailyLog.waterLiters, waterUnit)} / {formatWater(calcs.waterLiters, waterUnit)}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.85rem', color: 'var(--color-muted)' }}>Exercise</span>
+                    <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>Exercise</span>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
                       {burnedToday > 0 && (
-                        <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--color-accent)', fontVariantNumeric: 'tabular-nums' }}>
+                        <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, color: 'var(--color-accent)', fontVariantNumeric: 'tabular-nums' }}>
                           −{burnedToday} kcal
                         </span>
                       )}
@@ -1222,8 +1222,8 @@ export default function DashboardPage() {
                     </span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.85rem', color: 'var(--color-muted)' }}>Meals logged</span>
-                    <span style={{ fontSize: '0.85rem', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{mealsDoneCount} / 5</span>
+                    <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>Meals logged</span>
+                    <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{mealsDoneCount} / 5</span>
                   </div>
                 </div>
                 <button className="btn-primary" onClick={() => setActiveTab('tracker')} style={{ width: '100%' }}>
@@ -1244,49 +1244,49 @@ export default function DashboardPage() {
             {/* ── Weekly review ──────────────────────────────── */}
             <div className="glass-card fade-in-up delay-100" style={{ padding: '1.4rem', marginBottom: '1rem' }}>
               <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '0.3rem', flexWrap: 'wrap', gap: '0.4rem' }}>
-                <h3 style={{ fontSize: '0.98rem' }}>Your week, decoded</h3>
-                <span style={{ fontSize: '0.76rem', color: 'var(--color-faint)' }}>Last 7 days</span>
+                <h3 style={{ fontSize: 'var(--fs-body)' }}>Your week, decoded</h3>
+                <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)' }}>Last 7 days</span>
               </div>
               {!weeklyReview.enoughData ? (
-                <p style={{ fontSize: '0.86rem', color: 'var(--color-muted)', lineHeight: 1.65, margin: '0.5rem 0 0' }}>
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, margin: '0.5rem 0 0' }}>
                   {weeklyReview.tweak}
                 </p>
               ) : (
                 <>
-                  <p style={{ fontSize: '0.92rem', fontWeight: 700, margin: '0.4rem 0 1rem' }}>{weeklyReview.headline}</p>
+                  <p style={{ fontSize: 'var(--fs-body)', fontWeight: 700, margin: '0.4rem 0 1rem' }}>{weeklyReview.headline}</p>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '0.9rem', marginBottom: '1.1rem' }}>
                     <div>
-                      <div style={{ fontSize: '1.35rem', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{weeklyReview.adherencePct}%</div>
+                      <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{weeklyReview.adherencePct}%</div>
                       <div className="metric-label" style={{ marginTop: '0.15rem' }}>On plan</div>
                     </div>
                     <div>
-                      <div style={{ fontSize: '1.35rem', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{weeklyReview.avgIntake.toLocaleString('en-IN')}</div>
+                      <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{weeklyReview.avgIntake.toLocaleString('en-IN')}</div>
                       <div className="metric-label" style={{ marginTop: '0.15rem' }}>Avg kcal / day</div>
                     </div>
                     <div>
-                      <div style={{ fontSize: '1.35rem', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{weeklyReview.avgProteinG}g</div>
+                      <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{weeklyReview.avgProteinG}g</div>
                       <div className="metric-label" style={{ marginTop: '0.15rem' }}>Avg protein</div>
                     </div>
                     <div>
-                      <div style={{ fontSize: '1.35rem', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
+                      <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
                         {weeklyReview.weightChangeKg === null ? '—' : `${weeklyReview.weightChangeKg > 0 ? '+' : ''}${weeklyReview.weightChangeKg} kg`}
                       </div>
                       <div className="metric-label" style={{ marginTop: '0.15rem' }}>Weight change</div>
                     </div>
                     <div>
-                      <div style={{ fontSize: '1.35rem', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{weeklyReview.exerciseDays}</div>
+                      <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{weeklyReview.exerciseDays}</div>
                       <div className="metric-label" style={{ marginTop: '0.15rem' }}>Active days</div>
                     </div>
                     {weeklyReview.bestDay && (
                       <div>
-                        <div style={{ fontSize: '1.05rem', fontWeight: 800 }}>{weeklyReview.bestDay.label}</div>
+                        <div style={{ fontSize: 'var(--fs-body)', fontWeight: 800 }}>{weeklyReview.bestDay.label}</div>
                         <div className="metric-label" style={{ marginTop: '0.15rem' }}>Best day</div>
                       </div>
                     )}
                   </div>
                   <div style={{ background: 'var(--color-accent-soft)', borderRadius: '0.8rem', padding: '0.9rem 1.1rem', display: 'flex', gap: '0.7rem', alignItems: 'flex-start' }}>
                     <span style={{ color: 'var(--color-accent)', marginTop: '0.1rem', flexShrink: 0 }}><BulbIcon size={17} /></span>
-                    <p style={{ fontSize: '0.85rem', lineHeight: 1.65, margin: 0 }}>
+                    <p style={{ fontSize: 'var(--fs-caption)', lineHeight: 1.65, margin: 0 }}>
                       <strong>One tweak for next week: </strong>{weeklyReview.tweak}
                     </p>
                   </div>
@@ -1294,22 +1294,22 @@ export default function DashboardPage() {
                     <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--color-border)' }}>
                       {learnings ? (
                         <>
-                          <p style={{ fontSize: '0.86rem', fontWeight: 700, margin: '0 0 0.6rem' }}>Here's what I learned about your taste:</p>
-                          <ul style={{ margin: '0 0 0.8rem', paddingLeft: '1.1rem', fontSize: '0.84rem', color: 'var(--color-muted)', lineHeight: 1.7 }}>
+                          <p style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, margin: '0 0 0.6rem' }}>Here's what I learned about your taste:</p>
+                          <ul style={{ margin: '0 0 0.8rem', paddingLeft: '1.1rem', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.7 }}>
                             {learnings.map((l, i) => <li key={i}>{l}</li>)}
                           </ul>
-                          <button type="button" className="btn-ghost" onClick={() => setLearnings(null)} style={{ padding: '0.4rem 0.9rem', fontSize: '0.8rem' }}>
+                          <button type="button" className="btn-ghost" onClick={() => setLearnings(null)} style={{ padding: '0.4rem 0.9rem', fontSize: 'var(--fs-caption)' }}>
                             Got it
                           </button>
                         </>
                       ) : (
                         <>
-                          <p style={{ fontSize: '0.84rem', color: 'var(--color-muted)', lineHeight: 1.65, margin: '0 0 0.7rem' }}>
+                          <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, margin: '0 0 0.7rem' }}>
                             I've been watching what you swap and skip. Ready for a week built around what you actually like?
                           </p>
                           <button
                             type="button" className="btn-primary" onClick={handleSmartWeek} disabled={learnBusy}
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.2rem', fontSize: '0.86rem' }}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.2rem', fontSize: 'var(--fs-caption)' }}
                           >
                             {learnBusy && <div className="spinner" style={{ width: 15, height: 15, borderWidth: 2 }} />}
                             {learnBusy ? 'Learning your taste…' : 'Start next week smarter'}
@@ -1325,18 +1325,18 @@ export default function DashboardPage() {
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}>
             <div className="glass-card" style={{ padding: '1.4rem' }}>
-              <h3 style={{ marginBottom: '1rem', fontSize: '0.98rem' }}>Macro breakdown</h3>
+              <h3 style={{ marginBottom: '1rem', fontSize: 'var(--fs-body)' }}>Macro breakdown</h3>
               <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
                 <MacroDonut data={macroData} />
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
                   {macroData.map((m) => (
                     <div key={m.name}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.3rem' }}>
-                        <span style={{ fontSize: '0.85rem', display: 'inline-flex', alignItems: 'center', gap: '0.45rem', color: 'var(--color-muted)' }}>
+                        <span style={{ fontSize: 'var(--fs-caption)', display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-1)', color: 'var(--color-muted)' }}>
                           <span style={{ width: 9, height: 9, borderRadius: '50%', background: m.color, display: 'inline-block' }} />
                           {m.name}
                         </span>
-                        <span style={{ fontSize: '0.88rem', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{m.value}g</span>
+                        <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{m.value}g</span>
                       </div>
                       <div className="progress-bar-track" style={{ height: 5 }}>
                         <div className="progress-bar-fill" style={{ width: `${Math.round((m.value / (calcs.proteinG + calcs.carbsG + calcs.fatG)) * 100)}%`, background: m.color }} />
@@ -1348,28 +1348,28 @@ export default function DashboardPage() {
             </div>
 
             <div className="glass-card" style={{ padding: '1.4rem' }}>
-              <h3 style={{ marginBottom: '1.1rem', fontSize: '0.98rem' }}>Key stats</h3>
+              <h3 style={{ marginBottom: '1.1rem', fontSize: 'var(--fs-body)' }}>Key stats</h3>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.7rem' }}>
                 <div className="tile tile-sky">
-                  <div style={{ fontSize: '1.65rem', fontWeight: 800, letterSpacing: '-0.03em' }}>
+                  <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, letterSpacing: '-0.03em' }}>
                     <CountUp value={calcs.bmi} decimals={1} />
                   </div>
                   <div className="metric-label" style={{ marginTop: '0.15rem' }}>BMI · {calcs.bmiCategory}</div>
                 </div>
                 <div className="tile tile-mint">
-                  <div style={{ fontSize: '1.65rem', fontWeight: 800, letterSpacing: '-0.03em' }}>
+                  <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, letterSpacing: '-0.03em' }}>
                     <CountUp value={calcs.dailyCalorieGoal} />
                   </div>
                   <div className="metric-label" style={{ marginTop: '0.15rem' }}>Daily calories</div>
                 </div>
                 <div className="tile tile-lemon">
-                  <div style={{ fontSize: '1.65rem', fontWeight: 800, letterSpacing: '-0.03em' }}>
+                  <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, letterSpacing: '-0.03em' }}>
                     <CountUp value={Math.abs(calcs.weeklyWeightChangeKg)} decimals={2} />
                   </div>
                   <div className="metric-label" style={{ marginTop: '0.15rem' }}>kg / week {profile.goal === 'lose_weight' ? 'loss' : 'gain'}</div>
                 </div>
                 <div className="tile tile-coral">
-                  <div style={{ fontSize: '1.65rem', fontWeight: 800, letterSpacing: '-0.03em' }}>
+                  <div style={{ fontSize: 'var(--fs-title)', fontWeight: 800, letterSpacing: '-0.03em' }}>
                     {waterUnit === 'glasses'
                       ? <CountUp value={litersToGlasses(calcs.waterLiters)} decimals={1} suffix=" glasses" />
                       : <CountUp value={calcs.waterLiters} decimals={1} suffix="L" />}
@@ -1387,7 +1387,7 @@ export default function DashboardPage() {
             />
 
             <div className="glass-card" style={{ padding: '1.4rem', gridColumn: '1 / -1' }}>
-              <h3 style={{ marginBottom: '0.9rem', fontSize: '0.98rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <h3 style={{ marginBottom: '0.9rem', fontSize: 'var(--fs-body)', display: 'flex', alignItems: 'center', gap: 'var(--sp-1)' }}>
                 <BulbIcon size={17} style={{ color: 'var(--color-accent)' }} /> Top tips
               </h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
@@ -1401,11 +1401,11 @@ export default function DashboardPage() {
                         width: 24, height: 24, borderRadius: '50%', flexShrink: 0,
                         background: 'var(--color-accent-soft)', color: 'var(--color-accent)',
                         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                        fontSize: '0.75rem', fontWeight: 800,
+                        fontSize: 'var(--fs-caption)', fontWeight: 800,
                       }}>
                         {i + 1}
                       </span>
-                      <span style={{ fontSize: '0.87rem', lineHeight: 1.55 }}>{text}</span>
+                      <span style={{ fontSize: 'var(--fs-caption)', lineHeight: 1.55 }}>{text}</span>
                     </div>
                   );
                 })}
@@ -1432,17 +1432,17 @@ export default function DashboardPage() {
               onBarcode={() => setScanOpen(true)}
             />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '0.82rem', color: 'var(--color-muted)' }}>
+              <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>
                 Cooking from: <strong style={{ color: 'var(--color-text)' }}>{({ kashmir: 'Kashmir', 'north-india': 'North India', 'south-india': 'South India', 'east-india': 'East India', 'west-india': 'West India', global: 'Global' } as Record<string, string>)[detectRegion(profile.location)] ?? 'Global'}</strong>
                 {profile.location ? ` · ${profile.location}` : ' · no location set'}
               </span>
-              <button type="button" className="btn-secondary" onClick={handleShuffleWeek} disabled={shuffleBusy} style={{ padding: '0.5rem 1rem', fontSize: '0.85rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+              <button type="button" className="btn-secondary" onClick={handleShuffleWeek} disabled={shuffleBusy} style={{ padding: '0.5rem 1rem', fontSize: 'var(--fs-caption)', display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-1)' }}>
                 <RefreshIcon />
                 {shuffleBusy ? 'Shuffling…' : 'Shuffle week'}
               </button>
             </div>
             {shuffleError && (
-              <div style={{ fontSize: '0.85rem', color: '#b3261e', background: '#fdecea', borderRadius: 8, padding: '0.6rem 0.8rem', marginBottom: '0.75rem' }}>
+              <div style={{ fontSize: 'var(--fs-caption)', color: '#b3261e', background: '#fdecea', borderRadius: 8, padding: '0.6rem 0.8rem', marginBottom: '0.75rem' }}>
                 {shuffleError}
               </div>
             )}
@@ -1458,8 +1458,8 @@ export default function DashboardPage() {
             </div>
 
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '1rem' }}>
-              <h3 style={{ fontSize: '1.05rem' }}>{selectedDayPlan.day}</h3>
-              <span style={{ fontSize: '0.85rem', color: 'var(--color-muted)' }}>
+              <h3 style={{ fontSize: 'var(--fs-body)' }}>{selectedDayPlan.day}</h3>
+              <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>
                 <strong style={{ color: 'var(--color-text)', fontVariantNumeric: 'tabular-nums' }}>{selectedDayPlan.totalCalories}</strong> kcal total
               </span>
             </div>
@@ -1501,20 +1501,20 @@ export default function DashboardPage() {
           <div className="fade-in-up" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem', alignItems: 'start' }}>
             <div style={{ gridColumn: '1 / -1' }}>{captureButtons}</div>
             <div className="glass-card" style={{ padding: '1.4rem' }}>
-              <h3 style={{ marginBottom: '0.25rem', fontSize: '0.98rem' }}>Today's calories</h3>
-              <p style={{ fontSize: '0.8rem', color: 'var(--color-muted)', marginBottom: '1rem' }}>Based on meals you've logged</p>
-              <div style={{ fontSize: '2.4rem', fontWeight: 800, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>
+              <h3 style={{ marginBottom: '0.25rem', fontSize: 'var(--fs-body)' }}>Today's calories</h3>
+              <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', marginBottom: 'var(--sp-2)' }}>Based on meals you've logged</p>
+              <div style={{ fontSize: 'var(--fs-display)', fontWeight: 800, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>
                 {draftCalsConsumed}
-                <span style={{ fontSize: '0.95rem', color: 'var(--color-muted)', fontWeight: 500 }}> / {calcs.dailyCalorieGoal} kcal</span>
+                <span style={{ fontSize: 'var(--fs-body)', color: 'var(--color-muted)', fontWeight: 500 }}> / {calcs.dailyCalorieGoal} kcal</span>
               </div>
               <div className="progress-bar-track" style={{ marginTop: '1rem', height: 10 }}>
                 <div className="progress-bar-fill" style={{ width: `${draftCaloriePct}%` }} />
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.4rem', fontSize: '0.78rem', color: 'var(--color-muted)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.4rem', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>
                 <span>{draftCaloriePct}% of target</span>
                 <span>{calcs.dailyCalorieGoal - draftCalsConsumed} kcal remaining</span>
               </div>
-              <div style={{ marginTop: '1rem', paddingTop: '0.9rem', borderTop: '1px solid var(--color-border)', display: 'flex', flexDirection: 'column', gap: '0.45rem', fontSize: '0.85rem' }}>
+              <div style={{ marginTop: '1rem', paddingTop: '0.9rem', borderTop: '1px solid var(--color-border)', display: 'flex', flexDirection: 'column', gap: '0.45rem', fontSize: 'var(--fs-caption)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span style={{ color: 'var(--color-muted)' }}>Eaten</span>
                   <strong style={{ fontVariantNumeric: 'tabular-nums' }}>{draftCalsConsumed} kcal</strong>
@@ -1531,7 +1531,7 @@ export default function DashboardPage() {
             </div>
 
             <div className="glass-card" style={{ padding: '1.4rem' }}>
-              <h3 style={{ marginBottom: '1rem', fontSize: '0.98rem' }}>Log meals</h3>
+              <h3 style={{ marginBottom: '1rem', fontSize: 'var(--fs-body)' }}>Log meals</h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                 {MEAL_META.map((meta, i) => {
                   const meal = selectedDayPlan[meta.key];
@@ -1552,8 +1552,8 @@ export default function DashboardPage() {
                         {done && <CheckIcon size={13} />}
                       </span>
                       <span style={{ flex: 1 }}>
-                        <span style={{ display: 'block', fontWeight: 600, fontSize: '0.9rem' }}>{meta.label}</span>
-                        <span style={{ display: 'block', fontSize: '0.76rem', color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                        <span style={{ display: 'block', fontWeight: 600, fontSize: 'var(--fs-caption)' }}>{meta.label}</span>
+                        <span style={{ display: 'block', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums' }}>
                           {meal.calories} kcal
                         </span>
                       </span>
@@ -1564,8 +1564,8 @@ export default function DashboardPage() {
             </div>
 
             <div className="glass-card" style={{ padding: '1.4rem' }}>
-              <h3 style={{ marginBottom: '0.25rem', fontSize: '0.98rem' }}>Log what you ate</h3>
-              <p style={{ fontSize: '0.8rem', color: 'var(--color-muted)', marginBottom: '1rem' }}>
+              <h3 style={{ marginBottom: '0.25rem', fontSize: 'var(--fs-body)' }}>Log what you ate</h3>
+              <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', marginBottom: 'var(--sp-2)' }}>
                 Anything off-plan — describe it and we'll estimate the nutrition
               </p>
               <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
@@ -1589,13 +1589,13 @@ export default function DashboardPage() {
                 </button>
               </div>
               {extraBusy && (
-                <p style={{ fontSize: '0.8rem', color: 'var(--color-muted)', marginBottom: '0.6rem' }}>
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', marginBottom: 'var(--sp-1)' }}>
                   {photoStatus ?? 'Analyzing your meal…'}
                 </p>
               )}
               {extraError && (
-                <p style={{ fontSize: '0.82rem', color: 'var(--color-danger)', marginBottom: '0.75rem' }}>
-                  {extraError} — <button type="button" className="btn-ghost" style={{ padding: '0.15rem 0.5rem', fontSize: '0.8rem' }} onClick={handleEstimateMeal}>Try again</button>
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-danger)', marginBottom: 'var(--sp-1)' }}>
+                  {extraError} — <button type="button" className="btn-ghost" style={{ padding: '0.15rem 0.5rem', fontSize: 'var(--fs-caption)' }} onClick={handleEstimateMeal}>Try again</button>
                 </p>
               )}
               {photoVerdict && (() => {
@@ -1609,22 +1609,22 @@ export default function DashboardPage() {
                   <div style={{ background: styles.bg, border: `1px solid ${styles.border}`, borderRadius: '0.8rem', padding: '0.9rem 1rem', marginBottom: '0.75rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
                       <span style={{ width: 10, height: 10, borderRadius: '50%', background: styles.color, flexShrink: 0 }} />
-                      <span style={{ fontWeight: 750, fontSize: '0.9rem', color: styles.color }}>{styles.label}</span>
+                      <span style={{ fontWeight: 750, fontSize: 'var(--fs-caption)', color: styles.color }}>{styles.label}</span>
                     </div>
-                    <div style={{ fontSize: '0.86rem', fontWeight: 650, marginBottom: '0.15rem' }}>{m.name}</div>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums', marginBottom: photoVerdict.verdictWhy ? '0.45rem' : '0.6rem' }}>
+                    <div style={{ fontSize: 'var(--fs-caption)', fontWeight: 650, marginBottom: 'var(--sp-1)' }}>{m.name}</div>
+                    <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums', marginBottom: photoVerdict.verdictWhy ? '0.45rem' : '0.6rem' }}>
                       ~{m.calories} kcal · P {m.proteinG}g · C {m.carbsG}g · F {m.fatG}g · photo estimate
                     </div>
                     {photoVerdict.verdictWhy && (
-                      <p style={{ fontSize: '0.83rem', lineHeight: 1.6, color: 'var(--color-text)', margin: '0 0 0.7rem' }}>
+                      <p style={{ fontSize: 'var(--fs-caption)', lineHeight: 1.6, color: 'var(--color-text)', margin: '0 0 0.7rem' }}>
                         {photoVerdict.verdictWhy}
                       </p>
                     )}
                     <div style={{ display: 'flex', gap: '0.5rem' }}>
-                      <button type="button" className="btn-primary" onClick={confirmPhotoMeal} style={{ padding: '0.5rem 1.1rem', fontSize: '0.84rem' }}>
+                      <button type="button" className="btn-primary" onClick={confirmPhotoMeal} style={{ padding: '0.5rem 1.1rem', fontSize: 'var(--fs-caption)' }}>
                         Log it
                       </button>
-                      <button type="button" className="btn-ghost" onClick={() => setPhotoVerdict(null)} style={{ padding: '0.5rem 1rem', fontSize: '0.84rem' }}>
+                      <button type="button" className="btn-ghost" onClick={() => setPhotoVerdict(null)} style={{ padding: '0.5rem 1rem', fontSize: 'var(--fs-caption)' }}>
                         Skip
                       </button>
                     </div>
@@ -1640,34 +1640,34 @@ export default function DashboardPage() {
                     }}>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
-                          <span style={{ fontWeight: 650, fontSize: '0.86rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</span>
+                          <span style={{ fontWeight: 650, fontSize: 'var(--fs-caption)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</span>
                           {m.source === 'photo' && (
-                            <span className="badge badge-grey" style={{ fontSize: '0.64rem', padding: '0.12rem 0.45rem', flexShrink: 0 }} title="Estimated from a photo — approximate">
+                            <span className="badge badge-grey" style={{ fontSize: 'var(--fs-caption)', padding: '0.12rem 0.45rem', flexShrink: 0 }} title="Estimated from a photo — approximate">
                               photo · estimate
                             </span>
                           )}
                           {m.source === 'barcode' && (
-                            <span className="badge badge-grey" style={{ fontSize: '0.64rem', padding: '0.12rem 0.45rem', flexShrink: 0 }} title="Scanned from the pack's barcode — real label data">
+                            <span className="badge badge-grey" style={{ fontSize: 'var(--fs-caption)', padding: '0.12rem 0.45rem', flexShrink: 0 }} title="Scanned from the pack's barcode — real label data">
                               barcode
                             </span>
                           )}
                           {m.dbEstimate && (
-                            <span className="badge badge-grey" style={{ fontSize: '0.64rem', padding: '0.12rem 0.45rem', flexShrink: 0 }} title="Estimated from the published food-composition database — more accurate than an AI guess for Indian dishes">
+                            <span className="badge badge-grey" style={{ fontSize: 'var(--fs-caption)', padding: '0.12rem 0.45rem', flexShrink: 0 }} title="Estimated from the published food-composition database — more accurate than an AI guess for Indian dishes">
                               food database
                             </span>
                           )}
                           {m.offline && (
-                            <span className="badge badge-grey" style={{ fontSize: '0.64rem', padding: '0.12rem 0.45rem', flexShrink: 0 }} title="Estimate from standard MET values, your weight and duration — actual burn varies">
+                            <span className="badge badge-grey" style={{ fontSize: 'var(--fs-caption)', padding: '0.12rem 0.45rem', flexShrink: 0 }} title="Estimate from standard MET values, your weight and duration — actual burn varies">
                               offline estimate
                             </span>
                           )}
                           {m.verified && (
-                            <span className="badge" style={{ fontSize: '0.64rem', padding: '0.12rem 0.45rem', flexShrink: 0, background: 'var(--color-accent-soft)', color: 'var(--color-accent-ink)', border: '1px solid color-mix(in srgb, var(--color-accent) 35%, transparent)' }} title="Nutrition from a published food-composition database">
+                            <span className="badge" style={{ fontSize: 'var(--fs-caption)', padding: '0.12rem 0.45rem', flexShrink: 0, background: 'var(--color-accent-soft)', color: 'var(--color-accent-ink)', border: '1px solid color-mix(in srgb, var(--color-accent) 35%, transparent)' }} title="Nutrition from a published food-composition database">
                               verified nutrition
                             </span>
                           )}
                         </div>
-                        <div style={{ fontSize: '0.74rem', color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                        <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums' }}>
                           {m.calories} kcal · {m.proteinG}g protein
                         </div>
                       </div>
@@ -1679,29 +1679,29 @@ export default function DashboardPage() {
                   ))}
                 </div>
               ) : (
-                <p style={{ fontSize: '0.8rem', color: 'var(--color-faint)' }}>Nothing extra logged today.</p>
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)' }}>Nothing extra logged today.</p>
               )}
 
               {/* ── Barcode scan ─────────────────────────────── */}
               <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--color-border)' }}>
                 <button
                   type="button" className="btn-ghost" onClick={() => { setScanError(null); setScanned(null); setScanOpen(true); }}
-                  style={{ width: '100%', padding: '0.7rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', fontSize: '0.86rem', fontWeight: 650 }}
+                  style={{ width: '100%', padding: '0.7rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', fontSize: 'var(--fs-caption)', fontWeight: 650 }}
                 >
                   <BarcodeIcon size={16} />
                   Scan a barcode
                 </button>
-                <p style={{ fontSize: '0.74rem', color: 'var(--color-faint)', margin: '0.45rem 0 0', textAlign: 'center' }}>
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)', margin: '0.45rem 0 0', textAlign: 'center' }}>
                   Point at any pack — get real label nutrition, no typing.
                 </p>
                 {scanBusy && (
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.6rem', marginTop: '0.8rem', fontSize: '0.85rem', color: 'var(--color-muted)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.6rem', marginTop: '0.8rem', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>
                     <div className="spinner" style={{ width: 16, height: 16, borderWidth: 2 }} />
                     Looking it up…
                   </div>
                 )}
                 {scanError && (
-                  <p style={{ fontSize: '0.82rem', color: 'var(--color-danger)', marginTop: '0.6rem', marginBottom: 0, textAlign: 'center' }}>
+                  <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-danger)', marginTop: 'var(--sp-1)', marginBottom: 0, textAlign: 'center' }}>
                     {scanError}
                   </p>
                 )}
@@ -1710,22 +1710,22 @@ export default function DashboardPage() {
                   const f = grams / 100;
                   return (
                     <div style={{ marginTop: '0.8rem', background: 'var(--color-surface2)', borderRadius: '0.7rem', padding: '0.8rem 0.9rem' }}>
-                      <div style={{ fontWeight: 700, fontSize: '0.88rem', marginBottom: '0.15rem' }}>{scanned.name}</div>
-                      <div style={{ fontSize: '0.74rem', color: 'var(--color-muted)', marginBottom: '0.6rem', fontVariantNumeric: 'tabular-nums' }}>
+                      <div style={{ fontWeight: 700, fontSize: 'var(--fs-caption)', marginBottom: 'var(--sp-1)' }}>{scanned.name}</div>
+                      <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', marginBottom: 'var(--sp-1)', fontVariantNumeric: 'tabular-nums' }}>
                         Per 100g: {scanned.per100g.kcal} kcal · {scanned.per100g.proteinG}g protein · {scanned.per100g.carbsG}g carbs · {scanned.per100g.fatG}g fat
                       </div>
                       <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-end' }}>
                         <label style={{ flex: 1 }}>
-                          <span className="input-label" style={{ fontSize: '0.74rem' }}>Amount (g)</span>
+                          <span className="input-label" style={{ fontSize: 'var(--fs-caption)' }}>Amount (g)</span>
                           <input
                             type="number" inputMode="decimal" min={1} max={2000}
                             value={scanGrams} onChange={(e) => setScanGrams(e.target.value)}
-                            style={{ width: '100%', padding: '0.55rem 0.7rem', borderRadius: '0.6rem', border: '1px solid var(--color-border-strong)', fontSize: '0.9rem', background: 'var(--color-surface)' }}
+                            style={{ width: '100%', padding: '0.55rem 0.7rem', borderRadius: '0.6rem', border: '1px solid var(--color-border-strong)', fontSize: 'var(--fs-caption)', background: 'var(--color-surface)' }}
                           />
                         </label>
                         <button
                           type="button" className="btn-primary" onClick={logScannedFood} disabled={!grams}
-                          style={{ padding: '0.55rem 1.1rem', fontSize: '0.85rem', whiteSpace: 'nowrap' }}
+                          style={{ padding: '0.55rem 1.1rem', fontSize: 'var(--fs-caption)', whiteSpace: 'nowrap' }}
                         >
                           Log {grams > 0 ? `${Math.round(scanned.per100g.kcal * f)} kcal` : ''}
                         </button>
@@ -1737,7 +1737,7 @@ export default function DashboardPage() {
             </div>
 
             <div className="glass-card" style={{ padding: '1.4rem' }}>
-              <h3 style={{ marginBottom: '1.1rem', fontSize: '0.98rem' }}>Daily log</h3>
+              <h3 style={{ marginBottom: '1.1rem', fontSize: 'var(--fs-body)' }}>Daily log</h3>
 
               <div style={{ marginBottom: '1.3rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.5rem' }}>
@@ -1749,14 +1749,14 @@ export default function DashboardPage() {
                 </div>
                 <input type="range" min={0} max={6} step={0.25} value={draftLog.waterLiters}
                   onChange={(e) => updateDraft({ waterLiters: +e.target.value })} />
-                <div style={{ fontSize: '0.74rem', color: 'var(--color-faint)', marginTop: '0.3rem', textAlign: 'right' }}>Target: {formatWater(calcs.waterLiters, waterUnit)}</div>
+                <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)', marginTop: 'var(--sp-1)', textAlign: 'right' }}>Target: {formatWater(calcs.waterLiters, waterUnit)}</div>
               </div>
 
               <div style={{ marginBottom: '1.3rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.5rem' }}>
                   <label className="input-label" style={{ marginBottom: 0 }}>Exercise</label>
                   {(draftLog.exercises || []).length > 0 && (
-                    <span style={{ fontWeight: 750, color: 'var(--color-accent)', fontVariantNumeric: 'tabular-nums', fontSize: '0.85rem' }}>
+                    <span style={{ fontWeight: 750, color: 'var(--color-accent)', fontVariantNumeric: 'tabular-nums', fontSize: 'var(--fs-caption)' }}>
                       −{draftBurned} kcal burned
                     </span>
                   )}
@@ -1782,8 +1782,8 @@ export default function DashboardPage() {
                   </button>
                 </div>
                 {exerciseError && (
-                  <p style={{ fontSize: '0.82rem', color: 'var(--color-danger)', marginBottom: '0.6rem' }}>
-                    {exerciseError} — <button type="button" className="btn-ghost" style={{ padding: '0.15rem 0.5rem', fontSize: '0.8rem' }} onClick={handleEstimateExercise}>Try again</button>
+                  <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-danger)', marginBottom: 'var(--sp-1)' }}>
+                    {exerciseError} — <button type="button" className="btn-ghost" style={{ padding: '0.15rem 0.5rem', fontSize: 'var(--fs-caption)' }} onClick={handleEstimateExercise}>Try again</button>
                   </p>
                 )}
                 {(draftLog.exercises || []).length > 0 ? (
@@ -1802,14 +1802,14 @@ export default function DashboardPage() {
                         </span>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
-                            <span style={{ fontWeight: 650, fontSize: '0.86rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</span>
+                            <span style={{ fontWeight: 650, fontSize: 'var(--fs-caption)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</span>
                             {e.offline && (
-                              <span className="badge badge-grey" style={{ fontSize: '0.64rem', padding: '0.12rem 0.45rem', flexShrink: 0 }} title="Estimate from standard MET values, your weight and duration — actual burn varies">
+                              <span className="badge badge-grey" style={{ fontSize: 'var(--fs-caption)', padding: '0.12rem 0.45rem', flexShrink: 0 }} title="Estimate from standard MET values, your weight and duration — actual burn varies">
                                 estimate
                               </span>
                             )}
                           </div>
-                          <div style={{ fontSize: '0.74rem', color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                          <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums' }}>
                             {e.durationMin ? `${e.durationMin} min · ` : 'assumed 30 min · '}~−{e.caloriesBurned} kcal est.
                           </div>
                         </div>
@@ -1821,9 +1821,9 @@ export default function DashboardPage() {
                     ))}
                   </div>
                 ) : (
-                  <p style={{ fontSize: '0.8rem', color: 'var(--color-faint)' }}>No workouts logged yet today.</p>
+                  <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)' }}>No workouts logged yet today.</p>
                 )}
-                <p style={{ fontSize: '0.72rem', color: 'var(--color-faint)', marginTop: '0.55rem', lineHeight: 1.45 }}>
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)', marginTop: 'var(--sp-1)', lineHeight: 1.45 }}>
                   Burn is an estimate from standard MET values, your weight and duration — actual burn varies with intensity and fitness. Add minutes (e.g. “walking 20 min”) for a closer estimate.
                 </p>
               </div>
@@ -1844,7 +1844,7 @@ export default function DashboardPage() {
                       style={{ flex: 1, padding: '0.65rem 0', justifyContent: 'center', alignItems: 'center', flexDirection: 'column', gap: '0.25rem' }}
                       title={m.label}>
                       <m.icon size={20} />
-                      <span style={{ fontSize: '0.68rem', fontWeight: 600 }}>{m.label}</span>
+                      <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 600 }}>{m.label}</span>
                     </button>
                   ))}
                 </div>
@@ -1854,15 +1854,15 @@ export default function DashboardPage() {
             <div className="glass-card" style={{ padding: '1.1rem 1.4rem', gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: '0.9rem', flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: 200 }}>
                 {saveState === 'saved' ? (
-                  <span style={{ fontSize: '0.88rem', color: 'var(--color-accent)', fontWeight: 650, display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-accent)', fontWeight: 650, display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
                     <CheckIcon size={16} /> Day progress saved{savedAt ? ` · ${savedAt}` : ''}
                   </span>
                 ) : saveState === 'error' ? (
-                  <span style={{ fontSize: '0.88rem', color: 'var(--color-danger)', fontWeight: 650 }}>Couldn't save — check your connection and try again.</span>
+                  <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-danger)', fontWeight: 650 }}>Couldn't save — check your connection and try again.</span>
                 ) : hasUnsaved ? (
                   <span className="badge badge-amber">Unsaved changes</span>
                 ) : (
-                  <span style={{ fontSize: '0.88rem', color: 'var(--color-muted)' }}>Today's progress is up to date.</span>
+                  <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>Today's progress is up to date.</span>
                 )}
               </div>
               <button className="btn-primary" onClick={handleSaveProgress} disabled={!hasUnsaved || saveState === 'saving'}
@@ -1877,8 +1877,8 @@ export default function DashboardPage() {
         {activeTab === 'insights' && (
           <div className="fade-in-up" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div>
-              <h2 style={{ fontSize: 'clamp(1.3rem, 2.6vw, 1.7rem)', marginBottom: '0.2rem' }}>Insights</h2>
-              <p style={{ color: 'var(--color-muted)', fontSize: '0.9rem' }}>
+              <h2 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>Insights</h2>
+              <p style={{ color: 'var(--color-muted)', fontSize: 'var(--fs-caption)' }}>
                 Your consistency, mood map, milestones and monthly Wrapped — from real logs only.
               </p>
             </div>
@@ -1910,8 +1910,8 @@ export default function DashboardPage() {
         {activeTab === 'festival' && (
           <div className="fade-in-up" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Religion and upcoming occasions">
-              <h3 style={{ fontSize: '1rem', marginBottom: '0.4rem' }}>Your occasions</h3>
-              <p style={{ fontSize: '0.86rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.8rem' }}>
+              <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>Your occasions</h3>
+              <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.8rem' }}>
                 Religion is optional and only used to offer relevant occasions,
                 confirm-first. Change or remove it any time.
               </p>
@@ -1927,7 +1927,7 @@ export default function DashboardPage() {
               {upcoming.length ? (
                 <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
                   {upcoming.map((o) => (
-                    <li key={o.instanceId} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', fontSize: '0.9rem' }}>
+                    <li key={o.instanceId} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', fontSize: 'var(--fs-caption)' }}>
                       <span><strong>{o.name}</strong>{o.expected ? ' (expected)' : ''}</span>
                       <span style={{ color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums' }}>
                         {o.date} · {o.daysUntil <= 0 ? 'today' : o.daysUntil === 1 ? 'tomorrow' : `in ${o.daysUntil} days`}
@@ -1936,19 +1936,19 @@ export default function DashboardPage() {
                   ))}
                 </ul>
               ) : (
-                <p style={{ fontSize: '0.88rem', color: 'var(--color-muted)', lineHeight: 1.65 }}>
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65 }}>
                   No upcoming occasions to show. Pick a religion above if you
                   would like Zaiq to watch the calendar for you — or use
                   festival mode below any time, whatever you celebrate.
                 </p>
               )}
-              <p style={{ fontSize: '0.78rem', color: 'var(--color-faint)', lineHeight: 1.6, marginTop: '0.8rem' }}>
+              <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)', lineHeight: 1.6, marginTop: '0.8rem' }}>
                 Dates marked expected can shift by a day with moon sighting or
                 local calendar. Zaiq always asks before adapting your plan.
               </p>
               <div style={{ marginTop: '1.1rem', borderTop: '1px solid var(--color-border)', paddingTop: '1rem' }}>
-                <h4 style={{ fontSize: '0.92rem', marginBottom: '0.4rem' }}>Local time &amp; permissions</h4>
-                <p style={{ fontSize: '0.86rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.7rem' }}>
+                <h4 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>Local time &amp; permissions</h4>
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.7rem' }}>
                   {profile.coarseLocation
                     ? `Synced to your local time (${profile.coarseLocation.timezone}, coarse area ${profile.coarseLocation.lat}, ${profile.coarseLocation.lng}).`
                     : `Using your province and device timezone (${deviceTimezone()}) — timings are approximate. Share a coarse location for timings that match your area.`}
@@ -1956,7 +1956,7 @@ export default function DashboardPage() {
                 {profile.coarseLocation && (() => {
                   const solar = solarTimes(todayStr, profile.coarseLocation);
                   return solar ? (
-                    <p style={{ fontSize: '0.86rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.7rem' }}>
+                    <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.7rem' }}>
                       Today, approximately: sunrise {solar.sunrise}, sunset {solar.sunset}.
                       Fasting guide — sehri ends around {solar.sehriEndsApprox}, iftar around {solar.iftarApprox}.
                       These are estimates; your local timings are the authority, and you can adjust your day manually.
@@ -1990,7 +1990,7 @@ export default function DashboardPage() {
                   </button>
                 </div>
                 {settingsNote && (
-                  <p role="status" style={{ fontSize: '0.85rem', color: 'var(--color-muted)', lineHeight: 1.65, marginTop: '0.7rem' }}>
+                  <p role="status" style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginTop: '0.7rem' }}>
                     {settingsNote}
                   </p>
                 )}
@@ -2008,15 +2008,15 @@ export default function DashboardPage() {
         {activeTab === 'accounts' && (
           <div className="fade-in-up" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div>
-              <h2 style={{ fontSize: 'clamp(1.3rem, 2.6vw, 1.7rem)', marginBottom: '0.2rem' }}>Accounts</h2>
-              <p style={{ color: 'var(--color-muted)', fontSize: '0.9rem' }}>
+              <h2 style={{ fontSize: 'var(--fs-title)', marginBottom: 'var(--sp-1)' }}>Accounts</h2>
+              <p style={{ color: 'var(--color-muted)', fontSize: 'var(--fs-caption)' }}>
                 Your profile, consents, data and security — in one place.
               </p>
             </div>
 
             <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Health conditions and lab values">
-              <h3 style={{ fontSize: '1rem', marginBottom: '0.4rem' }}>Health conditions &amp; lab values</h3>
-              <p style={{ fontSize: '0.9rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '1rem' }}>
+              <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>Health conditions &amp; lab values</h3>
+              <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '1rem' }}>
                 Optional and editable anytime. Shapes food guidance only —
                 never a diagnosis. Included in your export, deleted with
                 Delete Data. Regenerate your plan to apply changes to meals.
@@ -2025,8 +2025,8 @@ export default function DashboardPage() {
             </section>
 
             <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Subscription">
-              <h3 style={{ fontSize: '1rem', marginBottom: '0.4rem' }}>Subscription</h3>
-              <p style={{ fontSize: '0.9rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.9rem' }}>
+              <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>Subscription</h3>
+              <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.9rem' }}>
                 Coming soon. The same published tiers for everyone — never
                 priced by your device, location or anything else about you.
               </p>
@@ -2037,25 +2037,25 @@ export default function DashboardPage() {
                   { name: 'Student', detail: 'A lower price for students.' },
                 ].map((tier) => (
                   <div key={tier.name} className="glass-card" style={{ padding: '0.95rem 1.05rem' }}>
-                    <div style={{ fontWeight: 800, fontSize: '0.95rem' }}>{tier.name}</div>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--color-muted)', lineHeight: 1.55, marginTop: '0.2rem' }}>
+                    <div style={{ fontWeight: 800, fontSize: 'var(--fs-body)' }}>{tier.name}</div>
+                    <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.55, marginTop: '0.2rem' }}>
                       {tier.detail}
                     </div>
-                    <div style={{ fontSize: '0.82rem', fontWeight: 700, marginTop: '0.5rem', color: 'var(--color-accent)' }}>
+                    <div style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, marginTop: 'var(--sp-1)', color: 'var(--color-accent)' }}>
                       Price to be announced
                     </div>
                   </div>
                 ))}
               </div>
-              <p style={{ fontSize: '0.78rem', color: 'var(--color-faint)', lineHeight: 1.6, marginTop: '0.8rem' }}>
+              <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)', lineHeight: 1.6, marginTop: '0.8rem' }}>
                 Prices are decided by the owners and published the same for
                 everyone. How student status is verified is a later decision.
               </p>
             </section>
 
             <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Your data">
-              <h3 style={{ fontSize: '1rem', marginBottom: '0.4rem' }}>Your data</h3>
-              <p style={{ fontSize: '0.9rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.9rem' }}>
+              <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>Your data</h3>
+              <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.9rem' }}>
                 Request everything Zaiq stores about you — profile, plan,
                 daily logs including mood and water, consents, and your
                 session log — as one JSON file.
@@ -2065,15 +2065,15 @@ export default function DashboardPage() {
                 Request my data (download JSON)
               </button>
               {settingsNote && (
-                <p role="status" style={{ fontSize: '0.85rem', color: 'var(--color-muted)', lineHeight: 1.65, marginTop: '0.8rem' }}>
+                <p role="status" style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginTop: '0.8rem' }}>
                   {settingsNote}
                 </p>
               )}
             </section>
 
             <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Recent sessions">
-              <h3 style={{ fontSize: '1rem', marginBottom: '0.4rem' }}>Recent sessions</h3>
-              <p style={{ fontSize: '0.86rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.8rem' }}>
+              <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>Recent sessions</h3>
+              <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.8rem' }}>
                 Login and logout records for your security, so an unfamiliar
                 sign-in stands out. Kept to the last 50, deleted with Delete
                 Data, and included in your export. Device and location data
@@ -2083,7 +2083,7 @@ export default function DashboardPage() {
               {(profile.sessionLog ?? []).length ? (
                 <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
                   {[...(profile.sessionLog ?? [])].reverse().slice(0, 10).map((rec, i) => (
-                    <li key={`${rec.at}-${i}`} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', fontSize: '0.88rem' }}>
+                    <li key={`${rec.at}-${i}`} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', fontSize: 'var(--fs-caption)' }}>
                       <span>
                         <strong style={{ textTransform: 'capitalize' }}>{rec.event}</strong>
                         {' · '}{rec.browser} on {rec.os}
@@ -2098,15 +2098,15 @@ export default function DashboardPage() {
                   ))}
                 </ul>
               ) : (
-                <p style={{ fontSize: '0.88rem', color: 'var(--color-muted)' }}>
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>
                   No sessions recorded yet — your next sign-in will appear here.
                 </p>
               )}
             </section>
 
             <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Consents and permissions">
-              <h3 style={{ fontSize: '1rem', marginBottom: '0.4rem' }}>Consents &amp; permissions</h3>
-              <p style={{ fontSize: '0.9rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.8rem' }}>
+              <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>Consents &amp; permissions</h3>
+              <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.8rem' }}>
                 Religion: <strong>{profile.religion ?? 'not shared'}</strong> ·
                 Location: <strong>{profile.coarseLocation ? `coarse area, ${profile.coarseLocation.timezone}` : 'province + device timezone (approximate)'}</strong> ·
                 Water reminders: <strong>{profile.waterReminder?.enabled ? 'on' : 'off'}</strong>.
@@ -2119,8 +2119,8 @@ export default function DashboardPage() {
             </section>
 
             <section className="glass-card" style={{ padding: '1.25rem 1.4rem' }} aria-label="Danger zone">
-              <h3 style={{ fontSize: '1rem', marginBottom: '0.4rem' }}>Sign out &amp; delete</h3>
-              <p style={{ fontSize: '0.9rem', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.9rem' }}>
+              <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>Sign out &amp; delete</h3>
+              <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65, marginBottom: '0.9rem' }}>
                 Signing out keeps everything saved. Delete Data permanently
                 removes your profile, plans, logs and session records.
               </p>
@@ -2168,8 +2168,8 @@ export default function DashboardPage() {
                 <RefreshIcon size={18} />
               </span>
               <div>
-                <h3 style={{ fontSize: '1.02rem', marginBottom: '0.35rem' }}>Start a new plan?</h3>
-                <p style={{ fontSize: '0.86rem', color: 'var(--color-muted)', lineHeight: 1.6 }}>
+                <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>Start a new plan?</h3>
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6 }}>
                   This will replace your current diet plan with a freshly generated one. Are you sure?
                 </p>
               </div>
@@ -2197,8 +2197,8 @@ export default function DashboardPage() {
                 <TrashIcon size={18} />
               </span>
               <div>
-                <h3 style={{ fontSize: '1.02rem', marginBottom: '0.35rem' }}>Reset all data?</h3>
-                <p style={{ fontSize: '0.86rem', color: 'var(--color-muted)', lineHeight: 1.6 }}>
+                <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>Reset all data?</h3>
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6 }}>
                   This permanently deletes your profile, diet plans, and daily logs from the cloud. This cannot be undone.
                 </p>
               </div>
@@ -2226,8 +2226,8 @@ export default function DashboardPage() {
                 <LogoutIcon size={18} />
               </span>
               <div>
-                <h3 style={{ fontSize: '1.02rem', marginBottom: '0.35rem' }}>Sign out?</h3>
-                <p style={{ fontSize: '0.86rem', color: 'var(--color-muted)', lineHeight: 1.6 }}>
+                <h3 style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>Sign out?</h3>
+                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.6 }}>
                   You'll need to sign in again to see your plan and logs. Your data stays saved in the cloud.
                 </p>
               </div>
@@ -2302,11 +2302,11 @@ function MealCard({
           <FoodIcon label={meal.name} size={32} />
         </span>
         <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: 'block', fontSize: '0.72rem', color: 'var(--color-faint)', fontWeight: 650, letterSpacing: '0.04em', textTransform: 'uppercase', marginBottom: '0.15rem' }}>
+          <span style={{ display: 'block', fontSize: 'var(--fs-caption)', color: 'var(--color-faint)', fontWeight: 650, letterSpacing: '0.04em', textTransform: 'uppercase', marginBottom: '0.15rem' }}>
             {meta.label} · {meta.time}
           </span>
-          <span style={{ display: 'block', fontWeight: 650, fontSize: '0.98rem', marginBottom: '0.2rem' }}>{meal.name}</span>
-          <span style={{ display: 'flex', gap: '0.8rem', fontSize: '0.79rem', color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums' }}>
+          <span style={{ display: 'block', fontWeight: 650, fontSize: 'var(--fs-body)', marginBottom: 'var(--sp-1)' }}>{meal.name}</span>
+          <span style={{ display: 'flex', gap: '0.8rem', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums' }}>
             <span style={{ color: 'var(--color-accent)', fontWeight: 700 }}>{meal.calories} kcal</span>
             <span>P {meal.protein}g</span>
             <span>C {meal.carbs}g</span>
@@ -2319,13 +2319,13 @@ function MealCard({
         </span>
       </button>
       {open && (
-        <div className="fade-in-up" style={{ marginTop: '0.9rem', paddingTop: '0.9rem', borderTop: '1px solid var(--color-border)', fontSize: '0.87rem', color: 'var(--color-muted)', lineHeight: 1.65 }}>
+        <div className="fade-in-up" style={{ marginTop: '0.9rem', paddingTop: '0.9rem', borderTop: '1px solid var(--color-border)', fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.65 }}>
           {meal.description}
-          <div style={{ fontSize: '0.85rem', marginTop: '0.6rem', color: 'var(--color-text)', fontWeight: 600 }}>
+          <div style={{ fontSize: 'var(--fs-caption)', marginTop: 'var(--sp-1)', color: 'var(--color-text)', fontWeight: 600 }}>
             🍽️ {portionGuide(meal.name, meal.calories)}
           </div>
           <div style={{
-            fontSize: '0.8rem', lineHeight: 1.55, marginTop: '0.6rem',
+            fontSize: 'var(--fs-caption)', lineHeight: 1.55, marginTop: 'var(--sp-1)',
             borderLeft: '2px solid var(--color-accent)', paddingLeft: '0.6rem',
           }}>
             <span style={{ fontWeight: 700, color: 'var(--color-accent)' }}>Why: </span>{why}
@@ -2337,35 +2337,35 @@ function MealCard({
           )}
           <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.9rem', flexWrap: 'wrap' }}>
             <button type="button" className="btn-secondary"
-              style={{ padding: '0.55rem 1rem', fontSize: '0.82rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+              style={{ padding: '0.55rem 1rem', fontSize: 'var(--fs-caption)', display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-1)' }}
               onClick={() => onShowRecipe(meal)}>
               <UtensilsIcon size={14} /> Recipe
             </button>
             <button type="button" className="btn-secondary"
-              style={{ padding: '0.55rem 1rem', fontSize: '0.82rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+              style={{ padding: '0.55rem 1rem', fontSize: 'var(--fs-caption)', display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-1)' }}
               onClick={() => setShowAlts((s) => !s)}>
               <RefreshIcon size={14} /> {showAlts ? 'Hide alternatives' : 'Alternatives'}
             </button>
           </div>
           {showAlts && (
             <div className="fade-in-up" style={{ marginTop: '0.8rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              <div style={{ fontSize: '0.78rem', color: 'var(--color-faint)', fontWeight: 600 }}>
+              <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-faint)', fontWeight: 600 }}>
                 Can't make this? Similar swaps:
               </div>
               {alternatives.length === 0 && (
-                <div style={{ fontSize: '0.84rem', color: 'var(--color-muted)' }}>No alternatives found.</div>
+                <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>No alternatives found.</div>
               )}
               {alternatives.map((alt) => (
                 <div key={alt.name} className="inset-pane" style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', padding: '0.6rem 0.8rem' }}>
                   <FoodIcon label={alt.name} size={28} />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 650, fontSize: '0.86rem', color: 'var(--color-text)' }}>{alt.name}</div>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                    <div style={{ fontWeight: 650, fontSize: 'var(--fs-caption)', color: 'var(--color-text)' }}>{alt.name}</div>
+                    <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums' }}>
                       {alt.calories} kcal · P {alt.protein}g · {alt.prepTime}
                     </div>
                   </div>
                   <button type="button" className="btn-secondary"
-                    style={{ padding: '0.45rem 0.9rem', fontSize: '0.78rem', flexShrink: 0 }}
+                    style={{ padding: '0.45rem 0.9rem', fontSize: 'var(--fs-caption)', flexShrink: 0 }}
                     onClick={() => { onSwap(meta.key, alt); setShowAlts(false); }}>
                     Use this
                   </button>

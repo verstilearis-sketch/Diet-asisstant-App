@@ -264,7 +264,7 @@ export const HealthAgentChat = memo(function HealthAgentChat({ plan, userName }:
           >
             <ReactMarkdown>{msg.content}</ReactMarkdown>
             {msg.offline && (
-              <div style={{ fontSize: '0.68rem', opacity: 0.6, marginTop: '0.3rem' }}>Offline reply — the live coach didn&apos;t answer</div>
+              <div style={{ fontSize: 'var(--fs-caption)', opacity: 0.6, marginTop: 'var(--sp-1)' }}>Offline reply — the live coach didn&apos;t answer</div>
             )}
             {failedId === msg.id && (() => {
               const idx = messages.findIndex((m) => m.id === msg.id);
@@ -272,7 +272,7 @@ export const HealthAgentChat = memo(function HealthAgentChat({ plan, userName }:
               return lastUser ? (
                 <button
                   type="button" className="btn-secondary"
-                  style={{ marginTop: '0.5rem', padding: '0.45rem 1rem', fontSize: '0.8rem' }}
+                  style={{ marginTop: '0.5rem', padding: '0.45rem 1rem', fontSize: 'var(--fs-caption)' }}
                   onClick={() => void sendText(lastUser.content, msg.id)}
                 >
                   Try again

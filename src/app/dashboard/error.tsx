@@ -22,14 +22,14 @@ export default function DashboardError({
   return (
     <div className="page-shell" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '70vh' }}>
       <div className="glass-card" style={{ padding: '2rem', maxWidth: 480, textAlign: 'center' }}>
-        <div style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.5rem' }}>
+        <div style={{ fontSize: 'var(--fs-body)', fontWeight: 700, marginBottom: 'var(--sp-1)' }}>
           Something went wrong loading your dashboard
         </div>
-        <p style={{ fontSize: '0.85rem', color: 'var(--color-muted)', marginBottom: '1rem', lineHeight: 1.6 }}>
+        <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', marginBottom: 'var(--sp-2)', lineHeight: 1.6 }}>
           Please take a screenshot of this page and share it — it tells us exactly what broke.
         </p>
         <pre style={{
-          fontSize: '0.72rem', textAlign: 'left', background: 'var(--color-bg)',
+          fontSize: 'var(--fs-caption)', textAlign: 'left', background: 'var(--color-bg)',
           border: '1px solid var(--color-border)', borderRadius: '0.5rem',
           padding: '0.75rem', overflow: 'auto', maxHeight: 160, marginBottom: '1.25rem',
           whiteSpace: 'pre-wrap', wordBreak: 'break-word',
