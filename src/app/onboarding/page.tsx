@@ -1043,19 +1043,38 @@ export default function OnboardingPage() {
               </div>
 
               <div className="body-grid">
-                <div className="body-field">
+                <div className="body-field dob-field">
                   <div className="body-field-head">
-                    <label className="input-label" htmlFor="profile-dob" style={{ marginBottom: 0 }}>Date of birth</label>
-                    <span className="body-field-unit">{profile.age != null && Number.isFinite(profile.age) ? `${profile.age} yrs` : ''}</span>
+                    <label className="input-label" style={{ marginBottom: 0 }}>🎂 Date of birth</label>
+                    {profile.age != null && Number.isFinite(profile.age) && (
+                      <span className="dob-age-pill">{profile.age} yrs young</span>
+                    )}
                   </div>
-                  <input id="profile-dob" className="input-field" type="date"
-                    value={profile.dateOfBirth ?? ''}
-                    max={new Date().toISOString().slice(0, 10)}
-                    onChange={(e) => {
-                      const dob = e.target.value;
-                      const age = ageFromDateOfBirth(dob);
-                      setProfile((p) => ({ ...p, dateOfBirth: dob || undefined, age: age as number }));
-                    }} />
+                  <div className="dob-selects">
+                    {(() => {
+                      const [yy, mm, dd] = (profile.dateOfBirth || '').split('-');
+                      const setDob = (y: string, m: string, d: string) => {
+                        const dob = `${y}-${m}-${d}`; // partial kept so selects don't reset
+                        setProfile((p) => ({ ...p, dateOfBirth: dob === '--' ? undefined : dob, age: ageFromDateOfBirth(dob) as number }));
+                      };
+                      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+                      const thisYear = new Date().getFullYear();
+                      return (<>
+                        <select aria-label="Birth day" className="dob-select" value={dd || ''} onChange={(e) => setDob(yy, mm, e.target.value)}>
+                          <option value="">Day</option>
+                          {Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0')).map((d) => <option key={d} value={d}>{+d}</option>)}
+                        </select>
+                        <select aria-label="Birth month" className="dob-select" value={mm || ''} onChange={(e) => setDob(yy, e.target.value, dd)}>
+                          <option value="">Month</option>
+                          {months.map((name, i) => { const v = String(i + 1).padStart(2, '0'); return <option key={v} value={v}>{name}</option>; })}
+                        </select>
+                        <select aria-label="Birth year" className="dob-select" value={yy || ''} onChange={(e) => setDob(e.target.value, mm, dd)}>
+                          <option value="">Year</option>
+                          {Array.from({ length: 90 }, (_, i) => String(thisYear - 17 - i)).map((y) => <option key={y} value={y}>{y}</option>)}
+                        </select>
+                      </>);
+                    })()}
+                  </div>
                 </div>
                 <div className="body-field">
                   <div className="body-field-head">

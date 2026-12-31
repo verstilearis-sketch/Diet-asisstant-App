@@ -2733,3 +2733,32 @@ thead.sticky-header th {
   border-color: var(--color-accent);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 0 0 3px color-mix(in srgb, var(--color-accent) 35%, transparent);
 }
+
+
+/* Fancy date-of-birth picker */
+.dob-field {
+  padding: .8rem .9rem; border-radius: 18px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--color-accent) 14%, transparent), color-mix(in srgb, #e9c46a 16%, transparent)), var(--glass);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 35%, var(--color-border));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 14px 30px -18px rgba(35,120,75,.55);
+}
+.dob-age-pill {
+  font-size: .72rem; font-weight: 800; letter-spacing: .02em;
+  padding: .22rem .6rem; border-radius: 999px;
+  background: var(--color-accent); color: #fff;
+  box-shadow: 0 6px 14px -6px rgba(35,120,75,.8);
+}
+.dob-selects { display: flex; gap: .45rem; margin-top: .55rem; }
+.dob-select {
+  flex: 1; min-width: 0; appearance: none; -webkit-appearance: none;
+  padding: .7rem .6rem; border-radius: 14px; cursor: pointer;
+  font: inherit; font-weight: 650; font-size: .92rem; text-align: center;
+  color: var(--color-text);
+  background: var(--glass-2);
+  border: 1.5px solid color-mix(in srgb, var(--color-accent) 30%, var(--color-border));
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+.dob-select:hover { border-color: var(--color-accent); transform: translateY(-1px); }
+.dob-select:focus-visible { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 22%, transparent); }
+[data-theme="dark"] .dob-select { background: rgba(16,26,20,.8); color: #f2f8f3; }
+[data-theme="dark"] .dob-select option { background: #101a13; color: #f2f8f3; }
