@@ -2040,7 +2040,7 @@ function pickFallback(
   dayUsed: Set<string> | undefined,
   rng: Rng,
 ): { food: FoodItem; relaxed: string | null } {
-  const avoids = (profile.foodsToAvoid || '').split(',').map((x) => x.trim()).filter(Boolean);
+  const avoids = parseAvoids(profile.foodsToAvoid);
   const allergyOk = (f: FoodItem) => {
     const hay = `${f.name} ${f.description}`.toLowerCase();
     return !(profile.allergies || []).some((a) => {
@@ -2134,7 +2134,19 @@ const FOOD_ALIASES: Record<string, string> = {
 };
 
 function canonicalFoodText(text: string): string {
-  return tasteNorm(text).split(' ').map((w) => FOOD_ALIASES[w] ?? w).join(' ');
+  return tasteNorm(text).split(' ').map((w) => {
+    const singular = w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w;
+    return FOOD_ALIASES[singular] ?? FOOD_ALIASES[w] ?? singular;
+  }).join(' ');
+}
+
+/** "he avoids eggs, no onion" -> ["egg", "onion"] — free text users
+ * actually type must still block the food everywhere. */
+export function parseAvoids(raw: string | undefined): string[] {
+  const filler = new Set(['he','she','i','we','they','user','avoids','avoid','avoiding','no','not','never','dont','doesnt','hates','hate','dislikes','dislike','allergic','allergy','to','and','please','food','foods']);
+  return (raw || '').split(/[,;]/).flatMap((part) =>
+    canonicalFoodText(part).split(' ').filter((w) => w.length > 2 && !filler.has(w)),
+  );
 }
 function tasteNameMatches(foodName: string, remembered: string): boolean {
   const f = canonicalFoodText(foodName);
@@ -2222,7 +2234,7 @@ function pickSmart(
       // last-resort global collect below fills the gap instead. Name AND
       // description are checked ("Chaman Qaliya" is paneer even though its
       // name doesn't say so).
-      const avoids = (profile.foodsToAvoid || '').split(',').map((x) => x.trim()).filter(Boolean);
+      const avoids = parseAvoids(profile.foodsToAvoid);
       if (avoids.length && tasteMatchesAny(f.name + ' ' + f.description, avoids)) continue;
       // Learned dislikes: same — never serve what the user keeps rejecting.
       if (taste?.dislikes.length && tasteMatchesAny(f.name + ' ' + f.description, taste.dislikes)) continue;
@@ -2520,7 +2532,9 @@ export async function generateDietPlan(
 
   const supplementSuggestions = [
     'Vitamin D3 (2000–4000 IU) — essential if you spend limited time outdoors',
-    'Omega-3 Fish Oil (1–2g EPA+DHA) — reduces inflammation, supports heart health',
+    ...(parseAvoids(profile.foodsToAvoid).includes('fish') || (profile.allergies || []).some((a) => /fish|seafood/i.test(a)) || (profile.dietaryRestrictions ?? []).some((r) => ['vegan','vegetarian'].includes(r))
+      ? ['Omega-3 Algae Oil (1–2g EPA+DHA) — plant-based, supports heart health']
+      : ['Omega-3 Fish Oil (1–2g EPA+DHA) — reduces inflammation, supports heart health']),
     goal === 'gain_weight' || goal === 'athletic' ? 'Creatine Monohydrate (5g/day) — most research-backed supplement for performance' : 'Magnesium Glycinate (300mg before bed) — improves sleep and reduces cortisol',
     'Probiotic (10B+ CFU) — supports gut health and immunity',
   ];
@@ -2530,7 +2544,7 @@ export async function generateDietPlan(
   const calorieEquivalences = [
     { amount: calculations.dailyCalorieGoal, examples: [`${calculations.dailyCalorieGoal} kcal daily goal`, `≈ ${Math.round(calculations.dailyCalorieGoal / 4)} chapatis`, `≈ ${Math.round(calculations.dailyCalorieGoal / 200)} medium meals`] },
     { amount: Math.abs(calculations.dailyCalorieGoal - calculations.tdee), examples: [`${Math.abs(calculations.dailyCalorieGoal - calculations.tdee)} kcal ${calculations.dailyCalorieGoal < calculations.tdee ? 'deficit' : 'surplus'}`, `≈ ${Math.round(Math.abs(calculations.dailyCalorieGoal - calculations.tdee) / 6)} min brisk walking`, `≈ ${Math.round(Math.abs(calculations.dailyCalorieGoal - calculations.tdee) / 9)} min running`] },
-    { amount: Math.round(calculations.dailyCalorieGoal * 0.25), examples: [`Breakfast portion: ${Math.round(calculations.dailyCalorieGoal * 0.25)} kcal`, `≈ 2–3 eggs with toast`, `≈ 1 bowl oats + fruit`] },
+    { amount: Math.round(calculations.dailyCalorieGoal * 0.25), examples: [`Breakfast portion: ${Math.round(calculations.dailyCalorieGoal * 0.25)} kcal`, `≈ 1 bowl oats + fruit`, `≈ 2 rotis + sabzi`] },
   ];
 
   const progressMilestones = [
@@ -2646,7 +2660,7 @@ export function getMealAlternatives(
   }
   // Closest macros to the current meal win — the swap shouldn't break the day.
   // Regional dishes sort first; avoided foods sink to the bottom.
-  const avoids = (profile.foodsToAvoid || '').split(',').map((x) => x.trim()).filter(Boolean);
+  const avoids = parseAvoids(profile.foodsToAvoid);
   const scored = candidates
     .map(({ f, regional }) => {
       const calErr = Math.abs(f.cal - current.calories) / Math.max(current.calories, 1);
@@ -2806,9 +2820,25 @@ function generateShoppingList(region: string, profile: UserProfile): string[] {
   };
 
   const extras = regional[region] || [];
-  if (!profile.dietaryRestrictions?.includes('vegan') && !extras.some(e => e.includes('chicken') || e.includes('fish'))) {
+  const restrictions = profile.dietaryRestrictions ?? [];
+  const nonVeg = !restrictions.some((r) => ['vegan', 'vegetarian', 'eggetarian'].includes(r));
+  if (nonVeg && !extras.some(e => e.includes('chicken') || e.includes('fish'))) {
     base.push('Lean protein: chicken breast or fish (750g)');
   }
 
-  return [...extras, ...base];
+  // The user's word is law: avoided foods, allergies and diet remove
+  // items from the list — never suggest buying what they said no to.
+  const avoids = parseAvoids(profile.foodsToAvoid);
+  const allergyWords = (profile.allergies || []).flatMap((a) =>
+    ALLERGY_KEYWORDS[a.toLowerCase()] ?? [a.toLowerCase()]);
+  const dietWords = [
+    ...(restrictions.includes('vegan') || restrictions.includes('vegetarian') ? ['egg', 'chicken', 'fish', 'mutton', 'meat', 'pork', 'salmon', 'tuna', 'sea bass', 'sea bream', 'branzino', 'cod', 'hammour'] : []),
+    ...(restrictions.includes('vegan') ? ['milk', 'paneer', 'dahi', 'curd', 'yogurt', 'cheese', 'butter', 'ghee', 'cream', 'feta', 'mozzarella', 'parmesan'] : []),
+    ...(restrictions.includes('gluten-free') || restrictions.includes('gluten_free') ? ['atta', 'wheat', 'pasta', 'tortilla'] : []),
+  ];
+  const blocked = [...avoids, ...allergyWords, ...dietWords];
+  return [...extras, ...base].filter((item) => {
+    const hay = canonicalFoodText(item);
+    return !blocked.some((b) => hay.split(' ').includes(canonicalFoodText(b)) || hay.includes(canonicalFoodText(b)));
+  });
 }
