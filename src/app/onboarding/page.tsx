@@ -683,11 +683,11 @@ function WaterIntake({
   const glasses = profile.waterGlassesPerDay ?? 6;
   const [waterUnit] = useWaterUnit();
   return (
-    <section className="glass-card seq-card" aria-label="Water intake">
+    <section className="glass-card seq-card water-intake-card" aria-label="Water intake">
       <h3 className="seq-card-title">What is your usual water intake?</h3>
       <div style={{ marginBottom: '0.6rem' }}><WaterUnitToggle /></div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+      <div className="water-row" style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
+        <div className="water-stepper" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <button type="button" className="btn-secondary" aria-label="One glass less"
             style={{ padding: '0.45rem 0.8rem' }}
             onClick={() => onChange({ waterGlassesPerDay: Math.max(0, glasses - 1) })}>−</button>
@@ -698,7 +698,7 @@ function WaterIntake({
             style={{ padding: '0.45rem 0.8rem' }}
             onClick={() => onChange({ waterGlassesPerDay: Math.min(20, glasses + 1) })}>+</button>
         </div>
-        <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>
+        <span className="water-note" style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>
           {waterUnit === 'glasses'
             ? `about ${formatWater(glassesToLiters(glasses), 'litres')} (1 glass = 250 ml)`
             : `${glasses} glasses (1 glass = 250 ml)`}
@@ -1236,8 +1236,8 @@ export default function OnboardingPage() {
 
       {/* ── Stepper header ─────────────────────────────────── */}
       <header className="site-nav">
-        <div style={{ maxWidth: 760, margin: '0 auto', padding: '1rem 1rem 0.9rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', marginBottom: '0.8rem' }}>
+        <div className="onboard-header-inner" style={{ maxWidth: 760, margin: '0 auto', padding: '1rem 1rem 0.9rem' }}>
+          <div className="onboard-steps" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', marginBottom: '0.8rem' }}>
             {STEPS.map((s, i) => (
               <div key={s.id} style={{ display: 'flex', alignItems: 'center' }}>
                 <div
@@ -1247,7 +1247,7 @@ export default function OnboardingPage() {
                   {step > s.id ? <CheckIcon size={15} /> : <s.icon size={15} />}
                 </div>
                 {i < STEPS.length - 1 && (
-                  <div style={{
+                  <div className="step-connector" style={{
                     height: 2, width: 'clamp(12px, 6vw, 36px)', borderRadius: 1, margin: '0 0.2rem',
                     background: step > s.id ? 'var(--color-accent)' : 'var(--color-border)',
                     transition: 'background 300ms ease',
@@ -1274,7 +1274,7 @@ export default function OnboardingPage() {
           <div className="progress-bar-track">
             <div className="progress-bar-fill" style={{ width: `${((step - 1) / (STEPS.length - 1)) * 100}%` }} />
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.45rem' }}>
+          <div className="onboard-step-meta" style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.45rem' }}>
             <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>Step {step} of {STEPS.length}</span>
             <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-accent)', fontWeight: 700 }}>{STEPS[step - 1]?.label}</span>
           </div>
@@ -1282,7 +1282,7 @@ export default function OnboardingPage() {
       </header>
 
       {/* ── Main ───────────────────────────────────────────── */}
-      <main style={{ maxWidth: 700, margin: '0 auto', padding: '2.5rem 1.5rem 4rem', position: 'relative', zIndex: 1 }}>
+      <main className="onboard-main" style={{ maxWidth: 700, margin: '0 auto', padding: '2.5rem 1.5rem 4rem', position: 'relative', zIndex: 1 }}>
 
         {step === 1 && (
           <div className="fade-in-up" key="s1">
@@ -1465,7 +1465,7 @@ export default function OnboardingPage() {
                       background: bmi < 18.5 ? '#4f46e5' : bmi < 25 ? 'var(--color-accent)' : bmi < 30 ? '#d97706' : '#dc2626',
                     }} />
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.35rem', fontSize: 'var(--fs-caption)', color: 'var(--color-faint)' }}>
+                  <div className="bmi-scale" style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.35rem', fontSize: 'var(--fs-caption)', color: 'var(--color-faint)' }}>
                     <span>Underweight</span><span>Healthy</span><span>Overweight</span><span>Obese</span>
                   </div>
                 </div>
@@ -1539,7 +1539,7 @@ export default function OnboardingPage() {
                 <div style={{ background: 'var(--color-surface2)', borderRadius: '0.8rem', padding: '0.9rem 1rem', fontSize: 'var(--fs-caption)', lineHeight: 1.6 }}>
                   <div style={{ fontWeight: 700, marginBottom: '0.35rem' }}>Body analysis from your photo</div>
                   {profile.bodyAnalysis.summary && <p style={{ margin: '0 0 0.5rem' }}>{profile.bodyAnalysis.summary}</p>}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.3rem 1rem' }}>
+                  <div className="body-analysis-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.3rem 1rem' }}>
                     <span>Fat carried: <strong>{profile.bodyAnalysis.fatDistribution.replace('-', ' ')}</strong></span>
                     <span>Muscle: <strong>{profile.bodyAnalysis.muscleLevel}</strong></span>
                     <span>Frame: <strong>{profile.bodyAnalysis.frame}</strong></span>
@@ -1713,7 +1713,7 @@ export default function OnboardingPage() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.9rem' }}>
+              <div className="lifestyle-sliders" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.9rem' }}>
                 <div>
                   <label className="input-label" htmlFor="lifestyle-sleep">Sleep <span style={{ color: 'var(--color-faint)', fontWeight: 500 }}>(hrs/night)</span></label>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
@@ -1799,7 +1799,7 @@ export default function OnboardingPage() {
               </div>
               <div>
                 <span className="input-label" style={{ marginBottom: '0.6rem', display: 'block' }}>Food budget</span>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.6rem' }}>
+                <div className="pref-option-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.6rem' }}>
                   {BUDGET_OPTIONS.map((b) => (
                     <button key={b.value} type="button"
                       className={`option-card ${(profile.budget || 'moderate') === b.value ? 'selected' : ''}`}
@@ -1813,7 +1813,7 @@ export default function OnboardingPage() {
               </div>
               <div>
                 <span className="input-label" style={{ marginBottom: '0.6rem', display: 'block' }}>Cuisine style</span>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.6rem' }}>
+                <div className="pref-option-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.6rem' }}>
                   {CUISINE_OPTIONS.map((c) => (
                     <button key={c.value} type="button"
                       className={`option-card ${(profile.cuisineMix || 'local') === c.value ? 'selected' : ''}`}
@@ -2000,7 +2000,7 @@ export default function OnboardingPage() {
 
         {/* ── Nav ──────────────────────────────────────────── */}
         {step < 6 && (
-          <div style={{
+          <div className="onboard-nav" style={{
             display: 'flex', justifyContent: 'space-between', alignItems: 'center',
             marginTop: '2.25rem', paddingTop: '1.4rem',
             borderTop: '1px solid var(--color-border)',

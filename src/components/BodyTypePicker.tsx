@@ -48,7 +48,7 @@ export function BodyTypePicker({
   const specs = gender === 'female' ? FEMALE : MALE;
   return (
     <div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0.5rem' }}>
+      <div className="body-type-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0.5rem' }}>
         {specs.map((s) => {
           const active = value === s.value;
           return (
@@ -57,6 +57,7 @@ export function BodyTypePicker({
               type="button"
               onClick={() => onChange(s.value)}
               aria-pressed={active}
+              className="body-type-card"
               style={{
                 border: `2px solid ${active ? 'var(--color-accent)' : 'var(--color-border)'}`,
                 borderRadius: '1rem',
@@ -82,13 +83,14 @@ export function BodyTypePicker({
                 loading="lazy"
                 decoding="async"
                 draggable={false}
+                className="body-type-img"
                 style={{
                   height: 120, width: 'auto', maxWidth: '100%', objectFit: 'contain',
                   filter: active ? 'none' : 'opacity(0.75)',
                 }}
               />
               <div style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, marginTop: 'var(--sp-1)' }}>{s.label}</div>
-              <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.3, marginTop: '0.1rem' }}>{s.desc}</div>
+              <div className="body-type-desc" style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)', lineHeight: 1.3, marginTop: '0.1rem' }}>{s.desc}</div>
             </button>
           );
         })}

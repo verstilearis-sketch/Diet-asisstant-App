@@ -108,7 +108,7 @@ export default function LandingPage() {
 
       {/* ── CTA ─────────────────────────────────────────── */}
       <section className="container" style={{ paddingTop: '3rem', paddingBottom: '6rem' }}>
-        <div className="glass-card" style={{ maxWidth: 720, margin: '0 auto', padding: '3.25rem 2rem', textAlign: 'center', borderColor: 'color-mix(in srgb, var(--color-accent) 22%, transparent)' }}>
+        <div className="glass-card landing-cta-card" style={{ maxWidth: 720, margin: '0 auto', padding: '3.25rem 2rem', textAlign: 'center', borderColor: 'color-mix(in srgb, var(--color-accent) 22%, transparent)' }}>
           <h2 style={{ fontSize: 'var(--fs-display)', marginBottom: 'var(--sp-1)' }}>See your numbers.</h2>
           <p style={{ color: 'var(--color-muted)', marginBottom: '1.75rem', fontSize: 'var(--fs-body)' }}>
             Answer six short steps of questions and get a plan built on your body’s math.

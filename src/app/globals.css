@@ -1264,7 +1264,7 @@ input[type="range"]::-moz-range-thumb {
   .glass-card { border-radius: 1rem; }
   /* ── De-congest mobile (Nike-style air) ── */
   /* Sections: more breathing room between chapters on phones */
-  .page-shell section.container { padding-top: 3rem !important; padding-bottom: 3rem !important; }
+  .page-shell section.container { padding-top: 2rem !important; padding-bottom: 2rem !important; }
   /* Kill backdrop blur on phones — it re-renders every scroll frame and lags */
   .site-nav, .sticky-header { backdrop-filter: none; -webkit-backdrop-filter: none; }
   /* Nav: hide Sign in on phones — Get started leads to the same Google sign-in */
@@ -2472,8 +2472,8 @@ thead.sticky-header th {
 }
 [data-theme="dark"] .orbit-card span:last-child { color: #c9d4cb; }
 @media (max-width: 720px) {
-  .orbit-hero { padding-top: 1rem; }
-  .orbit-stage { --orbit-r: clamp(132px, 40vw, 200px); --orbit-card-w: 116px; height: 315px; }
+  .orbit-hero { padding: 1rem 1rem 0.5rem; }
+  .orbit-stage { --orbit-r: clamp(118px, 34vw, 200px); --orbit-card-w: 112px; height: 300px; }
   .orbit-card { margin-top: -4rem; padding: 1rem 1rem 1rem; border-radius: 1.1rem; }
   .orbit-card strong { font-size: var(--fs-caption); }
   .orbit-card span:last-child { font-size: var(--fs-caption); }
@@ -2989,8 +2989,8 @@ small, .metric-label, .caption { font-size: var(--fs-caption); }
   }
   .capture-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; width: 100%; }
   .capture-btn { min-height: 56px; justify-content: center; font-size: var(--fs-body); }
-  .segmented { flex: 1; }
-  .segmented .tab-btn { flex: 1; min-height: 48px; }
+  .dash-content .segmented { flex: 1; }
+  .dash-content .segmented .tab-btn { flex: 1; min-height: 48px; }
   .meal-queue-row { min-height: 64px; }
   .tile { padding: 1rem; }
 }
@@ -3014,4 +3014,148 @@ small, .metric-label, .caption { font-size: var(--fs-caption); }
 }
 @media (prefers-reduced-motion: reduce) {
   .food-swipe-card { transition: none; }
+}
+
+/* ── Phone organization pass (31 Dec 2026) ─────────────────────
+   Same screens, same content, same colours — only spacing,
+   alignment and fit at phone widths. Every rule below lives
+   inside a phone media query, so laptop/desktop rendering is
+   untouched. Sign-up/onboarding first (Slex: "all the screens
+   look messy" there), then dashboard, landing, coach. */
+@media (max-width: 640px) {
+  /* ── Sign-up / auth ── */
+  .auth-wrap { padding: 1rem; gap: 1rem; }
+  .auth-panel { padding: 1.5rem 1.25rem; }
+  .auth-panel-sub { margin-bottom: 1.25rem; }
+  .auth-form-side { padding: 1.5rem 1.25rem 1.75rem; }
+  .signin-google { padding: 0.9rem 0.75rem; white-space: normal; line-height: 1.35; }
+  .signin-card { padding: 1.75rem 1.25rem; }
+
+  /* ── Onboarding intro ── */
+  .onboard-intro { padding: 1rem; }
+  .onboard-intro-card { padding: 1.75rem 1.25rem; }
+  .onboard-intro-ring { width: 96px; height: 96px; margin-bottom: 1.25rem; }
+  .onboard-intro-begin { width: 100%; padding: 1rem 1.5rem; }
+
+  /* ── Onboarding sticky header: was ~175px tall on phones ── */
+  .onboard-header-inner { padding: 0.75rem 1rem 0.65rem !important; }
+  .onboard-steps { gap: 0.25rem !important; margin-bottom: 0.55rem !important; }
+  .step-connector { width: 14px !important; margin: 0 0.15rem !important; }
+  .onboard-identity { margin-bottom: 0.55rem; padding: 0.35rem 0.9rem 0.35rem 0.35rem; }
+  .onboard-avatar { width: 30px; height: 30px; }
+  .onboard-step-meta { margin-top: 0.35rem !important; }
+
+  /* ── Onboarding body: one inset rhythm everywhere ── */
+  .onboard-main { padding: 1.25rem 1rem 3rem !important; }
+  .onboard-main .fade-in-up > h2 { margin-bottom: 0.5rem !important; }
+  .onboard-main .fade-in-up > p { margin-bottom: 1.1rem !important; }
+  .onboard-main .glass-card { padding: 1rem !important; }
+  .onboard-main .input-field, .onboard-main .input { min-width: 0; }
+  .onboard-main .input { min-height: 52px; }
+  .onboard-main .option-card { padding: 0.85rem 0.9rem; min-width: 0; }
+  .onboard-main .btn-secondary { padding-left: 0.9rem !important; padding-right: 0.9rem !important; }
+  .dob-select { min-height: 52px; }
+  .body-grid { gap: 0.9rem; }
+  .bmi-scale { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem; text-align: center; }
+  .bmi-scale span:first-child { text-align: left; }
+  .bmi-scale span:last-child { text-align: right; }
+  .body-analysis-grid { gap: 0.5rem 0.75rem !important; }
+  .body-analysis-grid > span { min-width: 0; overflow-wrap: break-word; }
+
+  /* Body-type figures: 5 across was ~49px a card with 120px art */
+  .body-type-grid { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 0.35rem !important; }
+  .body-type-card { min-width: 0; padding: 0.45rem 0.15rem !important; }
+  .body-type-img { height: 84px !important; }
+  .body-type-desc { line-height: 1.25 !important; overflow-wrap: break-word; }
+
+  /* Photo upload: preview + stacked actions, centred */
+  .photo-upload-row { gap: 0.75rem !important; }
+  .photo-upload-actions .option-card {
+    justify-content: center; text-align: center;
+    padding: 0.55rem 0.7rem !important;
+  }
+
+  /* Sleep/stress sliders were squeezed side by side */
+  .lifestyle-sliders { grid-template-columns: minmax(0, 1fr) !important; gap: 1rem !important; }
+
+  /* Budget/cuisine: 3 even columns instead of 2 + orphan half-card */
+  .pref-option-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 0.5rem !important; }
+  .pref-option-grid .option-card { padding: 0.8rem 0.65rem !important; }
+
+  /* Diet/allergy cards: even pairs, last card full width if odd */
+  .diet-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+  .diet-card-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .diet-card { min-height: 56px; padding: 0.7rem 0.8rem; }
+  .diet-card > span { min-width: 0; overflow-wrap: break-word; }
+
+  /* Religion tabs: even 3-column rows instead of ragged wrap */
+  .religion-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+  .religion-tabs .chip { justify-content: center; padding: 0.7rem 0.4rem; min-height: 48px; }
+
+  /* Usual-meal cards: give the editable name its room back */
+  .usual-card { gap: 0.4rem; padding: 0.45rem 0.45rem 0.45rem 0.75rem; }
+  .usual-card-toggle { padding: 0.5rem 0.65rem; }
+
+  /* Swipe decks (food, drinks, health) */
+  .swipe-skip { margin-bottom: 0.75rem; }
+  .onboard-main .health-swipe-card { padding: 1.5rem 1rem !important; min-height: 320px; }
+  .onboard-main .food-swipe-card { min-height: 370px; }
+  .food-swipe-card .food-icon-well { width: 150px !important; height: 150px !important; }
+  .food-swipe-card .food-icon-well img { max-width: 100%; height: auto; }
+  .health-swipe-actions button {
+    padding: 0.7rem 0.5rem !important; white-space: normal; line-height: 1.3;
+  }
+  .seq-card-title { margin-bottom: 0.85rem; }
+  .seq-options { gap: 0.55rem; }
+
+  /* Water: stepper full width, note centred under it */
+  .water-row { gap: 0.6rem !important; }
+  .water-stepper { width: 100%; justify-content: space-between; }
+  .water-note { flex-basis: 100%; text-align: center; }
+
+  /* Back / Continue: long stage names must fit, never clip */
+  .onboard-nav { gap: 0.6rem; margin-top: 1.75rem !important; padding-top: 1.1rem !important; }
+  .onboard-nav button {
+    flex: 1; min-width: 0; min-height: 52px;
+    padding: 0.7rem 0.6rem !important;
+    white-space: normal; line-height: 1.3; text-align: center;
+    justify-content: center;
+  }
+  #onboarding-next { flex: 1.2; }
+
+  /* ── Landing ── */
+  .landing-cta-card { padding: 2rem 1.25rem !important; }
+  footer.container { padding-bottom: calc(3rem + env(safe-area-inset-bottom)) !important; }
+
+  /* ── Dashboard ── */
+  .dash-topbar { gap: 0.5rem; }
+  .dash-crumb { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dash-topbar-theme { flex: none; }
+  .dash-content div[style*="grid"] > * { min-width: 0; }
+  .dash-content .glass-card, .dash-content .meal-card,
+  .dash-content .tile, .dash-content .wrapped-card { overflow-wrap: break-word; }
+  .tile, .meal-card, .wrapped-card { border-radius: 1.4rem; }
+  .meal-card { margin-bottom: 0 !important; }
+  .showcase-kpis, .showcase-grid { gap: 0.75rem; }
+  /* KPI numbers ("1,480 / 1,500") at display size burst half-tiles */
+  .kpi-tile-value { font-size: 1.45rem; line-height: 1.2; }
+  .meal-queue-row { padding-left: 0.25rem; padding-right: 0.25rem; }
+  .meal-queue-row .btn-ghost, .meal-queue-row .btn-secondary {
+    padding: 0.4rem 0.55rem !important;
+  }
+  .capture-btn { padding: 0.5rem 0.6rem; font-size: var(--fs-caption); line-height: 1.3; text-align: center; }
+  .day-tabs { overflow-x: visible !important; padding-bottom: 0 !important; }
+  .day-tabs .tab-btn { flex: 1; min-width: 0 !important; padding-left: 0.25rem; padding-right: 0.25rem; }
+  .available-row > .btn-primary { flex: 1 1 auto; }
+  .meal-option-actions button { flex: 1; padding-left: 0.75rem; padding-right: 0.75rem; }
+  .wrapped-card { padding: 1.25rem; }
+  .profile-section { padding: 0.25rem 1rem !important; }
+  .profile-facts { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .profile-facts > div { min-width: 0; overflow-wrap: break-word; }
+  .inventory-group-card { padding: 0.35rem !important; }
+  .dash-content .input-field { min-width: 0; }
+
+  /* ── Coach panel: even margins both sides ── */
+  .hac-panel { left: 1rem; right: 1rem; width: auto; }
+  .hac-status { margin-top: 0.15rem; }
 }

@@ -1272,7 +1272,7 @@ export default function DashboardPage() {
                 {shuffleError}
               </div>
             )}
-            <div style={{ display: 'flex', gap: '0.4rem', marginBottom: '1.25rem', overflowX: 'auto', paddingBottom: '0.25rem' }}>
+            <div className="day-tabs" style={{ display: 'flex', gap: '0.4rem', marginBottom: '1.25rem', overflowX: 'auto', paddingBottom: '0.25rem' }}>
               {plan.weeklyPlan.map((d, i) => (
                 <button key={d.day}
                   className={`tab-btn ${activeDay === i ? 'tab-btn-active' : 'tab-btn-inactive'}`}
@@ -2100,7 +2100,7 @@ export default function DashboardPage() {
 
                           <div className="glass-card" style={{ padding: '1.4rem' }}>
                 <h3 style={{ marginBottom: '1.1rem', fontSize: 'var(--fs-body)' }}>Your profile</h3>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.9rem' }}>
+                <div className="profile-facts" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.9rem' }}>
                   {[
                     { l: 'Age', v: effectiveAge(profile) ? `${effectiveAge(profile)} yrs` : '—' },
                     { l: 'Height', v: profile.heightCm ? `${profile.heightCm} cm` : '—' },
@@ -2395,7 +2395,7 @@ export default function DashboardPage() {
 function ProfileSection({ title, children }: { title: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
-    <section className="glass-card" style={{ padding: '0.4rem 1.4rem' }} aria-label={title}>
+    <section className="glass-card profile-section" style={{ padding: '0.4rem 1.4rem' }} aria-label={title}>
       <button
         type="button"
         aria-expanded={open}

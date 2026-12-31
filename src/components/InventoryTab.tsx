@@ -176,7 +176,7 @@ export function InventoryTab({ items }: { items: string[] }) {
                 </span>
                 <span style={{ flex: 1, height: 1, background: 'var(--color-border)', opacity: 0.6 }} />
               </div>
-              <div className="glass-card" style={{ padding: '0.35rem', overflow: 'hidden' }}>
+              <div className="glass-card inventory-group-card" style={{ padding: '0.35rem', overflow: 'hidden' }}>
                 {g.items.map((item) => {
                   const isChecked = checked.has(item);
                   return (

@@ -165,7 +165,7 @@ export function PhotoUpload({
           )}
         </div>
       ) : (
-      <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+      <div className="photo-upload-row" style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
         <div
           style={{
             width: isBody ? 84 : 84, height: isBody ? 118 : 84,
@@ -193,7 +193,7 @@ export function PhotoUpload({
               : (value ? 'Profile photo added' : 'Add your profile photo')}
             <span style={{ color: 'var(--color-faint)', fontWeight: 500, fontSize: 'var(--fs-caption)' }}> (optional)</span>
           </div>
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <div className="photo-upload-actions" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
             {isBody && (
               <button
                 type="button"
