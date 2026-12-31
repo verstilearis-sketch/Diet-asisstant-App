@@ -245,17 +245,25 @@ export function upcomingOccasions(
 
   const fromFestivals: Occasion[] = FESTIVALS
     .filter((f) => offered(OCCASION_RELIGION[f.id] ?? []))
-    .map((f) => ({
-      instanceId: `${f.id}@${f.defaultDate}`,
+    .map((f) => {
+      // Festival dates are seeded for one year; roll past dates to the
+      // next year (labelled expected) so occasions never vanish.
+      let date = f.defaultDate;
+      while (dayNumber(date) < dayNumber(today) - 1) {
+        date = `${Number(date.slice(0, 4)) + 1}${date.slice(4)}`;
+      }
+      return {
+      instanceId: `${f.id}@${date}`,
       festivalId: f.id,
       name: f.name,
       type: f.type,
-      date: f.defaultDate,
-      daysUntil: dayNumber(f.defaultDate) - dayNumber(today),
-      expected: EXPECTED_IDS.has(f.id),
+      date,
+      daysUntil: dayNumber(date) - dayNumber(today),
+      expected: EXPECTED_IDS.has(f.id) || date !== f.defaultDate,
       blurb: f.blurb,
       tips: f.tips,
-    }));
+      };
+    });
 
   const computed: Occasion[] = [year, year + 1]
     .flatMap(computedOccasions)
