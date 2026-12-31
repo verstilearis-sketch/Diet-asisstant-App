@@ -69,8 +69,15 @@ export function OrbitHero({ children }: { children: React.ReactNode }) {
           </div>
           {/* Wordmark lives in the same 3D scene at depth zero:
               cards swinging in front pass over it, cards behind
-              are covered by it. */}
-          <div className="orbit-wordmark">ZAIQ</div>
+              are covered by it. It also turns around its own
+              vertical axis; front and back faces both read ZAIQ,
+              so it spins like a sign, never mirrored. */}
+          <div className="orbit-wordmark">
+            <span className="orbit-wordmark-spin">
+              <span className="orbit-wordmark-face">ZAIQ</span>
+              <span className="orbit-wordmark-face orbit-wordmark-back" aria-hidden="true">ZAIQ</span>
+            </span>
+          </div>
         </div>
       </div>
     </section>
