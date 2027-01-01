@@ -50,20 +50,86 @@ export function mealComponents(name: string): string[] {
     .slice(0, 4);
 }
 
+export interface PortionComponent {
+  name: string;
+  grams: number;
+  kcal: number;
+  unit: string;
+}
+
+/** Structured portion split for the visualizer plate. */
+export function portionComponents(mealName: string, calories: number): PortionComponent[] {
+  if (!mealName || !calories || calories <= 0) return [];
+  const parts = mealComponents(mealName);
+  const comps = (parts.length ? parts : [mealName]).map((name) => ({ name, rule: ruleFor(name) }));
+  const totalWeight = comps.reduce((a, c) => a + c.rule.weight, 0);
+  return comps.map(({ name, rule }) => {
+    const kcal = (calories * rule.weight) / totalWeight;
+    const grams = Math.max(20, Math.round((kcal / rule.density) * 100 / 10) * 10);
+    const short = name.replace(/\s*\([^)]*\)\s*/g, '').trim();
+    return { name: short, grams, kcal: Math.round(kcal), unit: rule.unit(grams) };
+  });
+}
+
+/** Home-unit label for a component at an adjusted gram amount. */
+export function homeUnitFor(componentName: string, grams: number): string {
+  return ruleFor(componentName).unit(Math.max(10, grams));
+}
+
+export interface AdjustedPortion {
+  grams: number;
+  calories: number;
+  proteinG: number;
+  factor: number;
+  components: PortionComponent[];
+}
+
+/**
+ * Scale a meal portion to a target total gram amount (snapped to
+ * 10g, clamped to half–one-and-a-half times the planned portion).
+ * Calories and protein scale linearly — estimates, shown with ~.
+ */
+export function adjustPortion(
+  mealName: string,
+  calories: number,
+  proteinG: number,
+  targetGrams: number,
+): AdjustedPortion {
+  const base = portionComponents(mealName, calories);
+  const baseGrams = base.reduce((a, c) => a + c.grams, 0) || 100;
+  const min = Math.max(30, Math.round((baseGrams * 0.5) / 10) * 10);
+  const max = Math.round((baseGrams * 1.5) / 10) * 10;
+  const grams = Math.min(max, Math.max(min, Math.round(targetGrams / 10) * 10));
+  const factor = grams / baseGrams;
+  return {
+    grams,
+    factor,
+    calories: Math.round(calories * factor),
+    proteinG: Math.round(proteinG * factor * 10) / 10,
+    components: base.map((c) => {
+      const g = Math.max(10, Math.round((c.grams * factor) / 10) * 10);
+      return { name: c.name, grams: g, kcal: Math.round(c.kcal * factor), unit: homeUnitFor(c.name, g) };
+    }),
+  };
+}
+
+/** Slider bounds for a meal's portion, in total grams. */
+export function portionRange(mealName: string, calories: number): { min: number; max: number; base: number } {
+  const base = portionComponents(mealName, calories).reduce((a, c) => a + c.grams, 0) || 100;
+  return {
+    base,
+    min: Math.max(30, Math.round((base * 0.5) / 10) * 10),
+    max: Math.round((base * 1.5) / 10) * 10,
+  };
+}
+
 /**
  * "How much" line for a meal, e.g.
  * "Eat ~1½ katori rajma (~220g) + ~1 katori cooked rice (~180g)".
  */
 export function portionGuide(mealName: string, calories: number): string {
-  if (!mealName || !calories || calories <= 0) return '';
-  const parts = mealComponents(mealName);
-  const comps = (parts.length ? parts : [mealName]).map((name) => ({ name, rule: ruleFor(name) }));
-  const totalWeight = comps.reduce((a, c) => a + c.rule.weight, 0);
-  const lines = comps.map(({ name, rule }) => {
-    const kcal = (calories * rule.weight) / totalWeight;
-    const grams = Math.max(20, Math.round((kcal / rule.density) * 100 / 10) * 10);
-    const short = name.replace(/\s*\([^)]*\)\s*/g, '').trim();
-    return `${rule.unit(grams)} ${short.toLowerCase()} (~${grams}g)`;
-  });
+  const comps = portionComponents(mealName, calories);
+  if (!comps.length) return '';
+  const lines = comps.map((c) => `${c.unit} ${c.name.toLowerCase()} (~${c.grams}g)`);
   return `Eat ~${lines.join(' + ')}`;
 }

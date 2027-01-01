@@ -10,7 +10,9 @@ import type { UserProfile } from '@/lib/calculations';
 import type { SavedPlan, ExtraMeal, ExerciseEntry } from '@/lib/storage';
 import type { Meal } from '@/lib/ai-engine';
 import { getMealAlternatives, generateDietPlan, mealWhy, detectRegion, type MealType } from '@/lib/ai-engine';
-import { portionGuide } from '@/lib/portions';
+import { portionGuide, type AdjustedPortion } from '@/lib/portions';
+import { CoachPresence, ProgressRings, PortionVisualizer } from '@/components/AliveUI';
+import { coachMorningLine } from '@/lib/coach-presence';
 import {
   usualPlanOptions, inventoryMealOptions, ownSuggestionMeal,
   type MealChangeOption,
@@ -31,7 +33,7 @@ import { SignInHandoffLoader, isSignInHandoff, clearSignInHandoff } from '@/comp
 import { WeeklyReport } from '@/components/WeeklyReport';
 import { DashboardShell } from '@/components/DashboardShell';
 import { HealthStatsCard } from '@/components/HealthStatsCard';
-import { CalorieGauge, CountUp } from '@/components/CalorieGauge';
+import { CountUp } from '@/components/CalorieGauge';
 import { DashboardShowcase } from '@/components/DashboardShowcase';
 import { withMoodPart, type MoodPart, type MoodScore } from '@/lib/mood';
 import {
@@ -197,6 +199,7 @@ export default function DashboardPage() {
   const [showNewPlanConfirm, setShowNewPlanConfirm] = useState(false);
   const [shuffleError, setShuffleError] = useState('');
   const [recipeMeal, setRecipeMeal] = useState<Meal | null>(null);
+  const [coachOpenSignal, setCoachOpenSignal] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -1005,6 +1008,53 @@ export default function DashboardPage() {
   const burnedToday = (dailyLog.exercises || []).reduce((a, e) => a + e.caloriesBurned, 0);
   const draftCaloriePct = Math.min(100, Math.round((draftCalsConsumed / calcs.dailyCalorieGoal) * 100));
   const mealsDoneCount = dailyLog.mealsCompleted.filter(Boolean).length;
+  const proteinTodayG =
+    mealsList.reduce((acc, meal, i) => acc + (dailyLog.mealsCompleted[i] && meal ? meal.protein : 0), 0)
+    + (dailyLog.extraMeals || []).reduce((a, m) => a + m.proteinG, 0);
+  const exerciseMinutes = (dailyLog.exercises || []).reduce((a, e) => a + (e.durationMin || 0), 0);
+  const progressRings = [
+    { id: 'calories', label: 'Calories', value: calsConsumed, target: calcs.dailyCalorieGoal, display: `${calsConsumed} / ${calcs.dailyCalorieGoal} kcal`, color: '#177245' },
+    { id: 'protein', label: 'Protein', value: Math.round(proteinTodayG), target: calcs.proteinG, display: `${Math.round(proteinTodayG)} / ${calcs.proteinG}g`, color: '#d97706' },
+    { id: 'water', label: 'Water', value: dailyLog.waterLiters, target: calcs.waterLiters, display: `${formatWater(dailyLog.waterLiters, waterUnit)} / ${formatWater(calcs.waterLiters, waterUnit)}`, color: '#2e7fa8' },
+    // Activity ring only when real minutes were logged — never faked.
+    ...(exerciseMinutes > 0
+      ? [{ id: 'activity', label: 'Activity', value: exerciseMinutes, target: 30, display: `${exerciseMinutes} / 30 min`, color: '#c1666b' }]
+      : []),
+  ];
+  // Coach presence: yesterday's real numbers, deterministic line.
+  const coachLine = (() => {
+    const logs = monthLogs.length ? monthLogs : recentLogs;
+    const byDate = new Map(logs.map((l) => [l.date, l]));
+    const dayStr = (offset: number) => {
+      const d = new Date(`${todayStr}T00:00:00`);
+      d.setDate(d.getDate() - offset);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    const loggedOn = (l?: DailyLog) =>
+      !!l && (l.mealsCompleted.some(Boolean) || (l.extraMeals || []).length > 0);
+    let streakDays = 0;
+    for (let i = 1; i <= 60 && loggedOn(byDate.get(dayStr(i))); i++) streakDays++;
+    const yLog = byDate.get(dayStr(1));
+    if (!yLog) return coachMorningLine(firstName, null);
+    const yDate = new Date(`${dayStr(1)}T00:00:00`);
+    const yPlan = plan.weeklyPlan[(yDate.getDay() + 6) % 7];
+    const yMeals = yPlan
+      ? [yPlan.breakfast, yPlan.morningSnack, yPlan.lunch, yPlan.afternoonSnack, yPlan.dinner]
+      : [];
+    const yProtein =
+      yMeals.reduce((a, m, i) => a + (yLog.mealsCompleted[i] && m ? m.protein : 0), 0)
+      + (yLog.extraMeals || []).reduce((a, m) => a + m.proteinG, 0);
+    return coachMorningLine(firstName, {
+      hasLog: true,
+      mealsLogged: yLog.mealsCompleted.filter(Boolean).length + (yLog.extraMeals || []).length,
+      proteinG: yProtein,
+      proteinTargetG: calcs.proteinG,
+      waterLiters: yLog.waterLiters,
+      waterTargetL: calcs.waterLiters,
+      streakDays,
+    });
+  })();
+  const loggedTodayCount = mealsDoneCount + (dailyLog.extraMeals || []).length;
 
   const hour = new Date().getHours();
   const dayGreeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
@@ -1030,7 +1080,6 @@ export default function DashboardPage() {
     { name: 'Fat', value: calcs.fatG, color: MACRO_COLORS.fat },
   ];
 
-  const caloriePct = Math.min(100, Math.round((calsConsumed / calcs.dailyCalorieGoal) * 100));
 
   const tabLabel = TABS.find((t) => t.id === activeTab)?.label ?? 'Home';
 
@@ -1178,6 +1227,11 @@ export default function DashboardPage() {
               </h2>
               <p style={{ color: 'var(--color-muted)', fontSize: 'var(--fs-caption)' }}>{todayLabel}</p>
             </div>
+            <CoachPresence
+              line={coachLine}
+              loggedCount={loggedTodayCount}
+              onOpen={() => setCoachOpenSignal((n) => n + 1)}
+            />
             {captureButtons}
 
             {pendingOccasion && (
@@ -1261,24 +1315,11 @@ export default function DashboardPage() {
               />
 
               <div className="glass-card" style={{ padding: '1.4rem' }}>
-                <h3 style={{ marginBottom: '0.6rem', fontSize: 'var(--fs-body)' }}>Today's progress</h3>
+                <h3 style={{ marginBottom: '0.9rem', fontSize: 'var(--fs-body)' }}>Today's progress</h3>
                 <div style={{ marginBottom: '1.1rem' }}>
-                  <CalorieGauge consumed={calsConsumed} goal={calcs.dailyCalorieGoal} />
+                  <ProgressRings rings={progressRings} />
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem', marginBottom: '1.2rem' }}>
-                  <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-                      <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>Calories</span>
-                      <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{calsConsumed} / {calcs.dailyCalorieGoal} kcal</span>
-                    </div>
-                    <div className="progress-bar-track" style={{ height: 7 }}>
-                      <div className="progress-bar-fill" style={{ width: `${caloriePct}%` }} />
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>Water</span>
-                    <span style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{formatWater(dailyLog.waterLiters, waterUnit)} / {formatWater(calcs.waterLiters, waterUnit)}</span>
-                  </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem', marginBottom: '1.2rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-muted)' }}>Exercise</span>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
@@ -1383,6 +1424,10 @@ export default function DashboardPage() {
                     inventory={plan.shoppingList ?? []}
                     onShowRecipe={setRecipeMeal}
                     onSwap={handleSwapMeal}
+                    onLogPortion={(adj) => logHeroMeal(
+                      meal.name, adj.calories, adj.proteinG,
+                      `Portion adjusted to ~${adj.grams}g`,
+                    )}
                   />
                 );
               })}
@@ -2345,7 +2390,7 @@ export default function DashboardPage() {
     </DashboardShell>
 
       <ChatErrorBoundary>
-        <HealthAgentChat plan={savedPlan} userName={userName} />
+        <HealthAgentChat plan={savedPlan} userName={userName} openSignal={coachOpenSignal} />
       </ChatErrorBoundary>
 
       {recipeMeal && (
@@ -2604,7 +2649,7 @@ function RecentSessionsList({ records }: { records: SessionRecord[] }) {
 }
 
 function MealCard({
-  meta, meal, slotType, profile, taste, why, inventory = [], onShowRecipe, onSwap,
+  meta, meal, slotType, profile, taste, why, inventory = [], onShowRecipe, onSwap, onLogPortion,
 }: {
   meta: (typeof MEAL_META)[number];
   meal: Meal;
@@ -2615,11 +2660,14 @@ function MealCard({
   inventory?: string[];
   onShowRecipe: (meal: Meal) => void;
   onSwap: (slotKey: 'breakfast' | 'morningSnack' | 'lunch' | 'afternoonSnack' | 'dinner', meal: Meal) => void;
+  onLogPortion?: (adj: AdjustedPortion) => Promise<boolean>;
 }) {
   const [open, setOpen] = useState(false);
   const [showAlts, setShowAlts] = useState(false);
   const [ownText, setOwnText] = useState('');
   const [ownError, setOwnError] = useState('');
+  const [portion, setPortion] = useState<AdjustedPortion | null>(null);
+  const [portionLogState, setPortionLogState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const alternatives = useMemo(
     () => (showAlts ? getMealAlternatives(meal, slotType, profile, 10, taste, inventory) : []),
     [showAlts, meal, slotType, profile, taste, inventory],
@@ -2674,6 +2722,38 @@ function MealCard({
           <div style={{ fontSize: 'var(--fs-caption)', marginTop: 'var(--sp-1)', color: 'var(--color-text)', fontWeight: 600 }}>
             🍽️ {portionGuide(meal.name, meal.calories)}
           </div>
+          <PortionVisualizer
+            name={meal.name}
+            calories={meal.calories}
+            proteinG={meal.protein}
+            onChange={(adj) => { setPortion(adj); setPortionLogState('idle'); }}
+          />
+          {onLogPortion && (
+            <div style={{ marginTop: '0.7rem', display: 'flex', alignItems: 'center', gap: '0.7rem', flexWrap: 'wrap' }}>
+              <button type="button" className="btn-primary"
+                style={{ padding: '0.6rem 1.2rem', minHeight: 44, fontSize: 'var(--fs-caption)' }}
+                disabled={portionLogState === 'saving'}
+                onClick={async () => {
+                  const adj = portion ?? {
+                    grams: 0, factor: 1, calories: meal.calories,
+                    proteinG: meal.protein, components: [],
+                  };
+                  setPortionLogState('saving');
+                  const ok = await onLogPortion(adj).catch(() => false);
+                  setPortionLogState(ok ? 'saved' : 'error');
+                }}>
+                {portionLogState === 'saving'
+                  ? 'Logging…'
+                  : `Log this portion today${portion ? ` · ~${portion.calories} kcal` : ''}`}
+              </button>
+              {portionLogState === 'saved' && (
+                <span role="status" style={{ fontWeight: 700, color: 'var(--color-accent)' }}>✓ Logged in today&apos;s tracker</span>
+              )}
+              {portionLogState === 'error' && (
+                <span role="alert" style={{ fontWeight: 700, color: 'var(--color-danger)' }}>Couldn&apos;t log — tap again to retry</span>
+              )}
+            </div>
+          )}
           <div style={{
             fontSize: 'var(--fs-caption)', lineHeight: 1.55, marginTop: 'var(--sp-1)',
             borderLeft: '2px solid var(--color-accent)', paddingLeft: '0.6rem',

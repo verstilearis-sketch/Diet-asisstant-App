@@ -3,7 +3,8 @@ import { useState, useRef, useEffect, memo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import type { SavedPlan } from '@/lib/storage';
 import { computeAll } from '@/lib/calculations';
-import { ActivityIcon, LeafIcon, XIcon, SendIcon } from './icons';
+import { XIcon, SendIcon } from './icons';
+import { CoachOrb } from './AliveUI';
 import { authedFetch } from '@/lib/api-client';
 import { MicButton } from './VoiceInput';
 
@@ -41,7 +42,7 @@ function prettyGoal(goal: string): string {
 
 // Memoized: the parent dashboard re-renders on every keystroke, but the chat
 // (and its react-markdown parsing) only needs to update when the plan changes.
-export const HealthAgentChat = memo(function HealthAgentChat({ plan, userName }: { plan: SavedPlan; userName?: string }) {
+export const HealthAgentChat = memo(function HealthAgentChat({ plan, userName, openSignal = 0 }: { plan: SavedPlan; userName?: string; openSignal?: number }) {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -59,6 +60,11 @@ export const HealthAgentChat = memo(function HealthAgentChat({ plan, userName }:
   useEffect(() => {
     if (isOpen) messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isOpen]);
+
+  // Home coach-presence bubble asks us to open.
+  useEffect(() => {
+    if (openSignal > 0) setIsOpen(true);
+  }, [openSignal]);
 
   // Provider/model names must never reach users. The API streams raw text,
   // so this client-side pass is the backstop (the system prompt is the
@@ -229,7 +235,7 @@ export const HealthAgentChat = memo(function HealthAgentChat({ plan, userName }:
   if (!isOpen) {
     return (
       <button className="hac-fab" onClick={() => setIsOpen(true)} aria-label="Open health coach chat">
-        <ActivityIcon size={24} />
+        <CoachOrb size={44} />
       </button>
     );
   }
@@ -241,7 +247,7 @@ export const HealthAgentChat = memo(function HealthAgentChat({ plan, userName }:
       <div className="hac-header">
         <div className="hac-identity">
           <div className="hac-avatar">
-            <LeafIcon size={18} />
+            <CoachOrb size={38} />
           </div>
           <div>
             <div className="hac-title">Health Coach</div>

@@ -5,6 +5,7 @@ import type { Meal } from '@/lib/ai-engine';
 import { XIcon, ClockIcon } from '@/components/icons';
 import { authedFetch } from '@/lib/api-client';
 import { FoodIcon } from '@/components/FoodIcon';
+import { PortionVisualizer } from '@/components/AliveUI';
 
 interface Recipe {
   ingredients: string[];
@@ -207,6 +208,8 @@ export default function RecipeModal({
             <XIcon size={18} />
           </button>
         </div>
+
+        <PortionVisualizer name={meal.name} calories={meal.calories} proteinG={meal.protein} />
 
         <a
           href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${meal.name} recipe`)}`}

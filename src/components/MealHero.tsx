@@ -10,6 +10,8 @@ import {
   type MealOption, type MealSlot,
 } from '@/lib/meal-hero';
 import { hourInTimezone } from '@/lib/local-time';
+import { PortionVisualizer } from './AliveUI';
+import type { AdjustedPortion } from '@/lib/portions';
 
 // ── Time-aware meal hero ────────────────────────────────────────
 // "Hey, it's breakfast time. What do you want to have? What is
@@ -76,6 +78,8 @@ export function MealHero({
   const [index, setIndex] = useState(0);
   const trackRef = useRef<HTMLDivElement>(null);
   const [showOrder, setShowOrder] = useState(false);
+  const [portionFor, setPortionFor] = useState<string | null>(null);
+  const [portions, setPortions] = useState<Record<string, AdjustedPortion>>({});
   const [orderedText, setOrderedText] = useState('');
   const order = useMemo(
     () => orderGuidance(slot, profile, profile.coarseLocation?.label),
@@ -151,10 +155,35 @@ export function MealHero({
               <span><strong>{o.proteinG}g</strong> protein</span>
               <span>{o.time}</span>
             </div>
+            {portionFor === o.id && (
+              <PortionVisualizer
+                name={o.title}
+                calories={o.calories}
+                proteinG={o.proteinG}
+                onChange={(adj) => setPortions((prev) => ({ ...prev, [o.id]: adj }))}
+              />
+            )}
             <div className="meal-option-actions">
               <button type="button" className="btn-primary" disabled={logState === 'saving'}
-                onClick={() => void handleLog(o.title, o.calories, o.proteinG, `${SLOT_LABEL[slot]} option`)}>
-                {logState === 'saving' && logName === o.title ? 'Logging…' : `Log this ${slot}`}
+                onClick={() => {
+                  const adj = portions[o.id];
+                  void handleLog(
+                    o.title,
+                    adj ? adj.calories : o.calories,
+                    adj ? adj.proteinG : o.proteinG,
+                    adj ? `${SLOT_LABEL[slot]} option · portion ~${adj.grams}g` : `${SLOT_LABEL[slot]} option`,
+                  );
+                }}>
+                {logState === 'saving' && logName === o.title
+                  ? 'Logging…'
+                  : portions[o.id]
+                    ? `Log ~${portions[o.id].calories} kcal`
+                    : `Log this ${slot}`}
+              </button>
+              <button type="button" className="btn-secondary"
+                aria-expanded={portionFor === o.id}
+                onClick={() => setPortionFor((cur) => (cur === o.id ? null : o.id))}>
+                {portionFor === o.id ? 'Hide portion' : 'Portion'}
               </button>
               <button type="button" className="btn-secondary"
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-1)' }}
