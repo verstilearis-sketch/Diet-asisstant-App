@@ -205,3 +205,15 @@ test('own suggestion is checked before it is used', () => {
   const veg = ownSuggestionMeal({ ...homeProfile, dietaryRestrictions: ['vegetarian'] }, 'dinner', 'chicken curry');
   assert.equal(veg.possible, false);
 });
+
+test('removed usual card stays removed across region refresh', () => {
+  // One-toggle UI marks the decision edited:true; merge must not
+  // resurrect the suggestion as kept.
+  const removed = [
+    { slot: 'lunch', text: 'Rice + veg side', source: 'suggested', kept: false, edited: true },
+  ];
+  const merged = mergeUsualMealSuggestions(removed, 'Srinagar, India');
+  const lunch = merged.filter((c) => c.slot === 'lunch' && c.text === 'Rice + veg side');
+  assert.equal(lunch.length, 1);
+  assert.equal(lunch[0].kept, false);
+});

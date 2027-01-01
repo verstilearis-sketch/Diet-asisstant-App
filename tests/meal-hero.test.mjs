@@ -112,3 +112,19 @@ test('queue rotation puts current slot first', () => {
   assert.deepEqual(rotateToSlot(['b', 'ms', 'l', 'as', 'd'], 4), ['d', 'b', 'ms', 'l', 'as']);
   assert.deepEqual(rotateToSlot(['b', 'l'], 0), ['b', 'l']);
 });
+
+test('log this meal: selected chips alone are a complete meal', async () => {
+  const { availableMealItems, appendLoggedMeal } = await import('../src/lib/meal-hero.ts');
+  // Slex's screenshot: chips picked, text box empty — must log.
+  assert.deepEqual(
+    availableMealItems(['Bananas (6–8)', 'Seasonal fruit (6 pieces)'], ''),
+    ['Bananas (6–8)', 'Seasonal fruit (6 pieces)'],
+  );
+  assert.deepEqual(availableMealItems([], 'rice, haak ,rice'), ['rice', 'haak']);
+  assert.deepEqual(availableMealItems(['Eggs'], 'eggs, curd'), ['Eggs', 'curd']);
+  assert.deepEqual(availableMealItems([], '  '), []);
+  const entry = { id: 'em-1', name: 'Bananas (6–8)' };
+  const once = appendLoggedMeal([], entry);
+  assert.equal(appendLoggedMeal(once, entry).length, 1, 'retry never duplicates');
+  assert.equal(appendLoggedMeal(undefined, entry).length, 1);
+});

@@ -43,6 +43,7 @@ import { ensureMicPermission, MIC_DENIED_GUIDANCE } from '@/lib/mic-permission';
 import { appendSession, buildDataExport, exportRangeStart, parseUserAgent, type SessionRecord } from '@/lib/account-data';
 import { MicButton } from '@/components/VoiceInput';
 import { MealHero } from '@/components/MealHero';
+import { appendLoggedMeal } from '@/lib/meal-hero';
 import RecipeModal, { prefetchRecipe } from '@/components/RecipeModal';
 import { FoodCapture } from '@/components/FoodCapture';
 import { MedicalHealth, type MedicalValue } from '@/components/MedicalHealth';
@@ -948,13 +949,40 @@ export default function DashboardPage() {
   const heroSlotIndex = MEAL_META.findIndex((m) =>
     heroSlot === 'snack' ? m.key === 'afternoonSnack' : m.key === heroSlot);
   const heroLogged = heroSlotIndex >= 0 && !!dailyLog.mealsCompleted[heroSlotIndex];
-  const logHeroMeal = (name: string, calories: number, proteinG: number, text: string) => {
+  // Hero logging saves immediately, like mood/planned meals. It used
+  // to only touch the unsaved draft with no feedback, so the button
+  // looked hung and nothing was logged until a tracker Save.
+  const logHeroMeal = async (name: string, calories: number, proteinG: number, text: string): Promise<boolean> => {
+    if (!savedPlan || !draftLog || !name.trim()) return false;
     const entry: ExtraMeal = {
       id: newEntryId('em'), name, text, calories, proteinG,
       carbsG: 0, fatG: 0, source: 'text',
     };
-    setDraftLog((d) => (d ? { ...d, extraMeals: [...(d.extraMeals || []), entry] } : d));
-    setSaveState('idle');
+    const updated: DailyLog = {
+      ...draftLog,
+      extraMeals: appendLoggedMeal(draftLog.extraMeals, entry),
+    };
+    setDraftLog(updated);
+    setDailyLog(updated);
+    try {
+      await Promise.race([
+        saveDailyLog(savedPlan.userId, updated),
+        new Promise<never>((_, reject) =>
+          window.setTimeout(() => reject(new Error('log save timed out')), 20000)),
+      ]);
+      setSaveState('saved');
+      return true;
+    } catch (e) {
+      console.error('Failed to log hero meal:', e);
+      // Roll the entry back out so the retry logs it exactly once.
+      const rollback = (d: DailyLog | null) => (d
+        ? { ...d, extraMeals: (d.extraMeals || []).filter((m) => m.id !== entry.id) }
+        : d);
+      setDraftLog(rollback);
+      setDailyLog(rollback);
+      setSaveState('error');
+      return false;
+    }
   };
   const captureButtons = (
     <div className="capture-row" aria-label="Quick food logging">

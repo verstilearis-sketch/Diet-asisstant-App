@@ -6,7 +6,7 @@ import { CameraIcon, BarcodeIcon, TrashIcon, UtensilsIcon } from './icons';
 import { FoodIcon, stripLeadingEmoji } from './FoodIcon';
 import type { UserProfile } from '@/lib/calculations';
 import {
-  SLOT_LABEL, greetingFor, mealOptions, orderGuidance,
+  SLOT_LABEL, greetingFor, mealOptions, orderGuidance, availableMealItems,
   type MealOption, type MealSlot,
 } from '@/lib/meal-hero';
 import { hourInTimezone } from '@/lib/local-time';
@@ -28,7 +28,8 @@ export function MealHero({
   inventory: string[];
   region?: string;
   occasionNote?: string;
-  onLog: (name: string, calories: number, proteinG: number, text: string) => void;
+  /** Resolves true only when the meal is actually saved. */
+  onLog: (name: string, calories: number, proteinG: number, text: string) => Promise<boolean>;
   onShowRecipe: (option: MealOption) => void;
   onCamera: () => void;
   onBarcode: () => void;
@@ -41,9 +42,33 @@ export function MealHero({
   const [availableText, setAvailableText] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const available = useMemo(
-    () => [...picked, ...availableText.split(',').map((x) => x.trim()).filter(Boolean)],
+    () => availableMealItems(picked, availableText),
     [picked, availableText],
   );
+  // Logging feedback: a tap must visibly do something — saving,
+  // then logged, or a plain error with the button live for retry.
+  const [logState, setLogState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [logName, setLogName] = useState('');
+  const logBusy = useRef(false);
+  const handleLog = async (
+    name: string, calories: number, proteinG: number, text: string,
+    onSaved?: () => void,
+  ) => {
+    if (logBusy.current || !name.trim()) return;
+    logBusy.current = true;
+    setLogName(name);
+    setLogState('saving');
+    try {
+      const ok = await onLog(name, calories, proteinG, text);
+      if (!ok) throw new Error('not saved');
+      setLogState('saved');
+      onSaved?.();
+    } catch {
+      setLogState('error');
+    } finally {
+      logBusy.current = false;
+    }
+  };
   const options = useMemo(
     () => mealOptions({ slot, profile, planned, available }),
     [slot, profile, planned, available],
@@ -127,8 +152,9 @@ export function MealHero({
               <span>{o.time}</span>
             </div>
             <div className="meal-option-actions">
-              <button type="button" className="btn-primary" onClick={() => onLog(o.title, o.calories, o.proteinG, `${SLOT_LABEL[slot]} option`)}>
-                Log this {slot}
+              <button type="button" className="btn-primary" disabled={logState === 'saving'}
+                onClick={() => void handleLog(o.title, o.calories, o.proteinG, `${SLOT_LABEL[slot]} option`)}>
+                {logState === 'saving' && logName === o.title ? 'Logging…' : `Log this ${slot}`}
               </button>
               <button type="button" className="btn-secondary"
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--sp-1)' }}
@@ -188,11 +214,25 @@ export function MealHero({
             placeholder="e.g. rice, eggs, haak, curd"
           />
           <MicButton value={availableText} onValue={setAvailableText} label="Say what's available" polish polishContext="meal-card" />
-          <button type="button" className="btn-primary" disabled={available.length === 0}
-            onClick={() => onLog(available.join(', '), targetKcal, targetProtein, 'From what was around')}>
-            Log this meal
+          <button type="button" className="btn-primary"
+            disabled={available.length === 0 || logState === 'saving'}
+            onClick={() => void handleLog(
+              available.join(', '), targetKcal, targetProtein, 'From what was around',
+              () => { setPicked([]); setAvailableText(''); },
+            )}>
+            {logState === 'saving' ? 'Logging…' : 'Log this meal'}
           </button>
         </div>
+        {logState === 'saved' && (
+          <p className="meal-log-status is-saved" role="status">
+            ✓ Logged — {logName} is in today&apos;s tracker.
+          </p>
+        )}
+        {logState === 'error' && (
+          <p className="meal-log-status is-error" role="alert">
+            Couldn&apos;t log that — check your connection and tap Log again.
+          </p>
+        )}
       </div>
 
       <div className="meal-hero-order">
@@ -220,13 +260,14 @@ export function MealHero({
               <button
                 type="button"
                 className="btn-primary"
-                disabled={!orderedText.trim()}
-                onClick={() => {
-                  onLog(orderedText.trim(), targetKcal, targetProtein, 'Ordered in — estimate, edit in tracker');
-                  setOrderedText('');
-                }}
+                disabled={!orderedText.trim() || logState === 'saving'}
+                onClick={() => void handleLog(
+                  orderedText.trim(), targetKcal, targetProtein,
+                  'Ordered in — estimate, edit in tracker',
+                  () => setOrderedText(''),
+                )}
               >
-                Log what you ordered
+                {logState === 'saving' ? 'Logging…' : 'Log what you ordered'}
               </button>
             </div>
           </div>

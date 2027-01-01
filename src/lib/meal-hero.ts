@@ -49,6 +49,29 @@ interface PlanMealLike { name: string; description?: string; calories: number; p
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 /**
+ * "What is around you?" logging: selected chips alone are a complete
+ * meal — the text box is optional extra. Returns the exact items the
+ * user picked/typed (deduped, order kept), never anything added.
+ */
+export function availableMealItems(picked: string[], text: string): string[] {
+  const seen = new Set<string>();
+  const items: string[] = [];
+  for (const raw of [...picked, ...text.split(',')]) {
+    const item = raw.trim();
+    if (!item || seen.has(item.toLowerCase())) continue;
+    seen.add(item.toLowerCase());
+    items.push(item);
+  }
+  return items;
+}
+
+/** Append a logged meal once — a retry with the same id never duplicates. */
+export function appendLoggedMeal<T extends { id: string }>(meals: T[] | undefined, entry: T): T[] {
+  const list = meals ?? [];
+  return list.some((m) => m.id === entry.id) ? list : [...list, entry];
+}
+
+/**
  * 3–4 distinct options for the slot. Diet/allergy/avoid constraints
  * filter every source; near-duplicates (same normalized title) drop.
  */

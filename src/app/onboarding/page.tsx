@@ -93,14 +93,22 @@ function SwipeCard({
   const decideRef = useRef(onDecide);
   decideRef.current = onDecide;
 
-  const reducedMotion = () =>
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Cached once — querying matchMedia on every pointermove was
+  // needless work in the drag hot path.
+  const reducedMotionRef = useRef<boolean | null>(null);
+  const reducedMotion = () => {
+    if (reducedMotionRef.current === null) {
+      reducedMotionRef.current =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+    return reducedMotionRef.current;
+  };
 
   const paint = useCallback((dx: number, dy: number) => {
     const card = cardRef.current;
     if (!card) return;
-    const rotate = reducedMotion() ? 0 : clampSwipe(dx / 18, -14, 14);
+    const rotate = reducedMotionRef.current ? 0 : clampSwipe(dx / 18, -14, 14);
     card.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${rotate}deg)`;
     const yes = clampSwipe((dx - 18) / 72, 0, 1);
     const no = clampSwipe((-dx - 18) / 72, 0, 1);
@@ -211,6 +219,7 @@ function SwipeCard({
           aria-label={ariaLabel}
           onPointerDown={(e) => {
             if (busyRef.current || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+            reducedMotion();
             try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* capture is best-effort */ }
             drag.current = {
               id: e.pointerId, startX: e.clientX, startY: e.clientY, dx: 0, dy: 0,
@@ -515,17 +524,19 @@ function UsualMealCards({
                   base: undefined, side: undefined,
                 })}
               />
+              {/* One control only: tap to keep/remove. Discard and
+                  delete were the same action twice. edited:true
+                  records the user's decision so a region refresh
+                  never resurrects a removed suggestion. */}
               <button type="button"
-                className={`usual-card-toggle ${c.kept ? 'is-kept' : ''}`}
+                className={`usual-card-toggle ${c.kept ? 'is-kept' : 'is-removed'}`}
                 aria-pressed={c.kept}
-                aria-label={c.kept ? `Discard ${c.text}` : `Keep ${c.text}`}
-                onClick={() => patch(i, { kept: !c.kept })}>
-                {c.kept ? 'Kept' : 'Discarded'}
-              </button>
-              <button type="button" className="usual-card-delete"
-                aria-label={`Delete ${c.text}`} title={`Delete ${c.text}`}
-                onClick={() => patch(i, { kept: false, deleted: true, edited: true })}>
-                <TrashIcon size={18} />
+                aria-label={c.kept ? `Remove ${c.text} from my usual meals` : `Keep ${c.text} in my usual meals`}
+                title={c.kept ? 'Tap to remove' : 'Tap to keep'}
+                onClick={() => patch(i, { kept: !c.kept, edited: true })}>
+                {c.kept
+                  ? <><CheckIcon size={15} /> Kept</>
+                  : <><span aria-hidden="true">+</span> Keep</>}
               </button>
             </div>
             {c.kept && (
