@@ -1910,34 +1910,52 @@ thead.sticky-header th {
   background: color-mix(in srgb, var(--color-danger) 14%, transparent);
 }
 .chip-delete:active { transform: scale(.92); }
-.usual-card {
-  display: flex; align-items: center; gap: 0.5rem;
-  padding: 0.5rem 0.5rem 0.5rem 1rem; border-radius: 1rem;
-  background: var(--glass); border: 1px solid var(--color-border);
-  transition: opacity 220ms ease;
+.usual-card-hint {
+  margin: -0.35rem 0 0.8rem; font-size: var(--fs-caption);
+  color: var(--color-muted); line-height: 1.5;
 }
-.usual-card.is-discarded { opacity: 0.45; }
-.usual-card.is-discarded .usual-card-input { text-decoration: line-through; }
+/* Whole row is a checkbox: tap to select/unselect. The circle +
+   plain words say what to do; no keep/discard jargon. */
+.usual-card {
+  display: flex; align-items: center; gap: 0.7rem;
+  min-height: 56px; padding: 0.5rem 1rem 0.5rem 0.85rem; border-radius: 1rem;
+  background: var(--glass); border: 1.5px solid var(--color-border);
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: background-color 180ms ease, border-color 180ms ease, opacity 220ms ease;
+}
+.usual-card:active { transform: scale(.99); }
+.usual-card:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+.usual-card.is-selected {
+  background: color-mix(in srgb, var(--color-accent-soft) 72%, transparent);
+  border-color: var(--color-accent);
+}
+.usual-card.is-unselected { opacity: 0.62; }
+.usual-card.is-unselected .usual-card-input { color: var(--color-muted); }
+.usual-card-check {
+  flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%;
+  display: grid; place-items: center;
+  border: 2px solid var(--color-border-strong); background: transparent;
+  color: #ffffff;
+  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms var(--ease-out);
+}
+.usual-card.is-selected .usual-card-check {
+  background: var(--color-accent); border-color: var(--color-accent);
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--color-accent) 65%, transparent);
+}
 .usual-card-input {
   flex: 1; min-width: 0; border: none; background: none; font: inherit;
   font-size: var(--fs-body); font-weight: 600; color: var(--color-text);
-  padding: 0.5rem 0; outline: none;
+  padding: 0.5rem 0; outline: none; cursor: text;
 }
 .usual-card-input:focus { text-decoration: underline; text-underline-offset: 3px; }
-.usual-card-toggle {
-  flex-shrink: 0; min-height: 44px; min-width: 92px; padding: 0.5rem 1rem;
-  display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
-  border-radius: 999px; border: 1px solid var(--color-border-strong);
-  background: transparent; color: var(--color-muted);
-  font: inherit; font-size: var(--fs-caption); font-weight: 700; cursor: pointer;
-  transition: background-color 180ms ease, color 180ms ease, transform 180ms var(--ease-out);
+.usual-card-state {
+  flex-shrink: 0; font-size: var(--fs-caption); font-weight: 700;
+  color: var(--color-muted); white-space: nowrap;
 }
-.usual-card-toggle:active { transform: scale(.95); }
-.usual-card-toggle.is-kept { background: var(--pill); color: var(--on-pill); border-color: transparent; }
-.usual-card-toggle.is-removed {
-  border-style: dashed; color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
-}
+.usual-card.is-selected .usual-card-state { color: var(--color-accent); }
 .mic-wrap { position: relative; display: inline-flex; flex-shrink: 0; }
 .mic-btn {
   position: relative; display: grid; place-items: center;
@@ -2255,14 +2273,14 @@ thead.sticky-header th {
   box-shadow: inset 0 2px 6px rgba(24,38,29,.05),
               0 0 0 4px color-mix(in srgb, var(--color-accent) 16%, transparent);
 }
-.chip, .checkbox-item, .cuisine-chip, .hac-chip, .usual-card-toggle, .mic-btn {
+.chip, .checkbox-item, .cuisine-chip, .hac-chip, .mic-btn {
   background: var(--lg-sheen), var(--glass);
   border: 1px solid color-mix(in srgb, var(--rim) 55%, var(--color-border-strong));
   box-shadow: inset 0 1px 0 rgba(255,255,255,.8), 0 6px 16px -12px rgba(35,74,58,.45);
   transition: transform 260ms var(--ease-spring), background-color 180ms ease, color 180ms ease;
 }
 .chip:active, .checkbox-item:active, .hac-chip:active { transform: scale(.95); }
-.chip-selected, .chip.is-on, .usual-card-toggle.is-kept, .mic-btn.is-listening {
+.chip-selected, .chip.is-on, .mic-btn.is-listening {
   background: linear-gradient(165deg, color-mix(in srgb, var(--pill) 80%, #ffffff), var(--pill) 55%);
   color: var(--on-pill); border-color: transparent;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 10px 22px -12px rgba(24,38,29,.6);
@@ -2752,6 +2770,10 @@ thead.sticky-header th {
   border-color: color-mix(in srgb, var(--tile-mint) 42%, rgba(255,255,255,.14));
   box-shadow: var(--lg-edge), inset 0 0 28px rgba(20,92,58,.28), var(--lg-float);
 }
+[data-theme="dark"] .usual-card.is-selected {
+  background: color-mix(in srgb, var(--color-accent) 22%, rgba(16,26,20,.82));
+  border-color: var(--color-accent);
+}
 [data-theme="dark"] .tile {
   box-shadow: var(--lg-edge), inset 0 0 26px rgba(255,255,255,.07),
               0 20px 38px -18px rgba(0,0,0,.75);
@@ -3152,9 +3174,9 @@ small, .metric-label, .caption { font-size: var(--fs-caption); }
   .religion-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
   .religion-tabs .chip { justify-content: center; padding: 0.7rem 0.4rem; min-height: 48px; }
 
-  /* Usual-meal cards: give the editable name its room back */
-  .usual-card { gap: 0.4rem; padding: 0.45rem 0.45rem 0.45rem 0.75rem; }
-  .usual-card-toggle { padding: 0.5rem 0.65rem; }
+  /* Usual-meal rows: give the editable name its room back */
+  .usual-card { gap: 0.55rem; padding: 0.45rem 0.75rem; }
+  .usual-card-state { font-size: 0.72rem; }
 
   /* Swipe decks (food, drinks, health) */
   .swipe-skip { margin-bottom: 0.75rem; }

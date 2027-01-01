@@ -480,9 +480,9 @@ function ChoiceCards({
 
 /**
  * One usual-meal slot at a time: breakfast card, Continue to lunch,
- * then snack, then dinner. Keep what sounds like your life, discard
- * the rest, edit any card, add your own, name an exact dish only if
- * you want. Kept cards anchor the plan; nothing here is forced.
+ * then snack, then dinner. Tap to select what sounds like your life,
+ * unselect the rest, edit any card, add your own, name an exact dish
+ * only if you want. Selected cards anchor the plan; nothing forced.
  */
 function UsualMealCards({
   cards, location, slot, onChange,
@@ -512,32 +512,41 @@ function UsualMealCards({
   return (
     <section className="glass-card seq-card" aria-label={label}>
       <h3 className="seq-card-title">{label}</h3>
+      <p className="usual-card-hint">Tap the meals you usually eat. Tap again to unselect.</p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
         {slotCards.map(({ c, i }) => (
           <div key={i}>
-            <div className={`usual-card ${c.kept ? 'is-kept' : 'is-discarded'}`}>
+            {/* Whole row is the checkbox: tap anywhere (except the
+                editable name) to select/unselect. edited:true records
+                the user's decision so a region refresh never
+                resurrects an unselected suggestion. */}
+            <div
+              className={`usual-card ${c.kept ? 'is-selected' : 'is-unselected'}`}
+              role="checkbox" aria-checked={c.kept} tabIndex={0}
+              aria-label={`${c.text} — ${c.kept ? 'selected' : 'not selected'}`}
+              onClick={() => patch(i, { kept: !c.kept, edited: true })}
+              onKeyDown={(e) => {
+                if (e.target !== e.currentTarget) return;
+                if (e.key === ' ' || e.key === 'Enter') {
+                  e.preventDefault();
+                  patch(i, { kept: !c.kept, edited: true });
+                }
+              }}>
+              <span className="usual-card-check" aria-hidden="true">
+                {c.kept && <CheckIcon size={16} />}
+              </span>
               <input
                 className="usual-card-input" value={c.text} maxLength={80}
                 aria-label={`${label} card`}
+                onClick={(e) => e.stopPropagation()}
                 onChange={(e) => patch(i, {
                   text: e.target.value, edited: true, kept: true,
                   base: undefined, side: undefined,
                 })}
               />
-              {/* One control only: tap to keep/remove. Discard and
-                  delete were the same action twice. edited:true
-                  records the user's decision so a region refresh
-                  never resurrects a removed suggestion. */}
-              <button type="button"
-                className={`usual-card-toggle ${c.kept ? 'is-kept' : 'is-removed'}`}
-                aria-pressed={c.kept}
-                aria-label={c.kept ? `Remove ${c.text} from my usual meals` : `Keep ${c.text} in my usual meals`}
-                title={c.kept ? 'Tap to remove' : 'Tap to keep'}
-                onClick={() => patch(i, { kept: !c.kept, edited: true })}>
-                {c.kept
-                  ? <><CheckIcon size={15} /> Kept</>
-                  : <><span aria-hidden="true">+</span> Keep</>}
-              </button>
+              <span className="usual-card-state" aria-hidden="true">
+                {c.kept ? 'Selected' : 'Tap to select'}
+              </span>
             </div>
             {c.kept && (
               <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.35rem', paddingLeft: '0.2rem' }}>
